@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.7.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.9.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,9 +31,21 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.7)
+## ✨ Core features (v0.9)
 
 - **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
+- **Framework comparison** — `compare()` runs N backends over one question set, ranked by
+  pass-rate / latency / error-rate / **token cost**.
+- **Chunking strategies** — 6 chunkers (`fixed` / `sentence` / `recursive` / `semantic` /
+  `parent_child` / `ontology`) + `eval_chunking()` retrieval-quality scoring
+  (recall@k / precision@k / MRR / granularity / context integrity).
+- **Knowledge-base eval** — `eval_knowledge_base()` scores ontology coverage, index recall,
+  knowledge-graph triples, and vertical-domain fit in one pass.
+- **Natural-language driving** — `parse_intent()` / `run()` turn "帮我比较 LangGraph 和 LlamaIndex"
+  into a live `compare()`; heuristic intent recognition (your local fine-tuned model) +
+  deep reasoning via any OpenAI-compatible API.
+- **Token-level cost metrics** — `Answer.usage` → input/output tokens, cost (¥), TTFT; aggregated
+  by `press()` and surfaced as a column in `compare()`.
 - **Fault injection (chaos engineering)** — simulate real-world production failures
   (`timeout` / `ratelimit` / `malformed` / `server` / `drop`) with a single `fault_rate=0.3`.
 - **Precise token-bucket rate limiting** — high-resolution pacing for stress runs (Windows high-res timer aware).
@@ -71,7 +83,17 @@ press(agent, questions, qps=500, duration=60, fault_rate=0.3).report()
 # 4. Trace → diagnose (local heuristics or a remote judge API)
 diagnose(tracer.export())
 
-# 5. Simulate a production deployment
+# 5. Framework comparison — pass-rate / latency / token cost, one call
+compare(agent_a, agent_b, questions=[("Where to stay?", {"decision": "ANSWER"})]).report()
+
+# 6. Chunking + knowledge-base evaluation
+eval_chunking(doc, [("首府", "银川是首府")], chunkers=["sentence", "fixed"])
+eval_knowledge_base([doc], ontology=["银川", "贺兰山"], domain="文旅").to_markdown()
+
+# 7. Natural language → the same DSL (local intent + remote deep reasoning)
+run("帮我比较 LangGraph 和 LlamaIndex", questions=[("预算", {"decision": "ANSWER"})])
+
+# 8. Simulate a production deployment
 with virtual_env(agent, "prod-like") as env:
     env.serve()
     env.qr()
@@ -89,6 +111,10 @@ with virtual_env(agent, "prod-like") as env:
 | Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap` |
 | Stress | `press`, `PressReport` |
 | Compare | `compare`, `CompareReport` |
+| RAG / chunking | `chunk`, `retrieve`, `eval_chunking`, `Chunk`, `STRATEGIES`, 6 chunker classes |
+| Knowledge base | `eval_knowledge_base`, `KBReport`, `extract_triples` |
+| Natural language | `parse_intent`, `NLIntent`, `run`, `register`, `unregister`, `clear_registry` |
+| Token cost | `estimate_cost`, `PRICING`, `Answer.usage` |
 | Tracing | `tracer`, `TraceRecorder`, `Span` |
 | Deploy | `virtual_env`, `DeployEnv` |
 | Diagnosis | `diagnose`, `Diagnosis`, `TAXONOMY` |
@@ -105,9 +131,12 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ## 🗺️ Roadmap
 
 - [x] **v0.7** — Fault injection, independent repository, MCP SSE streaming, round-trip verification
-- [x] **v0.8 (partial)** — Framework comparison (`compare()`: run N backends over one question set, ranked by pass-rate / latency / error-rate)
-- [ ] **v0.8** — Token-level cost metrics (`Answer.usage` → TTFT / cost per run)
-- [ ] **v0.9** — Checkpoint & resume for long-running evals (incremental results to disk)
+- [x] **v0.8** — Framework comparison (`compare()`) + token-level cost metrics (`Answer.usage` → TTFT / cost)
+- [x] **v0.9** — Chunking strategy eval (6 chunkers + retrieval-quality scoring), knowledge-base eval
+  (ontology / index recall / knowledge graph / vertical domain), natural-language driving
+  (`parse_intent` / `run`; local intent + remote deep reasoning)
+- [ ] **v0.9** — `compare(mode="press")` concurrent comparison; semantic chunking with real embeddings;
+  checkpoint & resume for long-running evals
 - [ ] **v1.0** — Release to PyPI
 
 ---
@@ -124,11 +153,11 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ```
 alang/      the language itself (pure stdlib)
 examples/   hello · real_adapter · mcp_echo_server
-tests/      9 suites green: smoke → smoke_v08 + acceptance.py
-            smoke / v02 / v07 run zero-dep out of the box;
+tests/      11 suites green: smoke → smoke_v10 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
-docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey)
+docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md
 ```
 
 ---

@@ -44,6 +44,56 @@ class Answer:
             return self.raw[name]
         return getattr(self, name, None)
 
+    # ---- token / 成本指标（Answer.usage → input/output/cost/TTFT）----
+    def _usage_num(self, *keys: str) -> int | None:
+        for k in keys:
+            v = self.usage.get(k)
+            if v is None:
+                continue
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    @property
+    def input_tokens(self) -> int | None:
+        return self._usage_num("input_tokens", "prompt_tokens", "input")
+
+    @property
+    def output_tokens(self) -> int | None:
+        return self._usage_num("output_tokens", "completion_tokens", "output")
+
+    @property
+    def total_tokens(self) -> int | None:
+        v = self._usage_num("total_tokens", "total")
+        if v is not None:
+            return v
+        a, b = self.input_tokens, self.output_tokens
+        if a is not None and b is not None:
+            return a + b
+        return None
+
+    @property
+    def cost(self) -> float | None:
+        v = self.usage.get("cost")
+        if v is None:
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    @property
+    def ttft_ms(self) -> float | None:
+        v = self.usage.get("ttft_ms")
+        if v is None:
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
     def __str__(self) -> str:
         if self.text:
             return self.text
@@ -306,3 +356,36 @@ def wrap(fn: Callable[..., Any], *, name: str, version: str = "0.0.0",
             return fn(question)
     return Agent(backend, name=name, version=version,
                  describe=describe, health=health, thread_safe=thread_safe)
+
+
+# --------------------------------------------------------------------------
+# token 级成本估算（Answer.usage → 成本，支撑「谁更省 token」对比）
+# --------------------------------------------------------------------------
+# 价格表：元 / 百万 token（input, output）。只作估算默认值，后端可覆盖。
+PRICING: dict[str, tuple[float, float]] = {
+    "deepseek-chat": (2.0, 8.0),
+    "deepseek-reasoner": (4.0, 16.0),
+    "gpt-4o-mini": (1.1, 4.4),
+    "moonshot-v1-8k": (12.0, 12.0),
+    "qwen-turbo": (0.8, 2.0),
+}
+
+
+def estimate_cost(input_tokens: int | None, output_tokens: int | None,
+                  model: str | None = None,
+                  price: tuple[float, float] | None = None) -> float | None:
+    """按 (元/百万 token) 估算一次调用的成本。
+
+    - model 命中 PRICING 表时用表内价；否则需显式传 price。
+    - input/output 都缺失时返回 None（无法估算）。
+    """
+    ip, op = input_tokens or 0, output_tokens or 0
+    if not ip and not op:
+        return None
+    if price is None:
+        price = PRICING.get(model or "")
+    if price is None:
+        return None
+    in_cost = (ip / 1_000_000) * price[0]
+    out_cost = (op / 1_000_000) * price[1]
+    return round(in_cost + out_cost, 6)

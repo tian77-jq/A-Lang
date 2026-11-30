@@ -7,23 +7,31 @@
 
 设计原则见 docs/A_LANG.md。
 """
-from .agent import Agent, Answer, MockAgent, load, mock_agent, wrap
+from .agent import (Agent, Answer, MockAgent, PRICING, estimate_cost, load,
+                    mock_agent, wrap)
 from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .eval import eval_suite, list_agents, list_suites
 from .diagnose import Diagnosis, TAXONOMY, diagnose
 from .faults import FAULT_TYPES, FaultInjector, inject_faults
 from .mcp_client import mcp_agent
+from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
+                 unregister)
 from .press import PressReport, press
+from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
+                  OntologyChunker, ParentChildChunker, RecursiveChunker,
+                  SemanticChunker, SentenceChunker, STRATEGIES, chunk,
+                  eval_chunking, eval_knowledge_base, extract_triples, retrieve)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.7.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
+    "PRICING", "estimate_cost",
     "press", "PressReport",
     "compare", "CompareReport",
     "tracer", "TraceRecorder", "Span",
@@ -34,5 +42,12 @@ __all__ = [
     "mcp_agent",
     "suite", "SuiteBuilder", "CaseBuilder", "suite_from_json", "verify_roundtrip",
     "eval_suite", "list_suites", "list_agents",
+    "chunk", "retrieve", "Chunk", "ChunkStrategy", "STRATEGIES",
+    "FixedSizeChunker", "SentenceChunker", "RecursiveChunker", "SemanticChunker",
+    "ParentChildChunker", "OntologyChunker",
+    "eval_chunking", "ChunkingReport",
+    "extract_triples", "eval_knowledge_base", "KBReport",
+    "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
+    "clear_registry",
     "__version__",
 ]

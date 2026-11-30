@@ -35,6 +35,19 @@ class PressReport:
     notes: list[str] = field(default_factory=list)
     diagnosis: Any = None
     fault_stats: Any = None
+    total_input_tokens: int = 0
+    total_output_tokens: int = 0
+    total_cost: float | None = None
+    ttft_ms: list[float] = field(default_factory=list)
+
+    @property
+    def total_tokens(self) -> int:
+        return self.total_input_tokens + self.total_output_tokens
+
+    @property
+    def avg_ttft_ms(self) -> float:
+        return (round(sum(self.ttft_ms) / len(self.ttft_ms), 2)
+                if self.ttft_ms else 0.0)
 
     @property
     def mean_ms(self) -> float:
@@ -74,6 +87,13 @@ class PressReport:
         L.append("| 平均 / P50 / P95 / 最大延迟 | %.1f / %.1f / %.1f / %.1f ms |" % (
             self.mean_ms, self.p50_ms, self.p95_ms, self.max_ms))
         L.append("| 错误数 / 错误率 | %d / %.2f%% |" % (self.errors, self.error_rate * 100))
+        if self.total_input_tokens or self.total_output_tokens:
+            L.append("| 总 token（输入/输出/合计） | %d / %d / %d |" % (
+                self.total_input_tokens, self.total_output_tokens, self.total_tokens))
+        if self.total_cost is not None:
+            L.append("| 总成本（估） | ¥%.4f |" % self.total_cost)
+        if self.ttft_ms:
+            L.append("| 平均首 token 延迟（TTFT） | %.1f ms |" % self.avg_ttft_ms)
         if self.pass_rate is not None:
             L.append("| 通过率（按断言） | %.2f%%（%d/%d） |" % (
                 self.pass_rate * 100, self.passed, self.total))
@@ -242,6 +262,23 @@ def press(agent: Agent, questions: Iterable[str], *,
             if ans is not None and ans.verify(**expect)["passed"]:
                 passed += 1
 
+    # token 级指标聚合
+    tin = tout = 0
+    cost_sum = 0.0
+    cost_cnt = 0
+    ttfts: list[float] = []
+    for r in results:
+        ans = r[2]
+        if ans is None:
+            continue
+        tin += ans.input_tokens or 0
+        tout += ans.output_tokens or 0
+        if ans.cost is not None:
+            cost_sum += ans.cost
+            cost_cnt += 1
+        if ans.ttft_ms is not None:
+            ttfts.append(float(ans.ttft_ms))
+
     notes: list[str] = []
     if serialized:
         notes.append("后端非线程安全：concurrency=%d 已降级为串行执行" % concurrency)
@@ -257,6 +294,10 @@ def press(agent: Agent, questions: Iterable[str], *,
         passed=passed,
         notes=notes,
         fault_stats=inj.stats() if inj else None,
+        total_input_tokens=tin,
+        total_output_tokens=tout,
+        total_cost=round(cost_sum, 6) if cost_cnt else None,
+        ttft_ms=ttfts,
     )
     sp.attributes.update({"actual_qps": rep.actual_qps, "error_rate": rep.error_rate})
     if diagnose:

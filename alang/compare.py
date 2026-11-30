@@ -46,6 +46,9 @@ class CompareRow:
     passed: int = 0
     errors: int = 0
     latencies_ms: list[float] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost: float | None = None
 
     @property
     def pass_rate(self) -> float:
@@ -54,6 +57,10 @@ class CompareRow:
     @property
     def error_rate(self) -> float:
         return round(self.errors / self.total, 4) if self.total else 0.0
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
 
     @property
     def mean_ms(self) -> float:
@@ -86,12 +93,23 @@ class CompareReport:
     def to_markdown(self) -> str:
         L = ["# 框架对比报告 · %d 后端 × %d 题（repeat=%d）" %
              (len(self.rows), self.n_questions, self.repeat), ""]
-        L.append("| 后端 | 版本 | 通过率 | 平均/P50/P95 延迟(ms) | 错误率 |")
-        L.append("|---|---|---|---|---|")
+        has_tokens = any(r.total_tokens for r in self.rows)
+        has_cost = any(r.cost is not None for r in self.rows)
+        L.append("| 后端 | 版本 | 通过率 | 平均/P50/P95 延迟(ms) | 错误率 |" +
+                 (" token 消耗 |" if has_tokens else "") +
+                 (" 成本(¥) |" if has_cost else ""))
+        L.append("|---|---|---|---|---|" +
+                 ("---|" if has_tokens else "") +
+                 ("---|" if has_cost else ""))
         for r in self.rows:
-            L.append("| %s | %s | %.1f%% (%d/%d) | %.1f / %.1f / %.1f | %.1f%% |" % (
+            row = ("| %s | %s | %.1f%% (%d/%d) | %.1f / %.1f / %.1f | %.1f%% |" % (
                 r.name, r.version, r.pass_rate * 100, r.passed, r.total,
                 r.mean_ms, r.p50_ms, r.p95_ms, r.error_rate * 100))
+            if has_tokens:
+                row += " %d |" % r.total_tokens
+            if has_cost:
+                row += " %.4f |" % (r.cost if r.cost is not None else 0.0)
+            L.append(row)
         w = self.winner
         if w:
             L.append("")
@@ -161,9 +179,15 @@ def compare(*specs: Any,
                     row.errors += 1
                 if ans.latency_ms is not None:
                     row.latencies_ms.append(float(ans.latency_ms))
+                row.input_tokens += ans.input_tokens or 0
+                row.output_tokens += ans.output_tokens or 0
+                if ans.cost is not None:
+                    row.cost = (row.cost or 0.0) + ans.cost
                 if exp and not ans.verify(**exp)["passed"]:
                     continue            # 判分未通过，不计入 passed
                 row.passed += 1
+        if row.cost is not None:
+            row.cost = round(row.cost, 6)
         rows.append(row)
 
     return CompareReport(rows=rows, n_questions=len(qset), repeat=repeat)

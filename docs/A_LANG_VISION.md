@@ -103,32 +103,41 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.7，已本地验收）
+## 6. 现状（v0.9，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令证据**的能力（详见 `tests/acceptance.py`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
 - ✅ 参数准确传入：`press(qps=100,duration=1)` → 精确 total=100、actual_qps≈100.8；`expect` 正反例；并发护栏降级
 - ✅ 接大模型：已继承 DeepSeek API，`diagnose` 真实返回 `source=api confidence=0.98`
 - ✅ 故障注入：`press(fault_rate=0.3)` 注入统计 + 排除注入后的真实错误率
-- ✅ 代码质量：13 模块职责单一，类型标注覆盖率 99%，语法全通过
+- ✅ **框架对比**：`compare()` 同套题横向对比通过率/延迟/错误率/**token 成本**（smoke_v08）
+- ✅ **token 级指标**：`Answer.usage` → input/output/cost(¥)/TTFT；`press` 聚合、`compare` 多一列（smoke_v09）
+- ✅ **切片策略**：6 种 chunker + `eval_chunking()` 检索质量（recall/precision/MRR/粒度/完整性）（smoke_v09）
+- ✅ **知识库评测**：`eval_knowledge_base()` 本体论覆盖/索引召回/图谱三元组/垂直领域（smoke_v09）
+- ✅ **自然语言驱动**：`parse_intent`/`run`（本地启发式意图识别 + DeepSeek 大模型深度推理，实测 `source=api`）（smoke_v10）
+- ✅ 代码质量：15 模块职责单一，类型标注覆盖率 99%，11 套测试全绿
 
-**尚未实现**（构想阶段）：知识库切片测试、工具调用/MCP/网状拓扑评测范式、云端高并发、token 级成本指标、断点续跑。（框架对比测试已有 v0.8 原型 `compare()`，见 smoke_v08）
+**尚未实现**（构想阶段）：工具调用/MCP/网状拓扑评测范式、云端高并发、读写分压、
+`compare(mode="press")` 并发对比、真实 embedding 语义切片、断点续跑。
 
 ---
 
 ## 7. Roadmap（分阶段）
 
-### v0.8 —— 指标补全 + 框架对比测试基座（进行中）
-- [x] `compare(*agents, questions=…, suite=…)` —— 框架对比测试原型（同套题横向对比通过率/延迟/错误率，已实现 + smoke_v08 验证）
+### v0.8 —— 指标补全 + 框架对比测试基座（已完成）
+- [x] `compare(*agents, questions=…, suite=…)` —— 框架对比测试（同套题横向对比通过率/延迟/错误率/token 成本，已实现 + smoke_v08 验证）
+- [x] `Answer.usage` + `PressReport` token 级指标（TTFT / 成本 / token 数，已实现 + smoke_v09 验证）
 - [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
-- [ ] `Answer.usage` + `PressReport` token 级指标（TTFT / 成本 / token 数）
 - [ ] `press(mode="mcp_storm")` 多进程 MCP 并发压测（借鉴 agentstorm）
 
-### v0.9 —— 知识库 + 断点续跑
-- [ ] 知识库切片评测范式：`rag_suite()` 测切片边界 / 检索命中 / 幻觉率
-- [ ] 对接主流知识库框架（LangChain / LlamaIndex / 向量库）做对比
+### v0.9 —— 知识库 + 切片 + 自然语言（进行中）
+- [x] 切片策略评测：6 种 chunker（fixed/sentence/recursive/semantic/parent_child/ontology）+ `eval_chunking()` 检索质量
+- [x] 知识库评测：`eval_knowledge_base()` 本体论覆盖 / 索引召回 / 图谱三元组 / 垂直领域
+- [x] 自然语言驱动：`parse_intent()` / `run()`（本地启发式意图识别 + 大模型深度推理）
+- [ ] 真实 embedding 语义切片（当前 semantic chunker 缺省降级为整段；已预留 embed_fn 注入）
+- [ ] 对接主流知识库框架（LangChain / LlamaIndex / 向量库）做对比（`compare` 已能复用 load() 通吃）
 - [ ] `press` / `eval_suite` 断点续跑（结果增量落盘，借鉴 ageval）
 
 ### v1.0 —— 工具调用 / MCP / 多智能体 + 发布

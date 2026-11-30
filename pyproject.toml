@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alang"
-version = "0.7.0"
+version = "0.9.0"
 description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,6 +24,12 @@ keywords = [
     "mcp",
     "judge",
     "ai-agent",
+    "rag",
+    "chunking",
+    "knowledge-base",
+    "knowledge-graph",
+    "natural-language",
+    "framework-comparison",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
