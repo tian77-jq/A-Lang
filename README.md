@@ -88,6 +88,7 @@ with virtual_env(agent, "prod-like") as env:
 |---|---|
 | Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap` |
 | Stress | `press`, `PressReport` |
+| Compare | `compare`, `CompareReport` |
 | Tracing | `tracer`, `TraceRecorder`, `Span` |
 | Deploy | `virtual_env`, `DeployEnv` |
 | Diagnosis | `diagnose`, `Diagnosis`, `TAXONOMY` |
@@ -104,6 +105,7 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ## 🗺️ Roadmap
 
 - [x] **v0.7** — Fault injection, independent repository, MCP SSE streaming, round-trip verification
+- [x] **v0.8 (partial)** — Framework comparison (`compare()`: run N backends over one question set, ranked by pass-rate / latency / error-rate)
 - [ ] **v0.8** — Token-level cost metrics (`Answer.usage` → TTFT / cost per run)
 - [ ] **v0.9** — Checkpoint & resume for long-running evals (incremental results to disk)
 - [ ] **v1.0** — Release to PyPI
@@ -122,7 +124,7 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ```
 alang/      the language itself (pure stdlib)
 examples/   hello · real_adapter · mcp_echo_server
-tests/      smoke → smoke_v07 — 7 suites, all green in the full environment:
+tests/      9 suites green: smoke → smoke_v08 + acceptance.py
             smoke / v02 / v07 run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
