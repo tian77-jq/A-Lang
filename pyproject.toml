@@ -44,9 +44,9 @@ dependencies = []
 qr = ["qrcode>=7.4"]
 
 [project.urls]
-Homepage = "https://github.com/tiandesheng/A-Lang"
-Repository = "https://github.com/tiandesheng/A-Lang"
-Issues = "https://github.com/tiandesheng/A-Lang/issues"
+Homepage = "https://github.com/tian77-jq/A-Lang"
+Repository = "https://github.com/tian77-jq/A-Lang"
+Issues = "https://github.com/tian77-jq/A-Lang/issues"
 
 [tool.setuptools]
 packages = ["alang"]
