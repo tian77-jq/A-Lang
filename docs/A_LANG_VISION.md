@@ -103,9 +103,9 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.9，已本地验收）
+## 6. 现状（v0.10，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
@@ -117,10 +117,14 @@ A-Lang 要回答的是三层问题：
 - ✅ **切片策略**：6 种 chunker + `eval_chunking()` 检索质量（recall/precision/MRR/粒度/完整性）（smoke_v09）
 - ✅ **知识库评测**：`eval_knowledge_base()` 本体论覆盖/索引召回/图谱三元组/垂直领域（smoke_v09）
 - ✅ **自然语言驱动**：`parse_intent`/`run`（本地启发式意图识别 + DeepSeek 大模型深度推理，实测 `source=api`）（smoke_v10）
-- ✅ 代码质量：15 模块职责单一，类型标注覆盖率 99%，11 套测试全绿
+- ✅ **工具调用评测**：`eval_toolcalls()` + `Answer.verify` 工具断言（tool_called/tool_arg/tool_chain/tool_error），测调用链/参数/错误回退（smoke_v11）
+- ✅ **语义切片落地**：`make_embedding("ngrams")` 本地确定性向量（可替换微调小模型）+ OpenAI 兼容 `/embeddings`；`semantic` chunker 缺省即可用（smoke_v11）
+- ✅ **知识图谱评测**：`eval_graph()` 实体识别+别名消歧、关系密度、矛盾检测（正/负 tail 归一后判冲突）（smoke_v11）
+- ✅ **Model Card 规范**：`model_card()`/`ModelCard` 结构化开源微调模型说明书（基座/参数/数据/许可证/评测）（smoke_v11）
+- ✅ 代码质量：20 模块职责单一，类型标注覆盖率 99%，12 套测试全绿
 
-**尚未实现**（构想阶段）：工具调用/MCP/网状拓扑评测范式、云端高并发、读写分压、
-`compare(mode="press")` 并发对比、真实 embedding 语义切片、断点续跑。
+**尚未实现**（构想阶段）：MCP 多智能体/网状拓扑评测范式、云端高并发、读写分压、
+`compare(mode="press")` 并发对比、断点续跑、真实 embedding 模型的微调落地。
 
 ---
 
@@ -132,17 +136,24 @@ A-Lang 要回答的是三层问题：
 - [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
 - [ ] `press(mode="mcp_storm")` 多进程 MCP 并发压测（借鉴 agentstorm）
 
-### v0.9 —— 知识库 + 切片 + 自然语言（进行中）
-- [x] 切片策略评测：6 种 chunker（fixed/sentence/recursive/semantic/parent_child/ontology）+ `eval_chunking()` 检索质量
+### v0.9 —— 知识库 + 切片 + 自然语言（已完成）
+- [x] 切片策略评测：6 种 chunker + `eval_chunking()` 检索质量
 - [x] 知识库评测：`eval_knowledge_base()` 本体论覆盖 / 索引召回 / 图谱三元组 / 垂直领域
 - [x] 自然语言驱动：`parse_intent()` / `run()`（本地启发式意图识别 + 大模型深度推理）
-- [ ] 真实 embedding 语义切片（当前 semantic chunker 缺省降级为整段；已预留 embed_fn 注入）
+- [x] 语义切片落地：`make_embedding("ngrams"|"api")` + `semantic` chunker 缺省可用（v0.10）
 - [ ] 对接主流知识库框架（LangChain / LlamaIndex / 向量库）做对比（`compare` 已能复用 load() 通吃）
-- [ ] `press` / `eval_suite` 断点续跑（结果增量落盘，借鉴 ageval）
 
-### v1.0 —— 工具调用 / MCP / 多智能体 + 发布
-- [ ] 工具调用评测范式：调用链正确性、参数准确率、错误回退
+### v0.10 —— 工具调用 + 图谱 + 微调模型规范（已完成）
+- [x] 工具调用评测：`eval_toolcalls()` + `Answer.verify` 工具断言（调用链/参数/错误回退）
+- [x] 知识图谱评测：`eval_graph()` 实体别名消歧 / 关系密度 / 矛盾检测
+- [x] Model Card 规范：`model_card()` / `ModelCard`（基座/参数/数据/许可证/评测）
+- [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
+
+### v1.0 —— MCP 多智能体 + 微调模型 + 发布
 - [ ] MCP 多智能体 + 网状拓扑评测范式
+- [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型，
+      用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
+- [ ] `press` / `eval_suite` 断点续跑（结果增量落盘，借鉴 ageval）
 - [ ] 发布 PyPI；开源（MIT）对外
 
 ### v1.x —— 云端高并发 + 商业化
@@ -171,3 +182,18 @@ A-Lang 要回答的是三层问题：
 1. **开源**（MIT）：让所有人免费把 A-Lang 当"一体化评测语言"用，建立心智 + 社区。
 2. **收费**：卖**企业级对比测试报告 + 针对性建议 + 云端高并发压测**（本地测免费、云端压测/报告收费）。
 3. **创业**：A-Lang 作为"智能体质量基础设施"，对标的是"任何业务的基础都是知识库 + 工具调用 + MCP"这一普适需求。
+
+### 9.1 模型即产品（微调模型开源 + 增值）
+
+在 A-Lang 产品线的同时，推出**基于本产品的微调小模型**，并开源：
+
+- **三类可微调小模型**：
+  1. **意图识别模型**（评测指令 → action/targets/params，`parse_intent` 的本地后端）
+  2. **判官模型**（Answer 判分 / 故障分类，`diagnose` 的本地后端）
+  3. **embedding 模型**（语义切片 / 向量检索，`make_embedding` 的本地后端）
+- **开源义务**：用 `model_card()` 公开 **基座模型 / 参数量 / 微调方法 / 数据来源 / 许可证 / 评测结果**，
+  让所有人可复现、可审计（对齐 HF Model Card 惯例）。
+- **增值收费**：开源「本地小模型」免费；卖「云端大模型深度推理 + 企业级微调定制 + 托管推理」。
+
+> 关键点：A-Lang 的架构早已为「本地小模型 + 云端大模型」留好接口——`parse_intent` / `diagnose` /
+> `make_embedding` 都是"后端可插拔"，换模型不换语言面。微调模型只是"把接口换成自己的小模型"。

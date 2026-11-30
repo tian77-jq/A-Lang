@@ -22,10 +22,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from .agent import Answer, _ALIASES, load
+from .agent import ASSERT_NAMES, Answer, load
 
-# Answer 断言名集合（复用 verify_answer 的公开断言契约，避免硬编码漂移）
-_ANSWER_NAMES = frozenset(_ALIASES)
+# Answer 断言名集合（复用 verify_answer 的公开断言契约，含普通 + 工具断言，避免硬编码漂移）
+_ANSWER_NAMES = frozenset(ASSERT_NAMES)
 
 
 def _pct(values: list[float], p: float) -> float:

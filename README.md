@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.9.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.10.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,19 +31,27 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.9)
+## ✨ Core features (v0.10)
 
 - **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
 - **Framework comparison** — `compare()` runs N backends over one question set, ranked by
   pass-rate / latency / error-rate / **token cost**.
+- **Tool-calling evaluation** — `eval_toolcalls()` + `Answer.verify(tool_called / tool_arg /
+  tool_chain / tool_error / …)` scores call-chain correctness, argument accuracy, and error recovery.
 - **Chunking strategies** — 6 chunkers (`fixed` / `sentence` / `recursive` / `semantic` /
   `parent_child` / `ontology`) + `eval_chunking()` retrieval-quality scoring
   (recall@k / precision@k / MRR / granularity / context integrity).
+- **Semantic chunking with real embeddings** — `make_embedding("ngrams")` (deterministic local
+  vector, swappable for a fine-tuned embedding model) or `make_embedding("api")` (OpenAI-compatible
+  `/embeddings`); `semantic` chunker now works out of the box.
 - **Knowledge-base eval** — `eval_knowledge_base()` scores ontology coverage, index recall,
-  knowledge-graph triples, and vertical-domain fit in one pass.
+  knowledge-graph triples, and vertical-domain fit; `eval_graph()` adds entity/alias resolution,
+  relation density, and contradiction detection.
 - **Natural-language driving** — `parse_intent()` / `run()` turn "帮我比较 LangGraph 和 LlamaIndex"
   into a live `compare()`; heuristic intent recognition (your local fine-tuned model) +
   deep reasoning via any OpenAI-compatible API.
+- **Model cards** — `model_card()` / `ModelCard` codify open-source fine-tuned-model disclosures
+  (base model, params, method, data, license, eval) for the A-Lang model product line.
 - **Token-level cost metrics** — `Answer.usage` → input/output tokens, cost (¥), TTFT; aggregated
   by `press()` and surfaced as a column in `compare()`.
 - **Fault injection (chaos engineering)** — simulate real-world production failures
@@ -111,9 +119,13 @@ with virtual_env(agent, "prod-like") as env:
 | Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap` |
 | Stress | `press`, `PressReport` |
 | Compare | `compare`, `CompareReport` |
+| Tool calling | `eval_toolcalls`, `ToolReport`, `ToolCall`, `MockTool`, `Toolbox`, `tool_calls_of` |
 | RAG / chunking | `chunk`, `retrieve`, `eval_chunking`, `Chunk`, `STRATEGIES`, 6 chunker classes |
+| Embedding | `make_embedding`, `bag_of_ngrams` |
 | Knowledge base | `eval_knowledge_base`, `KBReport`, `extract_triples` |
+| Knowledge graph | `eval_graph`, `GraphReport`, `canonical_entity`, `extract_negations` |
 | Natural language | `parse_intent`, `NLIntent`, `run`, `register`, `unregister`, `clear_registry` |
+| Model cards | `model_card`, `ModelCard` |
 | Token cost | `estimate_cost`, `PRICING`, `Answer.usage` |
 | Tracing | `tracer`, `TraceRecorder`, `Span` |
 | Deploy | `virtual_env`, `DeployEnv` |
@@ -135,9 +147,11 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 - [x] **v0.9** — Chunking strategy eval (6 chunkers + retrieval-quality scoring), knowledge-base eval
   (ontology / index recall / knowledge graph / vertical domain), natural-language driving
   (`parse_intent` / `run`; local intent + remote deep reasoning)
-- [ ] **v0.9** — `compare(mode="press")` concurrent comparison; semantic chunking with real embeddings;
-  checkpoint & resume for long-running evals
-- [ ] **v1.0** — Release to PyPI
+- [x] **v0.10** — Tool-calling evaluation (`eval_toolcalls` + tool assertions), semantic chunking with
+  real embeddings (`make_embedding` ngrams/api), knowledge-graph eval (`eval_graph`), model cards
+  (`model_card` / `ModelCard`)
+- [ ] **v1.0** — `compare(mode="press")` concurrent comparison; MCP multi-agent / mesh-topology evals;
+  checkpoint & resume; release to PyPI
 
 ---
 
@@ -153,8 +167,8 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ```
 alang/      the language itself (pure stdlib)
 examples/   hello · real_adapter · mcp_echo_server
-tests/      11 suites green: smoke → smoke_v10 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 run zero-dep out of the box;
+tests/      12 suites green: smoke → smoke_v11 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 / v11 run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md

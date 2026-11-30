@@ -177,28 +177,33 @@ class RecursiveChunker(ChunkStrategy):
 
 
 class SemanticChunker(ChunkStrategy):
-    """语义切分：相邻句语义相似度低于 threshold 处断开。需要 embed_fn。
+    """语义切分：相邻句语义相似度低于 threshold 处断开。
 
-    缺省 embed_fn=None 时降级为句子切分（meta 标注 degraded），不虚报语义能力。
+    - 缺省 embed_fn=None 时，自动用本地确定性向量 bag_of_ngrams（alang/embedding.py）
+      真正落地语义切分（零依赖、可复现），meta 标注 embedding="ngrams"。
+    - 也可注入 embed_fn（如 make_embedding("api") 或自微调的 embedding 小模型）。
     """
     name = "semantic"
 
     def __init__(self, embed_fn: Callable[[str], list[float]] | None = None,
                  threshold: float = 0.5, min_sentences: int = 2) -> None:
+        if embed_fn is None:
+            from .embedding import bag_of_ngrams
+            embed_fn = bag_of_ngrams
+            self._embed_name = "ngrams"
+        else:
+            self._embed_name = "custom"
         self.embed_fn = embed_fn
         self.threshold = threshold
         self.min_sentences = min_sentences
 
     def split(self, text: str) -> list[Chunk]:
         sents = sentences(text)
-        if self.embed_fn is None:
-            # 降级：整段合成一块（不切割，避免误导）
-            return [Chunk(text=text, index=0, start=0, end=len(text),
-                          strategy=self.name,
-                          meta={"degraded": True, "note": "无 embed_fn，降级为整段"})]
+        if not sents:
+            return []
         if len(sents) <= 1:
             return [Chunk(text=text, index=0, start=0, end=len(text),
-                          strategy=self.name)]
+                          strategy=self.name, meta={"embedding": self._embed_name})]
         vecs = [self.embed_fn(s) for s in sents]
         chunks: list[Chunk] = []
         buf = [sents[0]]
@@ -208,14 +213,16 @@ class SemanticChunker(ChunkStrategy):
             if sim < self.threshold and len(buf) >= self.min_sentences:
                 seg = "".join(buf)
                 chunks.append(Chunk(text=seg, index=idx, start=0, end=len(seg),
-                                    strategy=self.name, meta={"boundary_sim": sim}))
+                                    strategy=self.name,
+                                    meta={"boundary_sim": round(sim, 3),
+                                          "embedding": self._embed_name}))
                 buf = [sents[i]]
                 idx += 1
             else:
                 buf.append(sents[i])
         seg = "".join(buf)
         chunks.append(Chunk(text=seg, index=idx, start=0, end=len(seg),
-                            strategy=self.name))
+                            strategy=self.name, meta={"embedding": self._embed_name}))
         return chunks
 
 

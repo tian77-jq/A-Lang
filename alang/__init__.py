@@ -7,14 +7,17 @@
 
 设计原则见 docs/A_LANG.md。
 """
-from .agent import (Agent, Answer, MockAgent, PRICING, estimate_cost, load,
-                    mock_agent, wrap)
+from .agent import (Agent, Answer, ASSERT_NAMES, MockAgent, PRICING, estimate_cost,
+                    load, mock_agent, wrap)
 from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
+from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
 from .diagnose import Diagnosis, TAXONOMY, diagnose
 from .faults import FAULT_TYPES, FaultInjector, inject_faults
+from .graph import GraphReport, canonical_entity, eval_graph, extract_negations
 from .mcp_client import mcp_agent
+from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
                  unregister)
 from .press import PressReport, press
@@ -24,10 +27,12 @@ from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBRepo
                   eval_chunking, eval_knowledge_base, extract_triples, retrieve)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
+from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
+                      eval_toolcalls, tool_calls_of)
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
@@ -49,5 +54,10 @@ __all__ = [
     "extract_triples", "eval_knowledge_base", "KBReport",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
+    "bag_of_ngrams", "make_embedding",
+    "ToolCall", "MockTool", "Toolbox", "tool_calls_of", "eval_toolcalls",
+    "ToolReport", "ToolCaseResult",
+    "eval_graph", "GraphReport", "canonical_entity", "extract_negations",
+    "ModelCard", "model_card",
     "__version__",
 ]

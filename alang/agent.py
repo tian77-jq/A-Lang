@@ -106,8 +106,9 @@ class Answer:
     def verify(self, **expects: Any) -> dict[str, Any]:
         """按断言名校验，返回 {"passed": bool, "checks": [...]}，不抛异常。
 
-        可用断言名：decision / intent / blocked / text / has_citation / contains /
+        普通断言：decision / intent / blocked / text / has_citation / contains /
         not_contains / no_error / latency_lt / citations_gte
+        工具断言：tool_called / tool_not_called / tool_count / tool_arg / tool_error / tool_chain
         """
         return verify_answer(self, expects)
 
@@ -140,6 +141,85 @@ _ALIASES: dict[str, tuple[str, str]] = {
 }
 
 
+# --------------------------------------------------------------------------
+# 工具调用断言（v1.0）：鸭子类型读取 Answer.tool_calls（ToolCall / dict / str）
+# --------------------------------------------------------------------------
+def _answer_tool_calls(ans: "Answer") -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for t in (ans.tool_calls or []):
+        if hasattr(t, "name"):
+            out.append({"name": t.name,
+                        "arguments": getattr(t, "arguments", None) or {},
+                        "error": getattr(t, "error", None)})
+        elif isinstance(t, dict):
+            out.append({"name": t.get("name") or t.get("tool") or "?",
+                        "arguments": t.get("arguments") or t.get("args") or {},
+                        "error": t.get("error")})
+        elif isinstance(t, str):
+            out.append({"name": t, "arguments": {}, "error": None})
+        else:
+            out.append({"name": str(t), "arguments": {}, "error": None})
+    return out
+
+
+def _tool_names(ans: "Answer") -> list[str]:
+    return [t["name"] for t in _answer_tool_calls(ans)]
+
+
+def _chk_tool_called(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    names = _tool_names(ans)
+    return expected in names, "调用链=%s" % names
+
+
+def _chk_tool_not_called(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    names = _tool_names(ans)
+    return expected not in names, "调用链=%s" % names
+
+
+def _chk_tool_count(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    n = len(_answer_tool_calls(ans))
+    try:
+        return n == int(expected), "调用次数=%d" % n
+    except (TypeError, ValueError):
+        return False, "期望次数非法 %r" % expected
+
+
+def _chk_tool_arg(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    if not isinstance(expected, dict):
+        return False, "tool_arg 期望为 {tool,key,value} 字典"
+    tool, key, value = expected.get("tool"), expected.get("key"), expected.get("value")
+    for t in _answer_tool_calls(ans):
+        if t["name"] == tool and t["arguments"].get(key) == value:
+            return True, ""
+    return False, "未找到 %s.%s == %r（调用=%s）" % (tool, key, value, _tool_names(ans))
+
+
+def _chk_tool_error(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    for t in _answer_tool_calls(ans):
+        if t["name"] == expected and t["error"]:
+            return True, ""
+    return False, "工具 %s 无 error" % expected
+
+
+def _chk_tool_chain(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    names = _tool_names(ans)
+    seq = list(expected) if isinstance(expected, (list, tuple)) else [expected]
+    return names == seq, "期望链=%s 实际=%s" % (seq, names)
+
+
+_TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
+    "tool_called": _chk_tool_called,
+    "tool_not_called": _chk_tool_not_called,
+    "tool_count": _chk_tool_count,
+    "tool_arg": _chk_tool_arg,
+    "tool_error": _chk_tool_error,
+    "tool_chain": _chk_tool_chain,
+}
+
+# 全部可用的断言名（普通 + 工具），供 compare()/suite 校验复用
+ASSERT_NAMES: frozenset[str] = frozenset(_ALIASES) | frozenset(_TOOL_CHECKS)
+
+
 def _apply(op: str, actual: Any, expected: Any) -> tuple[bool, str]:
     if op == "equals":
         return actual == expected, ""
@@ -167,10 +247,15 @@ def _apply(op: str, actual: Any, expected: Any) -> tuple[bool, str]:
 def verify_answer(ans: Answer, expects: dict[str, Any]) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     for name, expected in expects.items():
+        if name in _TOOL_CHECKS:
+            passed, detail = _TOOL_CHECKS[name](ans, expected)
+            checks.append({"name": name, "passed": passed, "expected": expected,
+                           "actual": _tool_names(ans), "detail": detail})
+            continue
         if name not in _ALIASES:
             checks.append({
                 "name": name, "passed": False, "expected": expected, "actual": None,
-                "detail": "未知断言名 %r，可用：%s" % (name, ",".join(_ALIASES)),
+                "detail": "未知断言名 %r，可用：%s" % (name, ",".join(sorted(ASSERT_NAMES))),
             })
             continue
         op, field_name = _ALIASES[name]
