@@ -79,9 +79,15 @@ def test_verify_roundtrip_mixed_value():
 
 
 def test_verify_roundtrip_real_suites():
-    # 真实套件：finrisk_guard_16（blocked 混合值）、helan_e2e_40（native_verdict=true）
+    # 真实套件在评测中心（ALANG_EVALCENTER）下：finrisk_guard_16（blocked 混合值）、
+    # helan_e2e_40（native_verdict=true）、intent_clarify（外部数据集）、industrial_sales_core
+    evalcenter = os.environ.get("ALANG_EVALCENTER")
+    if not evalcenter:
+        print("[SKIP] verify_roundtrip: 未设置 ALANG_EVALCENTER，跳过真实套件校验")
+        return
+    ec = Path(evalcenter)
     for sid in ("finrisk_guard_16", "helan_e2e_40", "intent_clarify", "industrial_sales_core"):
-        p = ROOT / "suites" / sid / "suite.json"
+        p = ec / "suites" / sid / "suite.json"
         r = verify_roundtrip(p)
         assert r["ok"], (sid, r["issues"])
         assert r["n_cases"][0] == r["n_cases"][1], (sid, r["n_cases"])

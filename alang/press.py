@@ -34,6 +34,7 @@ class PressReport:
     passed: int = 0
     notes: list[str] = field(default_factory=list)
     diagnosis: Any = None
+    fault_stats: Any = None
 
     @property
     def mean_ms(self) -> float:
@@ -79,6 +80,22 @@ class PressReport:
         if self.notes:
             L.append("")
             L.append("> " + "；".join(self.notes))
+        if self.fault_stats is not None:
+            fs = self.fault_stats
+            L.append("")
+            L.append("## 故障注入（chaos，借鉴 RateMyAgent）")
+            L.append("| 项 | 值 |")
+            L.append("|---|---|")
+            L.append("| 注入率 | %.1f%% |" % (fs["rate"] * 100))
+            L.append("| 注入次数 | %d |" % fs["injected"])
+            L.append("| 故障分布 | %s |" % (
+                ", ".join("%s=%d" % (k, v) for k, v in sorted(fs["fault_counts"].items()))
+                if fs["fault_counts"] else "-"))
+            real_total = self.total - fs["injected"]
+            if real_total > 0:
+                real_errs = max(0, self.errors - fs["injected"])
+                L.append("| 真实错误率（排除注入） | %.2f%%（%d/%d） |" % (
+                    real_errs / real_total * 100, real_errs, real_total))
         if self.diagnosis is not None:
             d = self.diagnosis
             L.append("")
@@ -158,13 +175,18 @@ def press(agent: Agent, questions: Iterable[str], *,
           concurrency: int = 1, expect: dict[str, Any] | None = None,
           diagnose: bool = False,
           diag_cfg: dict[str, Any] | None = None,
-          burst: float | None = None) -> PressReport:
+          burst: float | None = None,
+          fault_rate: float = 0.0,
+          faults: list[str] | tuple[str, ...] | None = None,
+          fault_seed: int | None = None) -> PressReport:
     """对 agent 施加目标 QPS 的请求压力，统计延迟 / 错误 / 可选断言通过率。
 
     - 限速用令牌桶精确定速（rate=qps）；初始突发容量默认 = max(1, concurrency)，可用 burst 覆盖。
     - 给定 duration：请求总数 = int(qps * duration)，questions 轮转取用。
     - 未给 duration：请求总数 = len(questions)，各问一次。
     - 并发护栏：concurrency>1 且后端非线程安全时，降级为串行执行（见 report notes）。
+    - 故障注入：fault_rate>0 时，按概率在 agent 后端边界注入故障（见 alang/faults.py），
+      报告追加故障注入统计与「排除注入后的真实错误率」。
     """
     qs = list(questions)
     if not qs:
@@ -185,6 +207,13 @@ def press(agent: Agent, questions: Iterable[str], *,
         capacity = float(max(1, concurrency))
     bucket = TokenBucket(qps, capacity=capacity)
 
+    inj = None
+    target: Any = agent
+    if fault_rate > 0:
+        from .faults import FaultInjector
+        inj = FaultInjector(agent, rate=fault_rate, faults=faults, seed=fault_seed)
+        target = inj.wrapped
+
     results: list[tuple[float, str | None, Any]] = []
     with tracer.span("press", "PRESS", attrs={
         "agent": agent.name, "target_qps": qps, "n": n, "concurrency": concurrency,
@@ -193,7 +222,7 @@ def press(agent: Agent, questions: Iterable[str], *,
         def worker(q: str) -> None:
             bucket.acquire()
             try:
-                ans = agent(q)
+                ans = target(q)
                 results.append((ans.latency_ms, ans.error, ans))
             except Exception as exc:  # noqa: BLE001
                 results.append((0.0, "%s: %s" % (type(exc).__name__, exc), None))
@@ -217,6 +246,8 @@ def press(agent: Agent, questions: Iterable[str], *,
     if serialized:
         notes.append("后端非线程安全：concurrency=%d 已降级为串行执行" % concurrency)
     notes.append("限速为令牌桶精确定速，初始突发=%g；真实吞吐见 actual_qps" % capacity)
+    if inj is not None:
+        notes.append("故障注入：rate=%g，注入 %d 次已计入 errors" % (fault_rate, inj.injected))
 
     rep = PressReport(
         agent=agent.name, total=n, duration_s=round(dur, 3),
@@ -225,6 +256,7 @@ def press(agent: Agent, questions: Iterable[str], *,
         pass_rate=round(passed / n, 4) if expect is not None else None,
         passed=passed,
         notes=notes,
+        fault_stats=inj.stats() if inj else None,
     )
     sp.attributes.update({"actual_qps": rep.actual_qps, "error_rate": rep.error_rate})
     if diagnose:

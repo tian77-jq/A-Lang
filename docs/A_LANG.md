@@ -1,6 +1,6 @@
 # A语言 · 设计文档
 
-- 状态：v0.6（key 持久化 `persist_from_env`、suite 反向生成往返一致性校验 `verify_roundtrip`、MCP 真实服务压测，共 6 套冒烟自测通过）
+- 状态：v0.7（独立建仓 `D:/A-Lang` + 故障注入 `inject_faults`/`press(fault_rate=…)`，共 7 套冒烟自测通过）
 - 定位：面向**智能体开发 / 评测 / 排错**的内嵌 DSL，寄生于 Python
 - 一句话：把智能体当成 Python 里的一个「值」，import 进来就能 print / 循环 / 压测 / 部署
 
@@ -35,6 +35,7 @@
 | `verify_roundtrip` | 校验反向生成 vs 原始套件判分等价 | 「零丢失校验」 |
 | `configure_diagnose` | 排错云端点持久化（配一次全局生效） | 「去手动配 key」 |
 | `persist_from_env` | 从环境变量导入 key 持久化（不依赖 env 存在） | 「key 持久化」 |
+| `inject_faults` | 在 agent 后端边界注入生产故障（超时/限流/畸形/断连） | 「上线前模拟故障」 |
 | `eval_suite` | 走评测中心正式引擎出报告 | 「正式评测」 |
 
 ---
@@ -65,6 +66,8 @@ env.stop()
 
 diagnose(tracer.export())            # trace → 诊断（本地规则 / 配置 API 后走大模型）
 press(agent, qs, qps=500, diagnose=True).report()   # 压测 + 自动诊断回填
+press(agent, qs, fault_rate=0.3).report()           # 故障注入压测（借鉴 RateMyAgent）
+broken = inject_faults(agent, rate=0.3)             # 或独立拿到故障化 agent 再压测
 
 agent2 = load("mcp://127.0.0.1:8000", tool="ask")   # 接 MCP 服务器
 
@@ -136,6 +139,11 @@ persist_from_env()                   # 从 DEEPSEEK_API_KEY 等环境变量导�
 限速为令牌桶精确定速（`burst` 可调初始突发，默认 `max(1, concurrency)`）；
 `concurrency>1` 且后端非线程安全时自动降级串行并写入 notes。
 
+**故障注入（`fault_rate` / `faults` / `fault_seed`）**：`fault_rate>0` 时按概率在 agent
+后端边界注入生产故障（timeout/ratelimit/malformed/server/drop），报告追加「注入统计 +
+排除注入后的真实错误率」。借鉴 RateMyAgent 的 chaos 思想；注入点是黑盒 agent 的 backend
+边界（非内部工具），要注入工具层需 agent 暴露工具调用点（未来 MCP 后端）。
+
 ---
 
 ## 4. trace schema（排错模型的输入契约）
@@ -168,6 +176,7 @@ alang/
   trace.py   Span / TraceRecorder / tracer           ← 纯标准库
   venv.py    virtual_env / DeployEnv（serve/stop）    ← 纯标准库
   diagnose.py Diagnosis / diagnose（heuristic + api）← 纯标准库
+  faults.py  FaultInjector / inject_faults（chaos）  ← 纯标准库
   mcp_client.py HttpMcpClient / StdioMcpClient       ← 纯标准库
   eval.py    eval_suite / list_suites / list_agents  ← 惰性导入 core
   _bridge.py 评测中心适配器 → Answer 翻译            ← 惰性导入 core
@@ -186,7 +195,7 @@ tests/     smoke.py / smoke_v02.py / smoke_v03.py / smoke_v04.py
 
 ## 6. 已实现 vs 未实现（诚实边界）
 
-**已实现并自测通过（v0.6）**：
+**已实现并自测通过（v0.7）**：
 - `load("mock")`、`load(callable/dict)`、`load("period_passthrough")`（真实适配器端到端翻译）
 - 提问 / print / 循环 / `expect/verify` 断言 / `press` 压测 / `virtual_env` 部署+采样+二维码 / trace 导出
 - `list_agents()` / `list_suites()` / `eval_suite`（走评测中心正式引擎）
@@ -205,11 +214,14 @@ tests/     smoke.py / smoke_v02.py / smoke_v03.py / smoke_v04.py
 - `verify_roundtrip()`：反向生成 vs 原始套件的 cases/checks/native_verdict/thresholds 字段级判分等价校验
 - `suite_from_json` 复用 `load_suite`：支持外部数据集展开 + sha256 完整性校验；`scoring.checks` 原样保留（修复了引用语义按值去重丢值的 bug）
 - MCP 真实服务压测：stdio 子进程 load → `press()` 20 请求 0 错误，并发护栏降级串行（实际 QPS≈50）
+- 独立建仓：alang 从评测中心拆分为独立仓库 `D:/A-Lang`，经 `ALANG_EVALCENTER` 环境变量桥接评测中心
+- `inject_faults` / `press(fault_rate=…)`：故障注入（timeout/ratelimit/malformed/server/drop），报告含注入统计与真实错误率
 
 **未实现（下一步，不做虚报）**：
 - 排错云端点仍**需要用户提供一个 key**（内置的是端点，不是密钥——任何真实端点都要鉴权；本机已用 `persist_from_env` 把 `DEEPSEEK_API_KEY` 持久化，实测 source=config）
 - `safety_guard` 套件数据集 sha256 漂移未修复（既有数据问题，非反向生成引入；需恢复数据或升版本更新 sha256）
 - 令牌桶短窗口初始突发：极短运行的 `actual_qps` 会略高于目标（稳态精确，实测 500 QPS 误差 <0.2%）
+- 故障注入点为黑盒 backend 边界，未注入到 agent 内部工具（需 agent 暴露工具调用点）
 
 ---
 
@@ -231,6 +243,8 @@ tests/     smoke.py / smoke_v02.py / smoke_v03.py / smoke_v04.py
 | P2 | key 持久化（从环境变量导入，不依赖 env 存在） | ✅ v0.6 完成（`persist_from_env` + CLI `--from-env`） |
 | P2 | suite 反向生成往返一致性校验（零丢失） | ✅ v0.6 完成（`verify_roundtrip`，12/13 套件零丢失） |
 | P2 | MCP 接真实服务压测 | ✅ v0.6 完成（stdio 子进程 + 并发护栏降级串行） |
+| P2 | 故障注入（借鉴 RateMyAgent） | ✅ v0.7 完成（`inject_faults` + `press(fault_rate)`，报告含真实错误率） |
+| P2 | 独立建仓（`D:/A-Lang` + `ALANG_EVALCENTER` 桥接） | ✅ v0.7 完成 |
 
 ---
 

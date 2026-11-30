@@ -22,11 +22,20 @@ no_error / has_citation / citations_gte / latency_lt。也可用 check(...) 声�
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
 from .agent import Agent
+
+
+def _evalcenter_root() -> Path:
+    """定位评测中心根目录：ALANG_EVALCENTER 优先，否则 alang/ 上层（旧内嵌布局）。"""
+    env = os.environ.get("ALANG_EVALCENTER")
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parents[1]
 
 # Answer 断言名 → (core 条件类型, 归一化字段路径)
 _ANSWER_TO_CHECK: dict[str, tuple[str, str]] = {
@@ -222,8 +231,7 @@ class SuiteBuilder:
     def to_suite(self) -> Any:
         """把内联用例转成 core.suite.Suite，可直接交给 eval_suite 走正式引擎。"""
         import sys
-        from pathlib import Path as _P
-        root = _P(__file__).resolve().parents[1]
+        root = _evalcenter_root()
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
         from core.contracts import Case
@@ -321,8 +329,7 @@ def suite_from_json(path: str | Path) -> SuiteBuilder:
       故 to_suite() 能完整还原判分规则，零丢失。
     """
     import sys
-    from pathlib import Path as _P
-    root = _P(__file__).resolve().parents[1]
+    root = _evalcenter_root()
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from core.suite import load_suite
@@ -363,8 +370,7 @@ def verify_roundtrip(path: str | Path) -> dict[str, Any]:
     返回 {ok, n_cases, n_checks, issues, report}；ok=True 表示零丢失。
     """
     import sys
-    from pathlib import Path as _P
-    root = _P(__file__).resolve().parents[1]
+    root = _evalcenter_root()
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from core.suite import load_suite

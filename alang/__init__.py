@@ -11,6 +11,7 @@ from .agent import Agent, Answer, MockAgent, load, mock_agent, wrap
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .eval import eval_suite, list_agents, list_suites
 from .diagnose import Diagnosis, TAXONOMY, diagnose
+from .faults import FAULT_TYPES, FaultInjector, inject_faults
 from .mcp_client import mcp_agent
 from .press import PressReport, press
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
@@ -18,7 +19,7 @@ from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
@@ -26,6 +27,7 @@ __all__ = [
     "tracer", "TraceRecorder", "Span",
     "virtual_env", "DeployEnv",
     "diagnose", "Diagnosis", "TAXONOMY",
+    "inject_faults", "FaultInjector", "FAULT_TYPES",
     "configure_diagnose", "resolve_diagnose", "persist_from_env",
     "mcp_agent",
     "suite", "SuiteBuilder", "CaseBuilder", "suite_from_json", "verify_roundtrip",

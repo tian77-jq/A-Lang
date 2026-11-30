@@ -62,10 +62,10 @@ export ALANG_EVALCENTER=/path/to/评测中心    # Windows: set ALANG_EVALCENTER
 
 之后 `load("cement_sales")` / `eval_suite(agent, "safety_guard")` / `list_suites()` / `list_agents()` 即可用。
 
-## 已实现（v0.6，6 套冒烟自测全绿）
+## 已实现（v0.7，7 套冒烟自测全绿）
 
 - `load`：mock / callable / dict / `mcp://`(HTTP) / `mcp+stdio://` / 评测中心适配器
-- `press`：令牌桶精确定速 + 并发安全护栏（非线程安全后端自动降级串行）
+- `press`：令牌桶精确定速 + 并发安全护栏；`fault_rate` 故障注入（借鉴 RateMyAgent）
 - `suite` / `suite_from_json` / `verify_roundtrip`：声明式写题、读旧题、判分等价校验
 - `diagnose`：本地启发式 + API 双后端；`persist_from_env` / `configure_diagnose` 配置持久化
 - `virtual_env`：部署清单 + `serve()` HTTP 沙箱（127.0.0.1）+ `qr()` 真实二维码
@@ -75,7 +75,6 @@ export ALANG_EVALCENTER=/path/to/评测中心    # Windows: set ALANG_EVALCENTER
 
 | 优先级 | 事项 | 借鉴来源 |
 |---|---|---|
-| P0 | `press` 故障注入（timeout/malformed/drop）→ 恢复率 | RateMyAgent |
 | P0 | `Answer.usage` + `PressReport` token 级指标（TTFT/成本） | EvalScope |
 | P1 | `press`/`eval_suite` 断点续跑（结果增量落盘） | ageval |
 | P1 | `diagnose` 行为模式分析（重复调用/截断/无终止） | AgentCompass |
