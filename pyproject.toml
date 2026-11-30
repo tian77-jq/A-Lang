@@ -4,10 +4,49 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alang"
-version = "0.6.0"
-description = "A-Lang：面向智能体开发/评测/压测/排错的一体化内嵌 DSL（寄生于 Python）"
+version = "0.7.0"
+description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Tiandesheng (田德盛)", email = "tiandesheng475@gmail.com" },
+]
+keywords = [
+    "agent",
+    "llm",
+    "dsl",
+    "evaluation",
+    "benchmark",
+    "stress-testing",
+    "fault-injection",
+    "chaos-engineering",
+    "mcp",
+    "judge",
+    "ai-agent",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# 核心零依赖（纯标准库）；qrcode 仅用于 virtual_env.qr() 的可选二维码 PNG
+dependencies = []
+
+[project.optional-dependencies]
+qr = ["qrcode>=7.4"]
+
+[project.urls]
+Homepage = "https://github.com/tiandesheng/A-Lang"
+Repository = "https://github.com/tiandesheng/A-Lang"
+Issues = "https://github.com/tiandesheng/A-Lang/issues"
 
 [tool.setuptools]
 packages = ["alang"]

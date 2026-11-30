@@ -1,94 +1,138 @@
-# A-Lang（A语言）
+# 🚀 A-Lang — One internal DSL for Agent Dev, Eval, Chaos & Diagnosis
 
-面向智能体开发 / 评测 / 压测 / 排错的一体化**内嵌领域特定语言（Internal DSL）**，寄生于 Python。
+> **"Write agents like Python. Test them like a production system."**
+>
+> A-Lang is a **Python-embedded Domain-Specific Language (Internal DSL)** that collapses
+> **agent registration · dataset binding · evaluation · fault-injection stress testing · diagnosis**
+> into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
-一句话：把智能体当成 Python 里的一个「值」——`load()` 导入，就能 `print` / `for` / `press` / `eval`。
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.7.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
+  <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
+</p>
 
 ---
 
-## 为什么（解决什么痛点）
+## 💡 The gap A-Lang fills
 
-智能体的「开发」和「评测 / 压测」严重割裂：要测一个 agent，通常得写上百行并发 + 判分胶水代码。
-A-Lang 把它们收口成一门语言——**注册、数据集绑定、金标评测、并发压测、判官诊断**，一行一个动作。
+The agent ecosystem is fragmented: you *build* an agent in one framework, then hand-roll
+hundreds of lines of concurrency + scoring glue just to *test* it.
 
-开源社区无现成对标（详见 `docs/A_LANG_COMPETITIVE.md`）：
-
-| 类型 | 项目 | 缺什么 |
+| Category | Example projects | What's missing |
 |---|---|---|
-| 有 DSL，无评测压测 | Nexa（AGPL-3.0）、AgentScript（runtime 不开源） | 评测 + 压测 |
-| 有评测，无 DSL | AgentCompass、EvalScope、ageval | DSL + 压测 |
-| 有压测，无评测 DSL | RateMyAgent、agentstorm | 评测 + DSL |
+| DSL, no eval/stress | Nexa (AGPL-3.0), AgentScript (closed runtime) | evaluation + stress |
+| Eval, no DSL | AgentCompass, EvalScope, ageval | DSL + stress |
+| Stress, no eval-DSL | RateMyAgent, agentstorm | eval + DSL |
 
-**A-Lang = 唯一把「DSL + 评测 + 压测 + 判官 + 数据飞轮」一体化**的形态。
+**A-Lang is the one form that unifies `DSL + evaluation + stress + judge + data flywheel`.**
+A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_COMPETITIVE.md).
 
 ---
 
-## 快速开始
+## ✨ Core features (v0.7)
+
+- **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
+- **Fault injection (chaos engineering)** — simulate real-world production failures
+  (`timeout` / `ratelimit` / `malformed` / `server` / `drop`) with a single `fault_rate=0.3`.
+- **Precise token-bucket rate limiting** — high-resolution pacing for stress runs (Windows high-res timer aware).
+- **Hybrid judge system** — local heuristic rules **or** any OpenAI-compatible API (DeepSeek, Moonshot, OpenAI…)
+  with key persistence (`~/.alang/config.json`) and source tracing.
+- **MCP client** — `mcp://` (HTTP) and `mcp+stdio://` transports with **SSE streaming, decode-as-you-receive**.
+- **Declarative suites** — `with suite("name")` for writing cases; `suite_from_json()` to import legacy suites;
+  `verify_roundtrip()` to prove the round-trip is lossless.
+- **Zero required dependencies** — pure Python standard library; only the optional `qr()` PNG needs `qrcode`.
+
+---
+
+## 📦 Quick start
+
+```bash
+pip install -e .        # then `import alang` works globally
+```
 
 ```python
 from alang import *
 
-agent = load("mock")                      # 一行接入智能体（支持 mcp:// / callable / 评测中心适配器）
-print(agent("宁夏三日游怎么安排"))          # print 还是 print
+# 1. Register / load an agent (mock | callable | dict | mcp:// | mcp+stdio:// | eval-center adapter)
+agent = load("mock")
+print(agent("Plan a 3-day trip to Ningxia"))      # print is still print
 
-for q in questions:                        # for 还是 for
-    agent(q).expect(decision="ANSWER")
+# 2. Declaratively author cases
+with suite("travel_qa") as s:
+    s.case("Where to stay in Yinchuan?", decision="ANSWER")
+    s.case("Budget for 2 people", decision="ANSWER")
+s.run(agent).report()
 
-press(agent, qs, qps=500, duration=60).report()    # 高并发压测（令牌桶精确定速）
+# 3. One-line high-concurrency stress test + 30% fault injection
+press(agent, questions, qps=500, duration=60, fault_rate=0.3).report()
 
-with suite("cement_qa") as s:              # 声明式写题（with suite(...)）
-    s.case("3 月销售额", decision="ANSWER")
-s.run(agent).report()                      # 轻量直跑；s.to_suite() 转正式套件
+# 4. Trace → diagnose (local heuristics or a remote judge API)
+diagnose(tracer.export())
 
-diagnose(tracer.export())                  # trace → 判官诊断（本地规则 / OpenAI 兼容 API 双后端）
-
-with virtual_env(agent, "prod-like") as env:      # 模拟生产部署
-    env.serve(); env.qr()
+# 5. Simulate a production deployment
+with virtual_env(agent, "prod-like") as env:
+    env.serve()
+    env.qr()
 ```
 
-## 安装
+> To attach your private eval-center backends / suites, point `ALANG_EVALCENTER` at its root —
+> then `load("cement_sales")`, `eval_suite(agent, "safety_guard")`, `list_suites()`, `list_agents()` light up.
 
-```bash
-pip install -e .            # 开发模式安装，之后 import alang 全局可用
+---
+
+## 🧰 API surface
+
+| Area | Exports |
+|---|---|
+| Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap` |
+| Stress | `press`, `PressReport` |
+| Tracing | `tracer`, `TraceRecorder`, `Span` |
+| Deploy | `virtual_env`, `DeployEnv` |
+| Diagnosis | `diagnose`, `Diagnosis`, `TAXONOMY` |
+| Fault injection | `inject_faults`, `FaultInjector`, `FAULT_TYPES` |
+| Judge config | `configure_diagnose`, `resolve_diagnose`, `persist_from_env` |
+| MCP | `mcp_agent` |
+| Suites | `suite`, `SuiteBuilder`, `CaseBuilder`, `suite_from_json`, `verify_roundtrip` |
+| Eval center | `eval_suite`, `list_suites`, `list_agents` |
+
+CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents`
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **v0.7** — Fault injection, independent repository, MCP SSE streaming, round-trip verification
+- [ ] **v0.8** — Token-level cost metrics (`Answer.usage` → TTFT / cost per run)
+- [ ] **v0.9** — Checkpoint & resume for long-running evals (incremental results to disk)
+- [ ] **v1.0** — Release to PyPI
+
+---
+
+## 🛡️ License & architecture
+
+- **License:** [MIT](LICENSE) — deliberately avoiding the AGPL-3.0 copyleft contamination carried by Nexa.
+- **Architecture:** Internal DSL. We lean on Python decorators + context managers, so native `print`/`for`/control flow just work.
+
+---
+
+## 📁 Layout
+
+```
+alang/      the language itself (pure stdlib)
+examples/   hello · real_adapter · mcp_echo_server
+tests/      smoke → smoke_v07 — 7 suites, all green in the full environment:
+            smoke / v02 / v07 run zero-dep out of the box;
+            v03 needs the optional `qrcode` extra;
+            v04–v06 attach your private eval center via ALANG_EVALCENTER.
+docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey)
 ```
 
-## 接入私有评测中心后端
+---
 
-A语言本体纯标准库、可独立运行；要接入私有评测中心的适配器 / 套件，设置环境变量指向其根目录：
+## 🇨🇳 一句话简介
 
-```bash
-export ALANG_EVALCENTER=/path/to/评测中心    # Windows: set ALANG_EVALCENTER=...
-```
-
-之后 `load("cement_sales")` / `eval_suite(agent, "safety_guard")` / `list_suites()` / `list_agents()` 即可用。
-
-## 已实现（v0.7，7 套冒烟自测全绿）
-
-- `load`：mock / callable / dict / `mcp://`(HTTP) / `mcp+stdio://` / 评测中心适配器
-- `press`：令牌桶精确定速 + 并发安全护栏；`fault_rate` 故障注入（借鉴 RateMyAgent）
-- `suite` / `suite_from_json` / `verify_roundtrip`：声明式写题、读旧题、判分等价校验
-- `diagnose`：本地启发式 + API 双后端；`persist_from_env` / `configure_diagnose` 配置持久化
-- `virtual_env`：部署清单 + `serve()` HTTP 沙箱（127.0.0.1）+ `qr()` 真实二维码
-- MCP：HTTP / stdio 双传输，SSE 边收边解析
-
-## 路线图（未实现，按优先级）
-
-| 优先级 | 事项 | 借鉴来源 |
-|---|---|---|
-| P0 | `Answer.usage` + `PressReport` token 级指标（TTFT/成本） | EvalScope |
-| P1 | `press`/`eval_suite` 断点续跑（结果增量落盘） | ageval |
-| P1 | `diagnose` 行为模式分析（重复调用/截断/无终止） | AgentCompass |
-| P2 | `press(mode="mcp_storm")` 多进程 MCP 并发压测 | agentstorm |
-
-## 目录
-
-```
-alang/     语言本体（纯标准库）
-examples/  示例（hello / real_adapter / mcp_echo_server）
-tests/     冒烟自测（smoke ~ smoke_v06）
-docs/      设计文档（A_LANG.md）与竞品调研（A_LANG_COMPETITIVE.md）
-```
-
-## 许可证
-
-待定。
+A-Lang 是一门寄生在 Python 上的内嵌 DSL：把智能体当成一个「值」`load()` 进来，
+就能 `print` / `for` / `press` / `eval` —— 注册、数据集绑定、金标评测、并发压测、故障注入、判官诊断，一行一个动作。
+核心零依赖、纯标准库，MIT 开源。
