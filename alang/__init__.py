@@ -27,12 +27,15 @@ from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBRepo
                   eval_chunking, eval_knowledge_base, extract_triples, retrieve)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
+from .swarm import (AgentNode, ConsistencyReport, Mesh, MeshReport, Router,
+                    RoutingReport, eval_consistency, eval_mesh, eval_routing,
+                    mesh, node, router)
 from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
                       eval_toolcalls, tool_calls_of)
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
@@ -58,6 +61,9 @@ __all__ = [
     "ToolCall", "MockTool", "Toolbox", "tool_calls_of", "eval_toolcalls",
     "ToolReport", "ToolCaseResult",
     "eval_graph", "GraphReport", "canonical_entity", "extract_negations",
+    "node", "AgentNode", "router", "Router", "mesh", "Mesh",
+    "eval_routing", "RoutingReport", "eval_consistency", "ConsistencyReport",
+    "eval_mesh", "MeshReport",
     "ModelCard", "model_card",
     "__version__",
 ]

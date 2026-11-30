@@ -103,9 +103,9 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.10，已本地验收）
+## 6. 现状（v0.11，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
@@ -121,9 +121,10 @@ A-Lang 要回答的是三层问题：
 - ✅ **语义切片落地**：`make_embedding("ngrams")` 本地确定性向量（可替换微调小模型）+ OpenAI 兼容 `/embeddings`；`semantic` chunker 缺省即可用（smoke_v11）
 - ✅ **知识图谱评测**：`eval_graph()` 实体识别+别名消歧、关系密度、矛盾检测（正/负 tail 归一后判冲突）（smoke_v11）
 - ✅ **Model Card 规范**：`model_card()`/`ModelCard` 结构化开源微调模型说明书（基座/参数/数据/许可证/评测）（smoke_v11）
-- ✅ 代码质量：20 模块职责单一，类型标注覆盖率 99%，12 套测试全绿
+- ✅ **MCP 多智能体/网状拓扑**：`swarm.py` 的 `node`/`router`/`mesh` + `eval_routing`（路由准确率/混淆矩阵/延迟）/`eval_consistency`（多 agent 一致性/共识/离群）/`eval_mesh`（拓扑合法性/端到端+每跳延迟）；节点可为任意 load() 后端含 `mcp_agent`，真实 MCP 服务已实测挂节点跑通 3 跳协作链路（smoke_v12）
+- ✅ 代码质量：21 模块职责单一，类型标注覆盖率 99%，13 套测试全绿
 
-**尚未实现**（构想阶段）：MCP 多智能体/网状拓扑评测范式、云端高并发、读写分压、
+**尚未实现**（构想阶段）：云端高并发、读写分压、
 `compare(mode="press")` 并发对比、断点续跑、真实 embedding 模型的微调落地。
 
 ---
@@ -149,8 +150,14 @@ A-Lang 要回答的是三层问题：
 - [x] Model Card 规范：`model_card()` / `ModelCard`（基座/参数/数据/许可证/评测）
 - [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
 
-### v1.0 —— MCP 多智能体 + 微调模型 + 发布
-- [ ] MCP 多智能体 + 网状拓扑评测范式
+### v0.11 —— MCP 多智能体 / 网状拓扑（已完成）
+- [x] 多智能体评测范式 `swarm.py`：`node`/`router`/`mesh`（关键词/谓词/判官路由）
+- [x] 消息路由评测 `eval_routing`（准确率/混淆矩阵/延迟）
+- [x] 多智能体一致性 `eval_consistency`（两两相似度/共识/离群）
+- [x] 网状拓扑评测 `eval_mesh`（合法性/环路/端到端+每跳延迟）
+- [x] N 个 MCP 服务器 = 一张网状拓扑（`mcp_agent` 挂节点，真实 stdio MCP 实测）
+
+### v1.0 —— 微调模型 + 发布
 - [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型，
       用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
 - [ ] `press` / `eval_suite` 断点续跑（结果增量落盘，借鉴 ageval）
