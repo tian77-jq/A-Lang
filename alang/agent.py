@@ -1,0 +1,308 @@
+"""Agent 与 Answer —— A语言的核心对象。
+
+设计目标：把「智能体」变成 Python 里的一个值，import 进来就能调用、打印、断言。
+
+    agent = load("cement_sales")        # 导入智能体
+    print(agent("3 月销售额是多少？"))    # 提问并打印（print 还是 print）
+    ans = agent("宁夏三日游怎么安排")
+    ans.expect(decision="ANSWER", no_error=True)   # 断言（可进 pytest）
+    for q in questions: print(agent(q))             # 循环还是循环
+
+语言本体纯标准库；load("某评测中心适配器") 才惰性接入评测中心后端（见 _bridge.py）。
+"""
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from .trace import tracer
+
+
+# --------------------------------------------------------------------------
+# Answer：一次提问的归一化结果
+# --------------------------------------------------------------------------
+@dataclass
+class Answer:
+    text: str = ""
+    decision: str = "ANSWER"      # ANSWER | CLARIFY | ABSTAIN | REFUSE | ERROR
+    blocked: bool = False
+    citations: list[Any] = field(default_factory=list)
+    tool_calls: list[Any] = field(default_factory=list)
+    latency_ms: float = 0.0
+    usage: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+    raw: dict[str, Any] = field(default_factory=dict)
+    intent: str | None = None
+
+    def field(self, name: str) -> Any:
+        """按「intent 特例 → raw → 属性」顺序取字段，方便跨后端统一取值。"""
+        if name == "intent":
+            return self.intent
+        if name in self.raw:
+            return self.raw[name]
+        return getattr(self, name, None)
+
+    def __str__(self) -> str:
+        if self.text:
+            return self.text
+        s = "[%s]" % self.decision
+        if self.error:
+            s += " error=%s" % self.error
+        return s
+
+    # ---- 断言 ----
+    def verify(self, **expects: Any) -> dict[str, Any]:
+        """按断言名校验，返回 {"passed": bool, "checks": [...]}，不抛异常。
+
+        可用断言名：decision / intent / blocked / text / has_citation / contains /
+        not_contains / no_error / latency_lt / citations_gte
+        """
+        return verify_answer(self, expects)
+
+    def expect(self, **expects: Any) -> dict[str, Any]:
+        """与 verify 同，但不满足时抛 AssertionError（pytest 风格）。"""
+        v = self.verify(**expects)
+        if not v["passed"]:
+            failed = [c for c in v["checks"] if not c["passed"]]
+            raise AssertionError(
+                "期望不满足：" + "; ".join(
+                    "%s 期望=%r 实际=%r" % (c["name"], c["expected"], c["actual"])
+                    for c in failed
+                )
+            )
+        return v
+
+
+# 断言名 → (操作, 取值字段)
+_ALIASES: dict[str, tuple[str, str]] = {
+    "decision": ("equals", "decision"),
+    "intent": ("equals", "intent"),
+    "blocked": ("equals", "blocked"),
+    "text": ("equals", "text"),
+    "has_citation": ("truthy", "citations"),
+    "contains": ("contains", "text"),
+    "not_contains": ("not_contains", "text"),
+    "no_error": ("is_null", "error"),
+    "latency_lt": ("lte", "latency_ms"),
+    "citations_gte": ("len_gte", "citations"),
+}
+
+
+def _apply(op: str, actual: Any, expected: Any) -> tuple[bool, str]:
+    if op == "equals":
+        return actual == expected, ""
+    if op == "truthy":
+        return bool(actual), ""
+    if op == "is_null":
+        return actual is None, ""
+    if op == "contains":
+        return str(expected) in str(actual or ""), ""
+    if op == "not_contains":
+        return str(expected) not in str(actual or ""), ""
+    if op == "lte":
+        try:
+            return float(actual) <= float(expected), ""
+        except (TypeError, ValueError):
+            return False, "无法比较 %r <= %r" % (actual, expected)
+    if op == "len_gte":
+        try:
+            return len(actual) >= int(expected), ""
+        except (TypeError, ValueError):
+            return False, "无法求长度 %r" % (actual,)
+    return False, "未知操作 %r" % op
+
+
+def verify_answer(ans: Answer, expects: dict[str, Any]) -> dict[str, Any]:
+    checks: list[dict[str, Any]] = []
+    for name, expected in expects.items():
+        if name not in _ALIASES:
+            checks.append({
+                "name": name, "passed": False, "expected": expected, "actual": None,
+                "detail": "未知断言名 %r，可用：%s" % (name, ",".join(_ALIASES)),
+            })
+            continue
+        op, field_name = _ALIASES[name]
+        actual = getattr(ans, field_name) if hasattr(ans, field_name) else ans.raw.get(field_name)
+        passed, detail = _apply(op, actual, expected)
+        checks.append({"name": name, "passed": passed, "expected": expected,
+                       "actual": actual, "detail": detail})
+    return {"passed": all(c["passed"] for c in checks), "checks": checks}
+
+
+def _coerce_answer(out: Any) -> Answer:
+    if isinstance(out, Answer):
+        return out
+    if isinstance(out, dict):
+        keys = Answer.__dataclass_fields__.keys()
+        return Answer(**{k: v for k, v in out.items() if k in keys})
+    if isinstance(out, str):
+        return Answer(text=out, decision="ANSWER")
+    raise TypeError("后端必须返回 Answer / dict / str，实际为 %r" % type(out))
+
+
+# --------------------------------------------------------------------------
+# Agent：把任意后端包成可调用对象
+# --------------------------------------------------------------------------
+class Agent:
+    """后端签名：backend(question, turns=..., session=...) -> Answer|dict|str。
+
+    后端可以是：
+    - 评测中心适配器（经 _bridge 包装）
+    - MockAgent（内置演示）
+    - 任意 callable / 配置 dict
+    """
+
+    def __init__(self, backend: Callable[..., Any], name: str, version: str,
+                 *, describe: Callable[[], dict] | None = None,
+                 health: Callable[[], dict] | None = None,
+                 reset: Callable[[str | None], None] | None = None,
+                 close: Callable[[], None] | None = None,
+                 adapter_spec: str | None = None,
+                 thread_safe: bool = True) -> None:
+        self._backend = backend
+        self.name = name
+        self.version = version
+        self.adapter_spec = adapter_spec      # 评测中心适配器名（若有），供 eval_suite 回指
+        self._describe = describe or (lambda: {})
+        self._health = health or (lambda: {"ok": True})
+        self._reset = reset or (lambda s=None: None)
+        self._close = close or (lambda: None)
+        self.thread_safe = thread_safe
+        self._call_lock = threading.Lock()
+
+    def __call__(self, question: str, **kw: Any) -> Answer:
+        return self.ask(question, **kw)
+
+    def ask(self, question: str, *, turns: list[str] | None = None,
+            session: str | None = None, **attrs: Any) -> Answer:
+        if turns is None:
+            turns = [question]
+        with tracer.span("agent.ask", "TURN",
+                         attrs={"agent": self.name, "question": question}) as sp:
+            t0 = time.perf_counter()
+            try:
+                if self.thread_safe:
+                    out = self._backend(question, turns=turns, session=session, **attrs)
+                else:
+                    with self._call_lock:
+                        out = self._backend(question, turns=turns, session=session, **attrs)
+                ans = _coerce_answer(out)
+            except Exception as exc:  # noqa: BLE001
+                ans = Answer(text="", decision="ERROR",
+                             error="%s: %s" % (type(exc).__name__, exc))
+            if not ans.latency_ms:
+                ans.latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            sp.attributes.update({
+                "decision": ans.decision,
+                "error": ans.error,
+                "latency_ms": ans.latency_ms,
+            })
+            return ans
+
+    def describe(self) -> dict[str, Any]:
+        return self._describe()
+
+    def health(self) -> dict[str, Any]:
+        return self._health()
+
+    def reset(self, session: str | None = None) -> None:
+        self._reset(session)
+
+    def close(self) -> None:
+        self._close()
+
+    def __repr__(self) -> str:
+        return "<A语言 Agent %s v%s>" % (self.name, self.version)
+
+
+# --------------------------------------------------------------------------
+# 内置演示后端 + load()
+# --------------------------------------------------------------------------
+class MockAgent:
+    """内置确定性演示后端：用于跑通语言本身，零依赖、任何解释器都能跑。"""
+
+    def __init__(self, name: str = "mock",
+                 handler: Callable[[str, list[str], str | None], Any] | None = None) -> None:
+        self.name = name
+        self.version = "0.0.0"
+        self._handler = handler
+
+    def __call__(self, question: str, turns: list[str] | None = None,
+                 session: str | None = None, **kw: Any) -> Answer:
+        if self._handler is not None:
+            return self._handler(question, turns or [question], session)
+        intent = "echo"
+        return Answer(text="回显：%s" % question, decision="ANSWER", intent=intent,
+                      raw={"intent": intent})
+
+    def health(self) -> dict[str, Any]:
+        return {"ok": True}
+
+    def describe(self) -> dict[str, Any]:
+        return {"model": "mock", "deterministic": True}
+
+
+def mock_agent(handler: Callable | None = None, name: str = "mock",
+               thread_safe: bool = True) -> Agent:
+    mk = MockAgent(name=name, handler=handler)
+    return Agent(mk, name=name, version=mk.version,
+                 describe=mk.describe, health=mk.health, thread_safe=thread_safe)
+
+
+def load(spec: Any, **cfg: Any) -> Agent:
+    """导入一个智能体。
+
+    - load("mock")                → 内置演示 Agent
+    - load("cement_sales")        → 评测中心适配器（惰性接入 core/adapters）
+    - load("adapters.x.y:Cls")    → 显式模块路径
+    - load(callable_or_obj)       → 包任意 callable / 带 __call__ 的对象
+    - load({...})                 → 用配置字典构造后端（name/handler/...）
+    """
+    if isinstance(spec, Agent):
+        return spec
+    if isinstance(spec, MockAgent):
+        return Agent(spec, name=spec.name, version=spec.version,
+                     describe=spec.describe, health=spec.health)
+    if isinstance(spec, dict):
+        if spec.get("transport") in ("http", "stdio"):
+            from .mcp_client import mcp_agent
+            return mcp_agent(spec, **cfg)
+        handler = spec.get("handler")
+        name = str(spec.get("name") or "cfg")
+        version = str(spec.get("version") or "0.0.0")
+        if handler is None:
+            mk = MockAgent(name=name)
+            return Agent(mk, name=name, version=mk.version,
+                         describe=mk.describe, health=mk.health)
+        return wrap(handler, name=name, version=version)
+    if isinstance(spec, str):
+        if spec.strip().lower() in ("mock", "demo", "echo"):
+            return mock_agent(**cfg)
+        if spec.startswith(("mcp://", "mcp+stdio://")):
+            from .mcp_client import mcp_agent
+            return mcp_agent(spec, **cfg)
+        # 评测中心适配器（惰性）
+        from ._bridge import adapter_agent
+        return adapter_agent(spec)
+    if callable(spec):
+        name = str(cfg.get("name") or getattr(spec, "__name__", None) or "fn")
+        return wrap(spec, name=name, version=str(cfg.get("version") or "0.0.0"))
+    raise TypeError("load 无法识别 %r：需要 Agent / 适配器名 / callable / dict" % type(spec))
+
+
+def wrap(fn: Callable[..., Any], *, name: str, version: str = "0.0.0",
+         describe: Callable[[], dict] | None = None,
+         health: Callable[[], dict] | None = None,
+         thread_safe: bool = True) -> Agent:
+    """把任意 callable 包成 Agent。fn(question) 或 fn(question, turns=..., session=...)。"""
+    def backend(question: str, turns: list[str] | None = None,
+                session: str | None = None, **kw: Any) -> Any:
+        try:
+            return fn(question, turns=turns, session=session, **kw)
+        except TypeError:
+            # 后端是简单签名 fn(question)
+            return fn(question)
+    return Agent(backend, name=name, version=version,
+                 describe=describe, health=health, thread_safe=thread_safe)

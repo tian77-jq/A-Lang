@@ -1,0 +1,233 @@
+"""压测算子 —— 对应「高压 / QPS / 延迟」诉求。
+
+    rep = press(agent, ["A", "B", "C"], qps=100, duration=60, expect={"no_error": True})
+    rep.report()
+
+要点（诚实边界）：
+- 限速用令牌桶精确定速（rate=qps），初始突发容量默认 = max(1, concurrency)。
+- 并发护栏：concurrency>1 且后端非线程安全（agent.thread_safe=False）时，调用自动降级为串行。
+- 压测会把每条请求的延迟与错误落入 span，供排错模型定位。
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import os
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+from .agent import Agent
+from .trace import tracer
+
+
+@dataclass
+class PressReport:
+    agent: str
+    total: int
+    duration_s: float
+    actual_qps: float
+    errors: int
+    latencies_ms: list[float]
+    pass_rate: float | None = None
+    passed: int = 0
+    notes: list[str] = field(default_factory=list)
+    diagnosis: Any = None
+
+    @property
+    def mean_ms(self) -> float:
+        return round(sum(self.latencies_ms) / len(self.latencies_ms), 2) if self.latencies_ms else 0.0
+
+    def _pct(self, p: float) -> float:
+        if not self.latencies_ms:
+            return 0.0
+        s = sorted(self.latencies_ms)
+        k = (len(s) - 1) * p
+        lo, hi = int(k), min(int(k) + 1, len(s) - 1)
+        return round(s[lo] + (s[hi] - s[lo]) * (k - lo), 2)
+
+    @property
+    def p50_ms(self) -> float:
+        return self._pct(0.50)
+
+    @property
+    def p95_ms(self) -> float:
+        return self._pct(0.95)
+
+    @property
+    def max_ms(self) -> float:
+        return round(max(self.latencies_ms), 2) if self.latencies_ms else 0.0
+
+    @property
+    def error_rate(self) -> float:
+        return round(self.errors / self.total, 4) if self.total else 0.0
+
+    def to_markdown(self) -> str:
+        L = ["# 压测报告 · %s" % self.agent, ""]
+        L.append("| 指标 | 值 |")
+        L.append("|---|---|")
+        L.append("| 请求总数 | %d |" % self.total)
+        L.append("| 耗时 | %.2f s |" % self.duration_s)
+        L.append("| 实际 QPS | %.2f |" % self.actual_qps)
+        L.append("| 平均 / P50 / P95 / 最大延迟 | %.1f / %.1f / %.1f / %.1f ms |" % (
+            self.mean_ms, self.p50_ms, self.p95_ms, self.max_ms))
+        L.append("| 错误数 / 错误率 | %d / %.2f%% |" % (self.errors, self.error_rate * 100))
+        if self.pass_rate is not None:
+            L.append("| 通过率（按断言） | %.2f%%（%d/%d） |" % (
+                self.pass_rate * 100, self.passed, self.total))
+        if self.notes:
+            L.append("")
+            L.append("> " + "；".join(self.notes))
+        if self.diagnosis is not None:
+            d = self.diagnosis
+            L.append("")
+            L.append("## 排错诊断（source=%s）" % d.source)
+            L.append("| 项 | 值 |")
+            L.append("|---|---|")
+            L.append("| 故障类别 | %s |" % d.category)
+            L.append("| 定位 span | %s |" % (d.span_id or "-"))
+            L.append("| 根因 | %s |" % d.root_cause)
+            L.append("| 修复建议 | %s |" % d.fix)
+        return "\n".join(L)
+
+    def report(self, path: str | Path | None = None) -> str:
+        md = self.to_markdown()
+        if path:
+            p = Path(path)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(md, encoding="utf-8")
+        print(md)
+        return md
+
+
+def _enable_precise_timer() -> None:
+    """Windows 下把系统计时器分辨率提至 1ms，提升 time.sleep 精度（幂等、失败静默）。"""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.winmm.timeBeginPeriod(1)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _spin_wait(seconds: float) -> None:
+    """自旋等待，精确到 perf_counter 粒度（微秒级），用于短间隔精确定速。"""
+    deadline = time.perf_counter() + seconds
+    while time.perf_counter() < deadline:
+        pass
+
+
+class TokenBucket:
+    """线程安全的令牌桶，对请求启动做精确定速。
+
+    短间隔（≤10ms）用 perf_counter 自旋，长间隔用 sleep + 自旋收尾校正，
+    规避 Windows 默认 ~15.6ms 计时器粒度导致的速率漂移。"""
+
+    def __init__(self, rate: float, capacity: float | None = None) -> None:
+        if rate <= 0:
+            raise ValueError("rate 必须 > 0")
+        self.rate = float(rate)
+        self.capacity = float(capacity) if capacity is not None else max(1.0, self.rate)
+        self._tokens = self.capacity
+        self._last = time.monotonic()
+        self._lock = threading.Lock()
+        _enable_precise_timer()
+
+    def _refill(self) -> None:
+        now = time.monotonic()
+        self._tokens = min(self.capacity, self._tokens + (now - self._last) * self.rate)
+        self._last = now
+
+    def acquire(self, n: float = 1.0) -> None:
+        while True:
+            with self._lock:
+                self._refill()
+                if self._tokens >= n:
+                    self._tokens -= n
+                    return
+                need = (n - self._tokens) / self.rate
+            if need <= 0.01:
+                _spin_wait(need)
+            else:
+                time.sleep(max(0.0, need - 0.005))
+
+
+def press(agent: Agent, questions: Iterable[str], *,
+          qps: float = 1.0, duration: float | None = None,
+          concurrency: int = 1, expect: dict[str, Any] | None = None,
+          diagnose: bool = False,
+          diag_cfg: dict[str, Any] | None = None,
+          burst: float | None = None) -> PressReport:
+    """对 agent 施加目标 QPS 的请求压力，统计延迟 / 错误 / 可选断言通过率。
+
+    - 限速用令牌桶精确定速（rate=qps）；初始突发容量默认 = max(1, concurrency)，可用 burst 覆盖。
+    - 给定 duration：请求总数 = int(qps * duration)，questions 轮转取用。
+    - 未给 duration：请求总数 = len(questions)，各问一次。
+    - 并发护栏：concurrency>1 且后端非线程安全时，降级为串行执行（见 report notes）。
+    """
+    qs = list(questions)
+    if not qs:
+        raise ValueError("press 需要至少一个问题")
+    if qps <= 0:
+        raise ValueError("qps 必须 > 0")
+    if duration is not None:
+        n = max(1, int(qps * duration))
+    else:
+        n = len(qs)
+
+    serialized = concurrency > 1 and not getattr(agent, "thread_safe", True)
+    if burst is not None:
+        capacity = float(burst)
+    elif serialized:
+        capacity = 1.0
+    else:
+        capacity = float(max(1, concurrency))
+    bucket = TokenBucket(qps, capacity=capacity)
+
+    results: list[tuple[float, str | None, Any]] = []
+    with tracer.span("press", "PRESS", attrs={
+        "agent": agent.name, "target_qps": qps, "n": n, "concurrency": concurrency,
+        "burst": capacity, "serialized": serialized,
+    }) as sp:
+        def worker(q: str) -> None:
+            bucket.acquire()
+            try:
+                ans = agent(q)
+                results.append((ans.latency_ms, ans.error, ans))
+            except Exception as exc:  # noqa: BLE001
+                results.append((0.0, "%s: %s" % (type(exc).__name__, exc), None))
+
+        t0 = time.perf_counter()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as ex:
+            futs = [ex.submit(worker, qs[i % len(qs)]) for i in range(n)]
+            concurrent.futures.wait(futs)
+        dur = time.perf_counter() - t0
+
+    lats = [r[0] for r in results if r[1] is None]
+    errs = sum(1 for r in results if r[1] is not None)
+    passed = 0
+    if expect is not None:
+        for r in results:
+            ans = r[2]
+            if ans is not None and ans.verify(**expect)["passed"]:
+                passed += 1
+
+    notes: list[str] = []
+    if serialized:
+        notes.append("后端非线程安全：concurrency=%d 已降级为串行执行" % concurrency)
+    notes.append("限速为令牌桶精确定速，初始突发=%g；真实吞吐见 actual_qps" % capacity)
+
+    rep = PressReport(
+        agent=agent.name, total=n, duration_s=round(dur, 3),
+        actual_qps=round(n / dur, 2) if dur else 0.0,
+        errors=errs, latencies_ms=lats,
+        pass_rate=round(passed / n, 4) if expect is not None else None,
+        passed=passed,
+        notes=notes,
+    )
+    sp.attributes.update({"actual_qps": rep.actual_qps, "error_rate": rep.error_rate})
+    if diagnose:
+        from .diagnose import diagnose as run_diagnose
+        rep.diagnosis = run_diagnose(spans=tracer.export(), **(diag_cfg or {}))
+    return rep
