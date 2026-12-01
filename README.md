@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.13.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.14.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,8 +31,17 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.13)
+## ✨ Core features (v0.14)
 
+- **A-Lang Studio workbench** — `python -m alang serve` starts a local web UI (zero-dep stdlib server):
+  configure your own model API, pick a paradigm, click run, see the report. Point-and-click, no coding needed.
+- **Algorithm library (application-oriented)** — dimension reduction (RP / PCA), clustering (k-means),
+  retrieval acceleration (IVF / PQ) — each with a plain-language "what problem it solves / what gain it brings"
+  description (`describe_algorithm()`), so non-CS folks can *see* the algorithm without hand-writing it.
+- **Retrieval speedup + dim reduction** — `fast_retriever()` pre-embeds a corpus, optionally reduces vector
+  dimension, and builds an IVF/PQ index; `benchmark_search()` measures flat vs ivf vs pq throughput/recall/speedup.
+- **Model API driver** — `api_agent()` wraps any OpenAI-compatible `/chat/completions` endpoint
+  (DeepSeek / Qwen / OpenAI / Moonshot) into an `Agent` you can feed to every operator.
 - **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
 - **Framework comparison** — `compare()` runs N backends over one question set, ranked by
   pass-rate / latency / error-rate / **token cost**; `compare(mode="press")` runs the same
@@ -88,6 +97,15 @@ import alang
 
 > Development install (editable): `pip install -e .`
 
+**No-code workbench (A-Lang Studio):**
+
+```bash
+python -m alang serve        # starts the local workbench, opens your browser
+```
+
+Then configure your model API, pick a paradigm (press / compare / chunking / knowledge-base /
+retrieval-speedup), click run, and read the report — no Python required.
+
 ```python
 from alang import *
 
@@ -132,7 +150,7 @@ with virtual_env(agent, "prod-like") as env:
 
 | Area | Exports |
 |---|---|
-| Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap` |
+| Agent | `Agent`, `Answer`, `MockAgent`, `load`, `mock_agent`, `wrap`, `api_agent` |
 | Stress | `press`, `PressReport` |
 | Compare | `compare`, `CompareReport` |
 | Tool calling | `eval_toolcalls`, `ToolReport`, `ToolCall`, `MockTool`, `Toolbox`, `tool_calls_of` |
@@ -154,8 +172,11 @@ with virtual_env(agent, "prod-like") as env:
 | MCP | `mcp_agent` |
 | Suites | `suite`, `SuiteBuilder`, `CaseBuilder`, `suite_from_json`, `verify_roundtrip` |
 | Eval center | `eval_suite`, `list_suites`, `list_agents` |
+| Algorithms | `reduce_dims`, `random_projection`, `pca_reduce`, `fit_reducer`, `kmeans`, `build_index`, `FlatIndex`, `IVFIndex`, `PQIndex`, `benchmark_search`, `describe_algorithm`, `list_algorithms` |
+| Fast retrieval | `fast_retriever` |
+| Workbench | `python -m alang serve` (or `from alang.server import serve`) |
 
-CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents`
+CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents` · `serve`
 
 ---
 
@@ -175,7 +196,12 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   + checkpoint & resume (`checkpointed_press`: incremental atomic persistence)
 - [x] **v0.13** — `compare(mode="press")` concurrent comparison (throughput / latency / error-rate
   ranking under target-QPS pressure)
-- [ ] **v1.0** — release to PyPI; open-source fine-tuned models (intent / judge / embedding)
+- [x] **v0.14** — Algorithm library (RP/PCA dim reduction, k-means clustering, IVF/PQ retrieval
+  acceleration with plain-language descriptions), `fast_retriever()` + `benchmark_search()`,
+  `api_agent()` model driver, and the A-Lang Studio local workbench (`python -m alang serve`)
+- [ ] **v0.15** — open-source fine-tuned models (intent / judge / embedding) on PyTorch, wired into
+  `parse_intent()` / the judge / `make_embedding()`
+- [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
 
@@ -189,10 +215,11 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ## 📁 Layout
 
 ```
-alang/      the language itself (pure stdlib)
+alang/      the language itself (pure stdlib) — includes algos.py (algorithm library),
+            server.py + webui.py (A-Lang Studio workbench)
 examples/   hello · real_adapter · mcp_echo_server
-tests/      14 suites green: smoke → smoke_v13 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 run zero-dep out of the box;
+tests/      15 suites green: smoke → smoke_v15 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md

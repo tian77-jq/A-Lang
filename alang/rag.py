@@ -345,6 +345,46 @@ def retrieve(query: str, chunks: Sequence[Chunk], *, k: int = 3,
     return [c for _, c in scored if _ > 0][:k]
 
 
+def fast_retriever(chunks: Sequence[Chunk],
+                   embed_fn: Callable[[str], list[float]],
+                   *, dim: int | None = None, method: str = "rp",
+                   kind: str = "ivf", seed: int | None = None,
+                   n_clusters: int | None = None, nprobe: int = 1,
+                   m: int = 4, ksub: int = 256) -> Callable[[str, int], list[Chunk]]:
+    """构建「预嵌入 + 可选降维 + 加速索引」的检索器，返回 search(query, k) -> list[Chunk]。
+
+    对比逐次 retrieve()（每查询都重算所有 chunk 向量）：
+      1. 语料只嵌入一次（一次性开销，查询不再重复嵌入）；
+      2. dim 可选把向量降维（rp=随机投影/快、pca=主成分/准），降存储与距离成本；
+      3. kind 可选 flat（精确）/ ivf（倒排桶）/ pq（乘积量化），近似检索快但可能丢召回。
+
+    查询向量与语料共用同一个降维变换（同一投影矩阵 / 主成分），保证落在同一空间。
+    这是「检索加速 + 向量降维」在 RAG 链路上的落地。
+    """
+    from .algos import FlatIndex, IVFIndex, PQIndex, fit_reducer
+    corpus_vecs = [embed_fn(c.text) for c in chunks]
+    reducer = None
+    if dim and corpus_vecs and dim < len(corpus_vecs[0]):
+        reducer = fit_reducer(corpus_vecs, dim, method=method, seed=seed)
+        corpus_vecs = [reducer.transform(v) for v in corpus_vecs]
+
+    if kind == "ivf":
+        index = IVFIndex.build(corpus_vecs, n_clusters=n_clusters, seed=seed)
+    elif kind == "pq":
+        index = PQIndex.build(corpus_vecs, m=m, ksub=ksub, seed=seed)
+    else:
+        index = FlatIndex(corpus_vecs)
+
+    def search(query: str, k: int = 3) -> list[Chunk]:
+        qv = embed_fn(query)
+        if reducer is not None:
+            qv = reducer.transform(qv)
+        idxs = index.search(qv, k, nprobe=nprobe) if kind == "ivf" else index.search(qv, k)
+        return [chunks[i] for i in idxs if 0 <= i < len(chunks)]
+
+    return search
+
+
 # --------------------------------------------------------------------------
 # 切片评测：recall / precision / MRR / 粒度 / 上下文完整性
 # --------------------------------------------------------------------------

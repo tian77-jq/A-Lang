@@ -103,9 +103,9 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.13，已本地验收）
+## 6. 现状（v0.14，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13/v14`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13/v14/v15`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
@@ -125,10 +125,14 @@ A-Lang 要回答的是三层问题：
 - ✅ **读写分压**：`split_press()` 读/写路径分离压测，测读 QPS/写 QPS/读写比/延迟/错误率 + 写路径积压（平均/P95 排队、峰值深度、积压率），复用 press 令牌桶底座（smoke_v13）
 - ✅ **断点续跑**：`checkpointed_press()` 增量原子落盘（.tmp + os.replace），中断后 resume 跳过已完成请求；`Checkpoint` 类通用可复用（smoke_v13）
 - ✅ **框架并发压测对比**：`compare(mode="press")` 复用 `press()` 令牌桶底座，对每个后端施加目标 QPS 压力，横向对比实际吞吐/延迟/错误率（有断言时按通过率决胜负，无断言按 QPS）（smoke_v14）
-- ✅ 代码质量：24 模块职责单一，类型标注覆盖率 99%，15 套测试全绿
+- ✅ **算法库（应用型）**：`algos.py` 的降维（RP 随机投影/PCA 主成分）、聚类（k-means++）、检索加速（IVF 倒排桶/PQ 乘积量化），每个算法带「解决什么问题/带来什么提升/一句话原理/复杂度」的人话元数据 + `describe_algorithm()`/`list_algorithms()`（smoke_v15）
+- ✅ **检索加速 + 降维落地**：`fast_retriever()` 预嵌入 + 可选降维 + IVF/PQ 索引（查询与语料共用同一变换）；`benchmark_search()` 实测 flat/ivf/pq 的吞吐/召回/加速比（IVF 实测约 4x 加速）（smoke_v15）
+- ✅ **模型 API 驱动**：`api_agent()` 把任意 OpenAI 兼容 `/chat/completions`（DeepSeek/千问/OpenAI/Moonshot）包成 Agent，喂给所有算子（smoke_v15）
+- ✅ **A-Lang Studio 工作台**：`python -m alang serve` 起本地 Web 界面（纯标准库 server + 单页前端），配模型 API、点选范式、跑评测、看报告；含 `/api/config`（key 脱敏持久化）/`/api/run`（press/compare/chunking/kb/benchmark）/`/api/algorithms`（smoke_v15 实测全端点）
+- ✅ 代码质量：26 模块职责单一，类型标注覆盖率 99%，16 套测试全绿
 
-**尚未实现**（构想阶段）：云端高并发、
-真实 embedding 模型的微调落地。
+**尚未实现**（构想阶段）：云端高并发（多租户云压测）、
+真实 embedding/意图识别/判官微调模型的落地（PyTorch 训练，接口位已留好）。
 
 ---
 
@@ -151,7 +155,6 @@ A-Lang 要回答的是三层问题：
 - [x] 工具调用评测：`eval_toolcalls()` + `Answer.verify` 工具断言（调用链/参数/错误回退）
 - [x] 知识图谱评测：`eval_graph()` 实体别名消歧 / 关系密度 / 矛盾检测
 - [x] Model Card 规范：`model_card()` / `ModelCard`（基座/参数/数据/许可证/评测）
-- [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
 
 ### v0.11 —— MCP 多智能体 / 网状拓扑（已完成）
 - [x] 多智能体评测范式 `swarm.py`：`node`/`router`/`mesh`（关键词/谓词/判官路由）
@@ -171,14 +174,22 @@ A-Lang 要回答的是三层问题：
 - [x] 横向对比实际吞吐（QPS）/ 延迟 / 错误率；有断言按通过率、无断言按 QPS 决胜负
 - [x] `CompareRow` 增补 actual_qps/duration_s/notes/asserted；报告增 QPS 列（smoke_v14）
 
-### v1.0 —— 微调模型 + 发布
-- [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型，
+### v0.14 —— 算法库 + 检索加速 + 本地工作台（已完成）
+- [x] `algos.py` 算法库：降维（RP/PCA）、聚类（k-means++）、检索加速（IVF/PQ），
+      每个算法带应用型人话元数据 + `describe_algorithm()`/`list_algorithms()`
+- [x] `fast_retriever()` 预嵌入 + 降维 + IVF/PQ 索引；`benchmark_search()` 吞吐/召回/加速比
+- [x] `api_agent()` 模型驱动：任意 OpenAI 兼容端点 → Agent（DeepSeek/千问/OpenAI/Moonshot）
+- [x] A-Lang Studio 本地工作台：`python -m alang serve`（stdlib server + 单页前端，点选式评测）
+
+### v0.15 —— 微调模型（进行中/下一步）
+- [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型（PyTorch），
       用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
+- [ ] 把微调小模型接入 `parse_intent()` / `diagnose` 判官 / `make_embedding()`（接口位已留好）
 - [x] 发布 PyPI；开源（MIT）对外 —— 已发布为 **`alang-dsl`**（`alang` 名被占用，`pip install alang-dsl` → `import alang`）
 
-### v1.x —— 云端高并发 + 商业化
+### v1.0 —— 云端高并发 + 商业化
 - [ ] 云端高并发模拟压测（本地优先 + 云压测）
-- [ ] 读写分压范式
+- [ ] 云端工作台（多租户、企业级/个人级分层）
 - [ ] 企业级对比测试报告 + 针对性建议（收费）
 
 ---

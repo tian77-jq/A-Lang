@@ -7,8 +7,12 @@
 
 设计原则见 docs/A_LANG.md。
 """
-from .agent import (Agent, Answer, ASSERT_NAMES, MockAgent, PRICING, estimate_cost,
-                    load, mock_agent, wrap)
+from .agent import (Agent, Answer, ASSERT_NAMES, MockAgent, PRICING, api_agent,
+                    estimate_cost, load, mock_agent, wrap)
+from .algos import (ALGORITHMS, Algorithm, FlatIndex, IVFIndex, KMeansResult,
+                    PQIndex, SearchBenchmark, benchmark_search, build_index,
+                    cosine, describe_algorithm, fit_reducer, kmeans,
+                    list_algorithms, pca_reduce, random_projection, reduce_dims)
 from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
@@ -26,7 +30,8 @@ from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
 from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
                   OntologyChunker, ParentChildChunker, RecursiveChunker,
                   SemanticChunker, SentenceChunker, STRATEGIES, chunk,
-                  eval_chunking, eval_knowledge_base, extract_triples, retrieve)
+                  eval_chunking, eval_knowledge_base, extract_triples, retrieve,
+                  fast_retriever)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
 from .swarm import (AgentNode, ConsistencyReport, Mesh, MeshReport, Router,
@@ -37,10 +42,10 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 __all__ = [
-    "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
+    "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
     "PRICING", "estimate_cost",
     "press", "PressReport",
     "compare", "CompareReport",
@@ -69,5 +74,10 @@ __all__ = [
     "split_press", "RwReport", "PathStats", "BacklogStats",
     "Checkpoint", "checkpointed_press",
     "ModelCard", "model_card",
+    "reduce_dims", "random_projection", "pca_reduce", "fit_reducer",
+    "kmeans", "KMeansResult", "build_index", "FlatIndex", "IVFIndex", "PQIndex",
+    "benchmark_search", "SearchBenchmark", "cosine",
+    "Algorithm", "ALGORITHMS", "list_algorithms", "describe_algorithm",
+    "fast_retriever",
     "__version__",
 ]

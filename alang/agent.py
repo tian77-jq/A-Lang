@@ -443,6 +443,44 @@ def wrap(fn: Callable[..., Any], *, name: str, version: str = "0.0.0",
                  describe=describe, health=health, thread_safe=thread_safe)
 
 
+def api_agent(*, base_url: str, api_key: str, model: str,
+              name: str | None = None, timeout: float = 30.0,
+              system: str | None = None, temperature: float = 0.0) -> Agent:
+    """构造一个由 OpenAI 兼容 /chat/completions 端点驱动的 Agent。
+
+    - 支持 DeepSeek / 千问(Qwen) / OpenAI / Moonshot 等任何 OpenAI 兼容端点。
+    - 返回的 Agent 可直接喂给 press / compare / eval_suite 等所有算子。
+    - 多轮：turns 列表依次作为 user 消息发送；session 暂不建模（无状态后端）。
+    - usage（input/output token）原样透传到 Answer.usage，供 token 成本对比。
+    """
+    import json as _json
+    import urllib.request as _ur
+
+    url = base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url += "/chat/completions"
+
+    def backend(question: str, turns: list[str] | None = None,
+                session: str | None = None, **kw: Any) -> Answer:
+        msgs: list[dict[str, str]] = []
+        if system:
+            msgs.append({"role": "system", "content": system})
+        for t in (turns or [question]):
+            msgs.append({"role": "user", "content": t})
+        body = _json.dumps({"model": model, "messages": msgs,
+                            "temperature": temperature}).encode("utf-8")
+        req = _ur.request.Request(url, data=body, headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + api_key})
+        with _ur.request.urlopen(req, timeout=timeout) as r:
+            data = _json.loads(r.read().decode("utf-8"))
+        msg = data["choices"][0]["message"]["content"]
+        usage = dict(data.get("usage") or {})
+        return Answer(text=msg, decision="ANSWER", usage=usage)
+
+    return Agent(backend, name=name or model, version=model, thread_safe=True)
+
+
 # --------------------------------------------------------------------------
 # token 级成本估算（Answer.usage → 成本，支撑「谁更省 token」对比）
 # --------------------------------------------------------------------------

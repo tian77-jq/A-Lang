@@ -7,6 +7,8 @@
         打印当前生效的排错配置解析结果（含 source 溯源，不打印 key 明文）。
     suites / agents
         列出评测中心的套件 / 适配器。
+    serve [--host HOST] [--port PORT] [--no-browser]
+        启动本地工作台（A-Lang Studio），浏览器打开即用。
 """
 from __future__ import annotations
 
@@ -61,6 +63,12 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from .server import main
+    main(host=args.host, port=args.port, open_browser=not args.no_browser)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
     sub = p.add_subparsers(dest="cmd")
@@ -81,6 +89,12 @@ def main(argv: list[str] | None = None) -> int:
     l = sub.add_parser("list", help="列出套件或适配器")
     l.add_argument("what", choices=["suites", "agents"])
     l.set_defaults(func=_cmd_list)
+
+    s = sub.add_parser("serve", help="启动本地工作台（A-Lang Studio）")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--no-browser", action="store_true", help="启动后不自动打开浏览器")
+    s.set_defaults(func=_cmd_serve)
 
     args = p.parse_args(argv)
     if not getattr(args, "func", None):
