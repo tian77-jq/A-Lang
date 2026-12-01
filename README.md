@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.12.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.13.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,11 +31,12 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.12)
+## ✨ Core features (v0.13)
 
 - **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
 - **Framework comparison** — `compare()` runs N backends over one question set, ranked by
-  pass-rate / latency / error-rate / **token cost**.
+  pass-rate / latency / error-rate / **token cost**; `compare(mode="press")` runs the same
+  backends under target-QPS concurrency, ranked by **throughput / latency / error-rate**.
 - **Tool-calling evaluation** — `eval_toolcalls()` + `Answer.verify(tool_called / tool_arg /
   tool_chain / tool_error / …)` scores call-chain correctness, argument accuracy, and error recovery.
 - **Chunking strategies** — 6 chunkers (`fixed` / `sentence` / `recursive` / `semantic` /
@@ -166,7 +167,9 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   `eval_routing` / `eval_consistency` / `eval_mesh`); N MCP servers → one mesh
 - [x] **v0.12** — Read/write split testing (`split_press`: read/write QPS, ratio, write backlog)
   + checkpoint & resume (`checkpointed_press`: incremental atomic persistence)
-- [ ] **v1.0** — `compare(mode="press")` concurrent comparison; release to PyPI
+- [x] **v0.13** — `compare(mode="press")` concurrent comparison (throughput / latency / error-rate
+  ranking under target-QPS pressure)
+- [ ] **v1.0** — release to PyPI; open-source fine-tuned models (intent / judge / embedding)
 
 ---
 

@@ -103,9 +103,9 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.12，已本地验收）
+## 6. 现状（v0.13，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13/v14`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
@@ -124,10 +124,11 @@ A-Lang 要回答的是三层问题：
 - ✅ **MCP 多智能体/网状拓扑**：`swarm.py` 的 `node`/`router`/`mesh` + `eval_routing`（路由准确率/混淆矩阵/延迟）/`eval_consistency`（多 agent 一致性/共识/离群）/`eval_mesh`（拓扑合法性/端到端+每跳延迟）；节点可为任意 load() 后端含 `mcp_agent`，真实 MCP 服务已实测挂节点跑通 3 跳协作链路（smoke_v12）
 - ✅ **读写分压**：`split_press()` 读/写路径分离压测，测读 QPS/写 QPS/读写比/延迟/错误率 + 写路径积压（平均/P95 排队、峰值深度、积压率），复用 press 令牌桶底座（smoke_v13）
 - ✅ **断点续跑**：`checkpointed_press()` 增量原子落盘（.tmp + os.replace），中断后 resume 跳过已完成请求；`Checkpoint` 类通用可复用（smoke_v13）
-- ✅ 代码质量：23 模块职责单一，类型标注覆盖率 99%，14 套测试全绿
+- ✅ **框架并发压测对比**：`compare(mode="press")` 复用 `press()` 令牌桶底座，对每个后端施加目标 QPS 压力，横向对比实际吞吐/延迟/错误率（有断言时按通过率决胜负，无断言按 QPS）（smoke_v14）
+- ✅ 代码质量：24 模块职责单一，类型标注覆盖率 99%，15 套测试全绿
 
 **尚未实现**（构想阶段）：云端高并发、
-`compare(mode="press")` 并发对比、真实 embedding 模型的微调落地。
+真实 embedding 模型的微调落地、PyPI 发布（已构建校验，上传待 token）。
 
 ---
 
@@ -136,7 +137,7 @@ A-Lang 要回答的是三层问题：
 ### v0.8 —— 指标补全 + 框架对比测试基座（已完成）
 - [x] `compare(*agents, questions=…, suite=…)` —— 框架对比测试（同套题横向对比通过率/延迟/错误率/token 成本，已实现 + smoke_v08 验证）
 - [x] `Answer.usage` + `PressReport` token 级指标（TTFT / 成本 / token 数，已实现 + smoke_v09 验证）
-- [ ] `compare(mode="press")` 并发对比（当前为串行公平对比）
+- [x] `compare(mode="press")` 并发对比（v0.13，复用 press 令牌桶底座，按吞吐/延迟/错误率排名 + smoke_v14 验证）
 - [ ] `press(mode="mcp_storm")` 多进程 MCP 并发压测（借鉴 agentstorm）
 
 ### v0.9 —— 知识库 + 切片 + 自然语言（已完成）
@@ -165,10 +166,15 @@ A-Lang 要回答的是三层问题：
 - [x] 断点续跑 `checkpointed_press()`：增量原子落盘（.tmp + os.replace），resume 跳过已完成
 - [x] 通用 `Checkpoint` 类（save/load/exists/clear，原子写）
 
+### v0.13 —— 框架并发压测对比（已完成）
+- [x] `compare(mode="press")`：复用 `press()` 令牌桶底座，对每个后端施加目标 QPS 压力
+- [x] 横向对比实际吞吐（QPS）/ 延迟 / 错误率；有断言按通过率、无断言按 QPS 决胜负
+- [x] `CompareRow` 增补 actual_qps/duration_s/notes/asserted；报告增 QPS 列（smoke_v14）
+
 ### v1.0 —— 微调模型 + 发布
 - [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型，
       用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
-- [ ] 发布 PyPI；开源（MIT）对外
+- [ ] 发布 PyPI；开源（MIT）对外（已构建 sdist/wheel 并校验，上传待 token）
 
 ### v1.x —— 云端高并发 + 商业化
 - [ ] 云端高并发模拟压测（本地优先 + 云压测）
