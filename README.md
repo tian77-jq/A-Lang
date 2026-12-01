@@ -79,8 +79,14 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 ## 📦 Quick start
 
 ```bash
-pip install -e .        # then `import alang` works globally
+pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 ```
+
+```python
+import alang
+```
+
+> Development install (editable): `pip install -e .`
 
 ```python
 from alang import *

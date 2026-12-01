@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "alang"
+name = "alang-dsl"
 version = "0.13.0"
 description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
