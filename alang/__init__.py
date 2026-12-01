@@ -9,6 +9,7 @@
 """
 from .agent import (Agent, Answer, ASSERT_NAMES, MockAgent, PRICING, estimate_cost,
                     load, mock_agent, wrap)
+from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
@@ -21,6 +22,7 @@ from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
                  unregister)
 from .press import PressReport, press
+from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
 from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
                   OntologyChunker, ParentChildChunker, RecursiveChunker,
                   SemanticChunker, SentenceChunker, STRATEGIES, chunk,
@@ -35,7 +37,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap",
@@ -64,6 +66,8 @@ __all__ = [
     "node", "AgentNode", "router", "Router", "mesh", "Mesh",
     "eval_routing", "RoutingReport", "eval_consistency", "ConsistencyReport",
     "eval_mesh", "MeshReport",
+    "split_press", "RwReport", "PathStats", "BacklogStats",
+    "Checkpoint", "checkpointed_press",
     "ModelCard", "model_card",
     "__version__",
 ]

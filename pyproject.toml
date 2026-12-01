@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alang"
-version = "0.11.0"
+version = "0.12.0"
 description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
 requires-python = ">=3.10"

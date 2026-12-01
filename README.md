@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.11.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.12.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,7 +31,7 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.11)
+## ✨ Core features (v0.12)
 
 - **Minimalist DSL** — `load()` an agent and you can `print` / `for` / `press` / `eval` it like a native Python value.
 - **Framework comparison** — `compare()` runs N backends over one question set, ranked by
@@ -56,6 +56,11 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
   (routing accuracy / confusion matrix / latency), `eval_consistency()` (cross-agent agreement /
   consensus / outliers), `eval_mesh()` (topology validity / end-to-end + per-hop latency). Any
   `load()` backend — including `mcp_agent("mcp://…")` — can be a node, so **N MCP servers = one mesh**.
+- **Read/write split testing** — `split_press()` drives read & write paths independently
+  (read QPS / write QPS / read:write ratio / latency / error-rate) and measures **write backlog**
+  (mean/P95 queue wait, peak depth, queued rate) via a serial write consumer.
+- **Checkpoint & resume** — `checkpointed_press()` incrementally persists results (atomic
+  `.tmp` + `os.replace`), so a long stress run resumes from where it stopped instead of restarting.
 - **Token-level cost metrics** — `Answer.usage` → input/output tokens, cost (¥), TTFT; aggregated
   by `press()` and surfaced as a column in `compare()`.
 - **Fault injection (chaos engineering)** — simulate real-world production failures
@@ -129,6 +134,8 @@ with virtual_env(agent, "prod-like") as env:
 | Knowledge base | `eval_knowledge_base`, `KBReport`, `extract_triples` |
 | Knowledge graph | `eval_graph`, `GraphReport`, `canonical_entity`, `extract_negations` |
 | Multi-agent / mesh | `node`, `AgentNode`, `router`, `Router`, `mesh`, `Mesh`, `eval_routing`, `RoutingReport`, `eval_consistency`, `ConsistencyReport`, `eval_mesh`, `MeshReport` |
+| Read/write split | `split_press`, `RwReport`, `PathStats`, `BacklogStats` |
+| Checkpoint | `checkpointed_press`, `Checkpoint` |
 | Natural language | `parse_intent`, `NLIntent`, `run`, `register`, `unregister`, `clear_registry` |
 | Model cards | `model_card`, `ModelCard` |
 | Token cost | `estimate_cost`, `PRICING`, `Answer.usage` |
@@ -157,7 +164,9 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   (`model_card` / `ModelCard`)
 - [x] **v0.11** — Multi-agent / mesh-topology eval (`swarm.py`: `node` / `router` / `mesh` +
   `eval_routing` / `eval_consistency` / `eval_mesh`); N MCP servers → one mesh
-- [ ] **v1.0** — `compare(mode="press")` concurrent comparison; checkpoint & resume; release to PyPI
+- [x] **v0.12** — Read/write split testing (`split_press`: read/write QPS, ratio, write backlog)
+  + checkpoint & resume (`checkpointed_press`: incremental atomic persistence)
+- [ ] **v1.0** — `compare(mode="press")` concurrent comparison; release to PyPI
 
 ---
 
@@ -173,8 +182,8 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 ```
 alang/      the language itself (pure stdlib)
 examples/   hello · real_adapter · mcp_echo_server
-tests/      13 suites green: smoke → smoke_v12 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 / v11 / v12 run zero-dep out of the box;
+tests/      14 suites green: smoke → smoke_v13 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md

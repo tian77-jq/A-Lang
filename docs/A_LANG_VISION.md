@@ -103,9 +103,9 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.11，已本地验收）
+## 6. 现状（v0.12，已本地验收）
 
-诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12`）：
+诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13`）：
 
 - ✅ 语言跑起来：`load` / `print` / `for` / `press` / `suite` / `eval` 全范式
 - ✅ 拉数据集：13 套件 / 8 适配器；`suite_from_json` + `verify_roundtrip` 零丢失；`eval_suite` 真实跑套件出报告
@@ -122,10 +122,12 @@ A-Lang 要回答的是三层问题：
 - ✅ **知识图谱评测**：`eval_graph()` 实体识别+别名消歧、关系密度、矛盾检测（正/负 tail 归一后判冲突）（smoke_v11）
 - ✅ **Model Card 规范**：`model_card()`/`ModelCard` 结构化开源微调模型说明书（基座/参数/数据/许可证/评测）（smoke_v11）
 - ✅ **MCP 多智能体/网状拓扑**：`swarm.py` 的 `node`/`router`/`mesh` + `eval_routing`（路由准确率/混淆矩阵/延迟）/`eval_consistency`（多 agent 一致性/共识/离群）/`eval_mesh`（拓扑合法性/端到端+每跳延迟）；节点可为任意 load() 后端含 `mcp_agent`，真实 MCP 服务已实测挂节点跑通 3 跳协作链路（smoke_v12）
-- ✅ 代码质量：21 模块职责单一，类型标注覆盖率 99%，13 套测试全绿
+- ✅ **读写分压**：`split_press()` 读/写路径分离压测，测读 QPS/写 QPS/读写比/延迟/错误率 + 写路径积压（平均/P95 排队、峰值深度、积压率），复用 press 令牌桶底座（smoke_v13）
+- ✅ **断点续跑**：`checkpointed_press()` 增量原子落盘（.tmp + os.replace），中断后 resume 跳过已完成请求；`Checkpoint` 类通用可复用（smoke_v13）
+- ✅ 代码质量：23 模块职责单一，类型标注覆盖率 99%，14 套测试全绿
 
-**尚未实现**（构想阶段）：云端高并发、读写分压、
-`compare(mode="press")` 并发对比、断点续跑、真实 embedding 模型的微调落地。
+**尚未实现**（构想阶段）：云端高并发、
+`compare(mode="press")` 并发对比、真实 embedding 模型的微调落地。
 
 ---
 
@@ -157,10 +159,15 @@ A-Lang 要回答的是三层问题：
 - [x] 网状拓扑评测 `eval_mesh`（合法性/环路/端到端+每跳延迟）
 - [x] N 个 MCP 服务器 = 一张网状拓扑（`mcp_agent` 挂节点，真实 stdio MCP 实测）
 
+### v0.12 —— 读写分压 + 断点续跑（已完成）
+- [x] 读写分压 `split_press()`：读/写路径分离压测（读 QPS/写 QPS/读写比/延迟/错误率）
+- [x] 写路径积压（backlog）：平均/P95 排队、峰值队列深度、积压率（写串行消费测排队）
+- [x] 断点续跑 `checkpointed_press()`：增量原子落盘（.tmp + os.replace），resume 跳过已完成
+- [x] 通用 `Checkpoint` 类（save/load/exists/clear，原子写）
+
 ### v1.0 —— 微调模型 + 发布
 - [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型，
       用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
-- [ ] `press` / `eval_suite` 断点续跑（结果增量落盘，借鉴 ageval）
 - [ ] 发布 PyPI；开源（MIT）对外
 
 ### v1.x —— 云端高并发 + 商业化
