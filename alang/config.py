@@ -23,9 +23,13 @@ from pathlib import Path
 from typing import Any
 
 # 内置端点表：provider 快捷名 → (base_url, 默认模型, 对应通用 key 环境变量)
+# 默认模型取 DeepSeek-V4-Pro（2026-08 GA，1M 上下文，OpenAI 兼容），
+# 需要更省可显式传 model="deepseek-flash"（V4.1-Flash）。
+# 本地部署：把 base_url 指到自己的 vLLM/SGLang 服务（如 http://127.0.0.1:8000）即可，
+# 此时 api_key 可为空（本地服务通常无鉴权）。
 BUILTIN_ENDPOINTS: dict[str, dict[str, str]] = {
     "deepseek": {"base_url": "https://api.deepseek.com",
-                 "model": "deepseek-chat",
+                 "model": "deepseek-v4-pro",
                  "key_env": "DEEPSEEK_API_KEY"},
     "openai": {"base_url": "https://api.openai.com/v1",
                "model": "gpt-4o-mini",
@@ -156,7 +160,7 @@ def resolve_diagnose(base_url: str | None = None, api_key: str | None = None,
                 break
 
     source = "+".join(sorted({src_base, src_key, src_model}))
-    return base_url, api_key, model or "deepseek-chat", source
+    return base_url, api_key, model or "deepseek-v4-pro", source
 
 
 def configure_diagnose(base_url: str | None = None, api_key: str | None = None,

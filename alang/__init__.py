@@ -13,6 +13,9 @@ from .algos import (ALGORITHMS, Algorithm, FlatIndex, IVFIndex, KMeansResult,
                     PQIndex, SearchBenchmark, benchmark_search, build_index,
                     cosine, describe_algorithm, fit_reducer, kmeans,
                     list_algorithms, pca_reduce, random_projection, reduce_dims)
+from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
+                    label_intents, latency_stats, trust_report, verify_code,
+                    verify_across_environments)
 from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
@@ -28,6 +31,8 @@ from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
                  unregister)
 from .press import PressReport, press
+from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
+                       build_manifest, load_agent)
 from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
 from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
                   OntologyChunker, ParentChildChunker, RecursiveChunker,
@@ -44,7 +49,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
@@ -82,5 +87,12 @@ __all__ = [
     "benchmark_search", "SearchBenchmark", "cosine",
     "Algorithm", "ALGORITHMS", "list_algorithms", "describe_algorithm",
     "fast_retriever",
+    # 评测中心（bench）
+    "Dataset", "label_intents", "evaluate_intent", "IntentEvalReport",
+    "trust_report", "verify_code", "verify_across_environments", "ExecReport",
+    "latency_stats",
+    # 自创评测协议（ALP）
+    "ALP_VERSION", "build_manifest", "alp_serve", "AlpServer", "load_agent",
+    "answer_to_dict",
     "__version__",
 ]

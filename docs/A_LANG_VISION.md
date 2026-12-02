@@ -103,7 +103,7 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.15，已本地验收）
+## 6. 现状（v0.16，已本地验收）
 
 诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13/v14/v15`）：
 
@@ -130,7 +130,10 @@ A-Lang 要回答的是三层问题：
 - ✅ **模型 API 驱动**：`api_agent()` 把任意 OpenAI 兼容 `/chat/completions`（DeepSeek/千问/OpenAI/Moonshot）包成 Agent，喂给所有算子（smoke_v15）
 - ✅ **A-Lang Studio 工作台**：`python -m alang serve` 起本地 Web 界面（纯标准库 server + 单页前端），配模型 API、点选范式、跑评测、看报告；含 `/api/config`（key 脱敏持久化）/`/api/run`（press/compare/chunking/kb/benchmark）/`/api/algorithms`（smoke_v15 实测全端点）
 - ✅ **意图识别微调模型**：`alang-intent-0.6b-v1`（Qwen3-0.6B + LoRA），用 A-Lang 自建 7 类动作意图集微调；`parse_intent()` 三级后端（云 API → 本地小模型 → 启发式）惰性接入；训练/推理共用一份提词；数据生成器 + 训练脚本 + 真实 base-vs-tuned 评估 + 模型卡全链路（smoke_v16；真实指标见 `docs/INTENT_MODEL_CARD.md`）
-- ✅ 代码质量：27 模块职责单一，类型标注覆盖率 99%，16 套测试全绿
+- ✅ **DeepSeek-V4-Pro 默认接入**：`config.BUILTIN_ENDPOINTS` 默认模型切到 `deepseek-v4-pro`（2026-08 GA，1M 上下文）；`PRICING` 增补 v4-pro/flash 峰谷价，`estimate_cost(..., peak=True)` 支持高峰 ×2；本地部署只需把 `base_url` 指到自己的 vLLM/SGLang 服务（无 key 亦可）
+- ✅ **自创评测协议（ALP）**：`protocol.py` 的 `alp_serve()` 把第三方智能体包装成标准库 HTTP 服务（`/manifest` 自描述 + `/eval` 评测），`load_agent()` 把任意 ALP 服务加载成 Agent，直接喂给 press/compare/eval_suite——「第三方用协议封装一次，即可直接评测」，无需 import 我们的库（smoke_v17 实测协议回环 + 压测 + 错误路径）
+- ✅ **评测中心（bench）**：`Dataset`（JSONL 数据集加载/保存/统计/分层切分）、`label_intents()`（大模型数据标注）、`evaluate_intent()`（本地小模型跑数据集出准确率/各类 P/R/F1/混淆矩阵）、`trust_report()`（可信度：准确率 + ECE 校准 + 置信度缺口）、`verify_code()`/`verify_across_environments()`（大模型生成代码可执行性验证，跨多 Python 环境真跑）、`latency_stats()`（p50/p95/p99 线性插值百分位）（smoke_v18）
+- ✅ 代码质量：29 模块职责单一，类型标注覆盖率 99%，18 套测试（15 套纯标准库全绿；3 套依赖外置 `core` 评测中心）
 
 **尚未实现**（构想阶段）：云端高并发（多租户云压测）、
 真实 embedding / 判官微调模型的落地（PyTorch 训练，接口位已留好）。
@@ -193,6 +196,16 @@ A-Lang 要回答的是三层问题：
       数字全部来自实测、缺失如实标注
 - [ ] 判官 / embedding 微调模型（接口位已留好，下一批）
 - [x] 发布 PyPI；开源（MIT）对外 —— 已发布为 **`alang-dsl`**（`alang` 名被占用，`pip install alang-dsl` → `import alang`）
+
+### v0.16 —— 自创评测协议 + 评测中心 + DeepSeek-V4-Pro（已完成）
+- [x] **自创评测协议 ALP**：`alp_serve()` / `load_agent()` —— 第三方智能体封装一次即可接入
+      press/compare/eval_suite，协议纯 JSON + 标准库，无需 import 我们的库（smoke_v17）
+- [x] **评测中心 bench**：`Dataset` 数据集管理（分层切分）+ `label_intents` 大模型标注 +
+      `evaluate_intent` 意图指标 + `trust_report` 可信度（ECE）+ `verify_code` 代码可执行性验证 +
+      `latency_stats` 统一延迟百分位（smoke_v18）
+- [x] **DeepSeek-V4-Pro 默认接入**：默认模型 `deepseek-v4-pro`，PRICING 峰谷价，支持本地部署
+      （base_url 指向自建 vLLM/SGLang）
+- [x] CLI 命令：`alang eval-intent` / `alang label-intents` / `alang verify-code`（产品即程序）
 
 ### v1.0 —— 云端高并发 + 商业化
 - [ ] 云端高并发模拟压测（本地优先 + 云压测）

@@ -484,9 +484,15 @@ def api_agent(*, base_url: str, api_key: str, model: str,
 # --------------------------------------------------------------------------
 # token 级成本估算（Answer.usage → 成本，支撑「谁更省 token」对比）
 # --------------------------------------------------------------------------
-# 价格表：元 / 百万 token（input, output）。只作估算默认值，后端可覆盖。
+# 价格表：元 / 百万 token（input, output）。取「空闲时段」价，高峰时段 ×2。
+# 参考 DeepSeek 2026-10 官方价（缓存未命中档）：
+#   deepseek-v4-pro: 输入 4.5（空闲）/ 9.0（高峰），输出 13.5 / 27.0
+#   deepseek-flash (V4.1-Flash): 输入 1.0 / 2.0，输出 4.0 / 8.0
 PRICING: dict[str, tuple[float, float]] = {
-    "deepseek-chat": (2.0, 8.0),
+    "deepseek-v4-pro": (4.5, 13.5),
+    "deepseek-flash": (1.0, 4.0),
+    "deepseek-v4.1-flash": (1.0, 4.0),
+    "deepseek-chat": (2.0, 8.0),        # 旧 V3 通道，保留兼容
     "deepseek-reasoner": (4.0, 16.0),
     "gpt-4o-mini": (1.1, 4.4),
     "moonshot-v1-8k": (12.0, 12.0),
@@ -496,10 +502,12 @@ PRICING: dict[str, tuple[float, float]] = {
 
 def estimate_cost(input_tokens: int | None, output_tokens: int | None,
                   model: str | None = None,
-                  price: tuple[float, float] | None = None) -> float | None:
+                  price: tuple[float, float] | None = None,
+                  peak: bool = False) -> float | None:
     """按 (元/百万 token) 估算一次调用的成本。
 
     - model 命中 PRICING 表时用表内价；否则需显式传 price。
+    - peak=True 表示按高峰时段价（空闲价 ×2）估算。
     - input/output 都缺失时返回 None（无法估算）。
     """
     ip, op = input_tokens or 0, output_tokens or 0
@@ -509,6 +517,7 @@ def estimate_cost(input_tokens: int | None, output_tokens: int | None,
         price = PRICING.get(model or "")
     if price is None:
         return None
-    in_cost = (ip / 1_000_000) * price[0]
-    out_cost = (op / 1_000_000) * price[1]
+    mult = 2.0 if peak else 1.0
+    in_cost = (ip / 1_000_000) * price[0] * mult
+    out_cost = (op / 1_000_000) * price[1] * mult
     return round(in_cost + out_cost, 6)

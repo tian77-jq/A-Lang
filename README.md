@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.15.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.16.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,8 +31,20 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.15)
+## ✨ Core features (v0.16)
 
+- **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
+  HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
+  you can feed to `press`/`compare`/`eval_suite`. Third parties plug in once via the protocol and
+  get evaluated — no need to import our library.
+- **Evaluation center (bench)** — `Dataset` (JSONL dataset load/save/stats/stratified split),
+  `label_intents()` (LLM data labeling), `evaluate_intent()` (per-class P/R/F1 + confusion),
+  `trust_report()` (accuracy + ECE calibration + confidence gap), `verify_code()` /
+  `verify_across_environments()` (run LLM-generated code for real, across Python envs),
+  `latency_stats()` (p50/p95/p99 linear-interpolation percentiles).
+- **DeepSeek-V4-Pro by default** — default cloud model `deepseek-v4-pro` (1M context);
+  `PRICING` covers peak/off-peak (`estimate_cost(..., peak=True)`); point `base_url` at your own
+  vLLM/SGLang server for local deployment (no API key needed).
 - **Fine-tuned intent model** — `alang-intent-0.6b-v1`: a Qwen3-0.6B + LoRA model fine-tuned on
   A-Lang's own 7-action intent set (`compare`/`press`/`chunk`/`kb_eval`/`eval`/`diagnose`/`list`).
   `parse_intent(..., local_model=..., local_adapter=...)` runs it locally at zero API cost, with
@@ -209,6 +221,10 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   own 7-action intent set), wired into `parse_intent()` as a local tier with 3-level fallback;
   data builder / training script / model card / honest base-vs-tuned eval included.
   (Judge & embedding fine-tuned models still on roadmap)
+- [x] **v0.16** — self-owned eval protocol (`alp_serve` / `load_agent`), evaluation center
+  (`Dataset` / `label_intents` / `evaluate_intent` / `trust_report` / `verify_code` /
+  `latency_stats`), and DeepSeek-V4-Pro as the default cloud model (peak/off-peak pricing,
+  local-deployment support).
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
