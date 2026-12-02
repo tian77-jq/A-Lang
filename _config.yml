@@ -1,0 +1,10 @@
+title: A-Lang
+description: 把智能体当 Python 值来写、来测、来压、来诊断 —— Python 内嵌 DSL，零依赖，MIT 开源。
+theme: null
+markdown: kramdown
+
+# GitHub Pages 直接托管 site/ 目录下的静态文件
+include:
+  - index.html
+  - styles.css
+  - script.js

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A-Lang 是一门寄生在 Python 上的内嵌 DSL，把智能体当成一个 Python「值」来写、来测、来压、来诊断。零依赖、98.7% 意图识别准确率、MIT 开源。">
+  <meta name="keywords" content="A-Lang, 智能体评测, 压力测试, 混沌工程, 排行榜, ALP 协议, 意图识别, Python DSL, 开源">
+  <title>A-Lang — 把智能体当 Python 值来写、测、压、诊断</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ============ 顶部导航 ============ -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="A-Lang 首页">
+        <span class="brand-mark">A</span>
+        <span class="brand-name">A-Lang</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#pain">为什么需要</a>
+        <a href="#features">六大能力</a>
+        <a href="#code">代码示例</a>
+        <a href="#data">真实数据</a>
+        <a href="#start">快速上手</a>
+      </nav>
+      <a href="https://github.com/tian77-jq/A-Lang" class="nav-github" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============ Hero 区 ============ -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Python 内嵌 DSL · 智能体评测 / 压测 / 诊断</p>
+          <h1 id="hero-title">把智能体当 <span class="accent">Python 值</span><br>来写、来测、来压、来诊断</h1>
+          <p class="hero-lead">A-Lang 是一门寄生在 Python 上的内嵌 DSL。没有编译器、没有新语法、不需要学一门新语言——就是 Python。一行代码拿到压测、对比、诊断能力，不再手搓胶水。</p>
+          <div class="hero-actions">
+            <a href="https://github.com/tian77-jq/A-Lang" class="btn btn-primary" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+            <button class="btn btn-secondary" type="button" data-copy="pip install alang-dsl" aria-label="复制安装命令">pip install alang-dsl</button>
+            <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">5 分钟上手 →</a>
+          </div>
+          <ul class="badges" aria-label="关键数据">
+            <li class="badge"><strong>0</strong><span>运行时依赖</span></li>
+            <li class="badge"><strong>98.7%</strong><span>意图 test 准确率</span></li>
+            <li class="badge"><strong>MIT</strong><span>开源协议</span></li>
+            <li class="badge"><strong>v0.17.2</strong><span>当前版本</span></li>
+          </ul>
+        </div>
+        <div class="hero-code" aria-label="A-Lang 代码示例">
+          <div class="code-window">
+            <div class="code-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="code-title">agent.py</span></div>
+            <pre><code><span class="k">from</span> alang <span class="k">import</span> *
+
+agent = load(<span class="s">"mock"</span>)   <span class="c"># 加载任意智能体</span>
+press(agent, questions, qps=500, fault_rate=0.3)
+compare(agent_a, agent_b, questions)
+run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 痛点区 ============ -->
+    <section id="pain" class="section section-alt" aria-labelledby="pain-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">痛点</p>
+          <h2 id="pain-title">搭一个 agent 很快，<br>科学地测它、压它、诊断它却很难</h2>
+          <p class="section-sub">做智能体的人都有这个痛点：要自己写几百行并发、打分、判官、报告的胶水代码——而且框架之间各搞一套，没法横向比较。</p>
+        </div>
+        <div class="pain-grid">
+          <article class="pain-card">
+            <div class="pain-icon">🧩</div>
+            <h3>框架碎片化</h3>
+            <p>各家框架各搞一套评测方式，接口、指标、报告格式互不通用，结果无法对齐。</p>
+          </article>
+          <article class="pain-card">
+            <div class="pain-icon">🧵</div>
+            <h3>手写胶水代码</h3>
+            <p>并发、限速、打分、判官、报告……得自己写几百行胶水代码才能跑一次像样的压测。</p>
+          </article>
+          <article class="pain-card">
+            <div class="pain-icon">📊</div>
+            <h3>无法横向对比</h3>
+            <p>没有统一的同题同限速跑分标准，谁快谁稳说不清，排行榜也缺乏公信力。</p>
+          </article>
+        </div>
+        <p class="pain-conclusion">A-Lang 把这件事收敛成一个统一的、可组合的内嵌 DSL。</p>
+      </div>
+    </section>
+
+    <!-- ============ 六大能力区 ============ -->
+    <section id="features" class="section" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">核心能力</p>
+          <h2 id="features-title">六大核心能力，一个 Python 包全搞定</h2>
+          <p class="section-sub">从评测、压测到诊断，从协议接入到自然语言驱动——统一在同一套 DSL 之下。</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon indigo">🧪</div>
+            <h3>评测中心</h3>
+            <p>数据集、意图标注、P/R/F1、可信度(ECE)、代码可执行验证。</p>
+            <code class="api">Dataset · evaluate_intent · trust_report · verify_code</code>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon teal">🔥</div>
+            <h3>压力与混沌</h3>
+            <p>精确令牌桶限速、并发压测、5 类故障注入、断点续跑。</p>
+            <code class="api">press · inject_faults · checkpointed_press</code>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon indigo">🏆</div>
+            <h3>排行榜</h3>
+            <p>多智能体同题同限速跑分，公开打分公式，“秒崩”服务无法靠快取胜。</p>
+            <code class="api">Leaderboard · leaderboard</code>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon teal">🔌</div>
+            <h3>ALP 评测协议</h3>
+            <p>自创纯 HTTP 协议，第三方无需 import A-Lang 即可接入被评测。</p>
+            <code class="api">alp_serve · load_agent</code>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon indigo">🧠</div>
+            <h3>意图识别小模型</h3>
+            <p>Qwen3-0.6B + LoRA 微调，98.7% test 准确率，本地零成本。</p>
+            <code class="api">local_intent · parse_intent</code>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon teal">🤖</div>
+            <h3>自然语言驱动</h3>
+            <p>一句话驱动评测 / 压测 / 切片 / 诊断 / 列表，云端 + 本地三级回退。</p>
+            <code class="api">run · parse_intent</code>
+          </article>
+        </div>
+        <p class="feature-more">另有：知识库 / RAG 评测、知识图谱评测、工具调用评测、多智能体拓扑评测、读写分离压测、降维 / 聚类 / 检索加速算法库、HTML 单文件报告导出、MCP 客户端、本地可视化工作台。</p>
+      </div>
+    </section>
+
+    <!-- ============ 代码示例区 ============ -->
+    <section id="code" class="section section-dark" aria-labelledby="code-title">
+      <div class="container">
+        <div class="section-head light">
+          <p class="section-kicker">代码示例</p>
+          <h2 id="code-title">5 行代码，压测 / 对比 / 诊断一把梭</h2>
+          <p class="section-sub">Python DSL 与自然语言等价，命令行也能一句话驱动。</p>
+        </div>
+        <div class="code-block">
+          <button class="copy-btn" type="button" data-copy-target="core-code" aria-label="复制代码">复制代码</button>
+          <pre><code id="core-code"><span class="k">from</span> alang <span class="k">import</span> *
+
+agent = load(<span class="s">"mock"</span>)                       <span class="c"># 加载任意智能体（mock / 函数 / MCP / HTTP / 本地模型）</span>
+press(agent, questions, qps=500, fault_rate=0.3)   <span class="c"># 一行：500 QPS 压测 + 30% 故障注入</span>
+compare(agent_a, agent_b, questions)              <span class="c"># 一行：通过率 / 延迟 / token 成本横向对比</span>
+diagnose(tracer.export())                         <span class="c"># 一行：trace → 根因 → 最小修复建议</span>
+run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)     <span class="c"># 一行自然语言，驱动上面所有动作</span></code></pre>
+        </div>
+        <div class="code-notes">
+          <div><span class="note-label">命令行等价</span><code>python -m alang run "帮我压测 mock"</code></div>
+          <div><span class="note-label">打分公式</span><code>100 × base × (1−error)²</code> 错误率平方惩罚</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 真实数据区 ============ -->
+    <section id="data" class="section" aria-labelledby="data-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">真实数据</p>
+          <h2 id="data-title">不掺水的数字</h2>
+          <p class="section-sub">全部来自真实测试与统计，拒绝营销话术。</p>
+        </div>
+        <div class="data-grid">
+          <article class="data-card">
+            <p class="data-num">8549<span class="data-unit"> 行</span></p>
+            <h3>核心代码规模</h3>
+            <p class="data-detail">30 个模块 · 来源 <code>wc -l alang/*.py</code></p>
+          </article>
+          <article class="data-card highlight">
+            <p class="data-num">98.7<span class="data-unit">%</span></p>
+            <h3>意图微调模型 test 准确率</h3>
+            <p class="data-detail">Qwen3-0.6B + LoRA 实测 · dev 97.3% · 7/7 动作</p>
+          </article>
+          <article class="data-card">
+            <p class="data-num">21<span class="data-unit"> 套</span></p>
+            <h3>自动化 smoke 测试</h3>
+            <p class="data-detail">18 套开箱通过 · 3 套为可选外置集成</p>
+          </article>
+          <article class="data-card">
+            <p class="data-num">0</p>
+            <h3>运行时依赖</h3>
+            <p class="data-detail">纯 Python 标准库 · 可选 <code>qrcode</code> 仅用于二维码 PNG</p>
+          </article>
+        </div>
+        <div class="data-foot">
+          <span>默认大模型 <strong>DeepSeek-V4-Pro</strong>（1M 上下文）</span>
+          <span>支持 <strong>Python 3.10+</strong></span>
+          <span>核心零依赖 · 可离线</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 快速上手区 ============ -->
+    <section id="start" class="section section-alt" aria-labelledby="start-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">快速上手</p>
+          <h2 id="start-title">30 秒跑通第一个压测</h2>
+          <p class="section-sub">PyPI 分发名是 <code>alang-dsl</code>，导入名是 <code>alang</code>。</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">01</span>
+            <div class="step-body">
+              <h3>安装</h3>
+              <div class="terminal">
+                <button class="copy-btn" type="button" data-copy-target="install-cmd" aria-label="复制安装命令">复制</button>
+                <pre><code id="install-cmd">pip install alang-dsl</code></pre>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-num">02</span>
+            <div class="step-body">
+              <h3>打开本地可视化工作台（点选式，无需写代码）</h3>
+              <div class="terminal">
+                <button class="copy-btn" type="button" data-copy-target="serve-cmd" aria-label="复制启动命令">复制</button>
+                <pre><code id="serve-cmd">python -m alang serve</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="start-tip">验证安装：<code>python -c "import alang; print(alang.__version__)"</code> 应输出 <code>0.17.2</code>。国内镜像同步不到时可用官方源 <code>pip install --index-url https://pypi.org/simple alang-dsl</code>。</p>
+      </div>
+    </section>
+
+    <!-- ============ 链接区 ============ -->
+    <section id="links" class="section" aria-labelledby="links-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">资源</p>
+          <h2 id="links-title">开始探索</h2>
+        </div>
+        <div class="link-grid">
+          <a class="link-card" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">⭐</span>
+            <span class="link-text"><strong>GitHub</strong><small>源码 · Issue · Star</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+          <a class="link-card" href="https://pypi.org/project/alang-dsl/" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">📦</span>
+            <span class="link-text"><strong>PyPI</strong><small>alang-dsl · v0.17.2</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/PRODUCT_BRIEF_CN.md" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">📘</span>
+            <span class="link-text"><strong>产品宣传册</strong><small>全貌与设计亮点</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">🚀</span>
+            <span class="link-text"><strong>5 分钟上手</strong><small>中文 Quickstart</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+          <a class="link-card" href="https://github.com/tian77-jq/alang-intent-0.6b-v2" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">🧠</span>
+            <span class="link-text"><strong>模型权重仓库</strong><small>Qwen3-0.6B + LoRA 微调</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ Footer ============ -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark">A</span>
+        <span><strong>A-Lang</strong> · Write agents like Python. Test them like a production system.</span>
+      </div>
+      <div class="footer-meta">
+        <span>MIT License</span>
+        <span>作者 <a href="https://github.com/tian77-jq" target="_blank" rel="noopener noreferrer">tian77-jq</a></span>
+        <span>v0.17.2</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
