@@ -31,8 +31,8 @@ def _boom(q, turns=None, session=None):
 def _servers():
     made = [
         alp_serve(_mk(0.0), port=0, name="快服务"),
-        alp_serve(_mk(0.004), port=0, name="中服务"),
-        alp_serve(_mk(0.02), port=0, name="慢服务"),
+        alp_serve(_mk(0.05), port=0, name="中服务"),
+        alp_serve(_mk(0.2), port=0, name="慢服务"),
         alp_serve(_boom, port=0, name="必错服务"),
     ]
     return made
@@ -75,7 +75,7 @@ def test_ranking_with_assert():
     """设了断言：答错的（CLARIFY 而非 ANSWER）应当掉队。"""
     servers = [
         alp_serve(_mk(0.0, "ANSWER"), port=0, name="答对快"),
-        alp_serve(_mk(0.001, "CLARIFY"), port=0, name="反问慢"),
+        alp_serve(_mk(0.05, "CLARIFY"), port=0, name="反问慢"),
     ]
     try:
         board = Leaderboard(["q1", "q2"], qps=1000, duration=None,

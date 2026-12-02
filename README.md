@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.17.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.17.1-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">

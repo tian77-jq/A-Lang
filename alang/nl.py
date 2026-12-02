@@ -23,7 +23,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from .config import resolve_diagnose
+from .config import api_circuit_open, api_circuit_trip, resolve_diagnose
 
 # 动作枚举：NL 意图 → A语言 DSL
 ACTIONS: tuple[str, ...] = (
@@ -34,6 +34,14 @@ ACTIONS: tuple[str, ...] = (
     "eval",      # 套件评测
     "diagnose",  # 排错
     "list",      # 列出套件/适配器
+)
+
+# compare 未显式给题时的默认题集：只比延迟/错误（不做断言判分），
+# 让「帮我比较 A 和 B」这类最自然的表达也能直接跑通。
+_COMPARE_DEFAULT_QUESTIONS = (
+    "帮我规划一次三天两晚的短途旅行",
+    "把这段文本按句子切成块",
+    "列出当前可用的评测套件",
 )
 
 
@@ -236,28 +244,40 @@ def _api_intent(text: str, base_url: str, api_key: str, model: str,
 # --------------------------------------------------------------------------
 def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None = None,
                  model: str | None = None, provider: str | None = None,
-                 timeout: float = 15.0, local_model: str | None = None,
+                 timeout: float = 8.0, local_model: str | None = None,
                  local_adapter: str | None = None,
-                 local_device: str = "auto") -> NLIntent:
-    """把自然语言解析成意图。三级后端，逐级回退：
+                 local_device: str = "auto",
+                 use_cloud: bool = False) -> NLIntent:
+    """把自然语言解析成意图。
 
-    1. 云端大模型（配置了 base_url + api_key 时优先）—— 深度推理，理解复杂/模糊表述；
-    2. 本地微调小模型（配置了 local_model 时）—— 零成本、毫秒级，7 类动作识别；
-    3. 本地启发式（永远可用兜底）—— 关键词 + 规则，确定性。
+    默认**本地优先**（毫秒级、离线可用——意图识别是轻量任务，不需要云端大模型）：
+    1. 本地微调小模型（配置了 local_model 时）—— 零成本、毫秒级，7 类动作识别；
+    2. 本地启发式（永远可用兜底）—— 关键词 + 规则，确定性。
+
+    云端大模型做「深度推理」（理解复杂/模糊表述、补全参数消歧），需显式 use_cloud=True
+    开启；开启且配置了 base_url + api_key 时优先走云端，失败回退本地（带熔断，
+    失败后短时间内直接走本地，不反复卡 timeout）。
 
     source 字段如实标注最终用了哪一级（api / local_model / heuristic）。
     """
-    b, k, m, _src = resolve_diagnose(base_url, api_key, model, provider)
     api_err: dict[str, str] | None = None
-    # 1) 云端大模型
-    if b and k:
-        try:
-            it = _api_intent(text, b, k, m, timeout)
-            it.raw["config_source"] = _src
-            return it
-        except Exception as exc:  # noqa: BLE001
-            api_err = {"api_error": "%s: %s" % (type(exc).__name__, exc)}
-    # 2) 本地微调小模型（惰性导入，语言本体不依赖 torch）
+    # 0) 云端大模型（显式 opt-in；带熔断）
+    if use_cloud:
+        b, k, m, _src = resolve_diagnose(base_url, api_key, model, provider)
+        if b and k:
+            if api_circuit_open():
+                api_err = {"api_circuit": "open（前次云端失败，熔断期内直接走本地）"}
+            else:
+                try:
+                    it = _api_intent(text, b, k, m, timeout)
+                    it.raw["config_source"] = _src
+                    return it
+                except Exception as exc:  # noqa: BLE001
+                    api_circuit_trip()
+                    api_err = {"api_error": "%s: %s" % (type(exc).__name__, exc)}
+        else:
+            api_err = {"api_skipped": "use_cloud=True 但未配置 base_url+api_key，走本地"}
+    # 1) 本地微调小模型（惰性导入，语言本体不依赖 torch）
     if local_model:
         try:
             from .intent_model import local_intent
@@ -309,20 +329,21 @@ def _resolve_agents(targets: list[str]) -> list[Any]:
 
 def run(utterance: str, *, base_url: str | None = None, api_key: str | None = None,
         model: str | None = None, provider: str | None = None,
-        timeout: float = 15.0, local_model: str | None = None,
+        timeout: float = 8.0, local_model: str | None = None,
         local_adapter: str | None = None, local_device: str = "auto",
-        **overrides: Any) -> Any:
+        use_cloud: bool = False, **overrides: Any) -> Any:
     """解析自然语言并执行对应 DSL 操作。
 
     utterance 是自然语言句子；overrides 用于在运行时补齐/覆盖 params
     （例如显式传入 questions / docs / ontology / text / strategy）。
     local_model / local_adapter / local_device 透传给 parse_intent（本地微调小模型）。
+    use_cloud=True 时才启用云端大模型做深度意图推理（默认本地，毫秒级）。
     返回对应 DSL 的报告对象（CompareReport / PressReport / ChunkingReport / KBReport / 列表）。
     """
     it = parse_intent(utterance, base_url=base_url, api_key=api_key,
                       model=model, provider=provider, timeout=timeout,
                       local_model=local_model, local_adapter=local_adapter,
-                      local_device=local_device)
+                      local_device=local_device, use_cloud=use_cloud)
     params = dict(it.params)
     params.update(overrides)
 
@@ -330,12 +351,15 @@ def run(utterance: str, *, base_url: str | None = None, api_key: str | None = No
         from .compare import compare
         agents = _resolve_agents(it.targets)
         labels = params.pop("labels", None) or it.targets
+        if "questions" not in params and "suite" not in params:
+            params["questions"] = _COMPARE_DEFAULT_QUESTIONS
         return compare(*agents, labels=labels, **params)
     if it.action == "press":
         from .press import press
-        from .agent import load
         agents = _resolve_agents(it.targets or ["mock"])
         questions = params.pop("questions", None) or ["默认问题"] * 10
+        # 自然语言未显式指定 QPS 时用合理默认（否则 qps=1 × 10 题要等 10 秒）
+        params.setdefault("qps", 100.0)
         return press(agents[0], questions, **params)
     if it.action == "chunk":
         from .rag import chunk
@@ -355,7 +379,7 @@ def run(utterance: str, *, base_url: str | None = None, api_key: str | None = No
         return eval_suite(None, suite_name, **params)
     if it.action == "diagnose":
         from .diagnose import diagnose
-        return diagnose(**params)
+        return diagnose(use_cloud=use_cloud, **params)
     if it.action == "list":
         from .eval import list_suites, list_agents
         return {"suites": list_suites(), "agents": list_agents()}

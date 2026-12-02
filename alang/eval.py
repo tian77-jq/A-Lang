@@ -38,7 +38,10 @@ def list_suites() -> list[str]:
 
 def list_agents() -> list[str]:
     root = _root()
-    return sorted(p.name for p in (root / "adapters").iterdir()
+    adapters = root / "adapters"
+    if not adapters.is_dir():
+        return []
+    return sorted(p.name for p in adapters.iterdir()
                   if p.is_dir() and (p / "adapter.py").exists()
                   and not p.name.startswith(("_", ".")))
 
@@ -51,11 +54,22 @@ def eval_suite(agent_or_spec: Any, suite_id: str, *,
                limit: int | None = None,
                timeout_s: float = 180.0,
                seed: int = 2027) -> Any:
-    """用评测中心的正式引擎跑一次套件，产出 result.json + report.md。"""
+    """用评测中心的正式引擎跑一次套件，产出 result.json + report.md。
+
+    评测中心（core 包）是**可选外置依赖**：未安装/未指向时，这里给出清晰指引而非
+    裸 ImportError 崩溃。用 ALANG_EVALCENTER 环境变量指向评测中心仓库根目录即可。
+    """
     root = _ensure_path()
-    from core.report import render_run_md
-    from core.runner import run_suite
-    from core.suite import load_suite
+    try:
+        from core.report import render_run_md
+        from core.runner import run_suite
+        from core.suite import load_suite
+    except ImportError as exc:
+        raise RuntimeError(
+            "套件评测依赖外置评测中心（core 包），当前未找到。请设置环境变量 "
+            "ALANG_EVALCENTER 指向评测中心仓库根目录（内含 core/ 与 suites/）。"
+            "原始错误：%s" % (exc,)
+        ) from exc
 
     spec = getattr(agent_or_spec, "adapter_spec", None) or agent_or_spec
     suite = load_suite(root / "suites" / suite_id / "suite.json")

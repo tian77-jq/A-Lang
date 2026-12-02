@@ -141,7 +141,7 @@ class Leaderboard:
     def __init__(self, questions: Iterable[str] | None = None, *,
                  expect: dict[str, Any] | None = None,
                  qps: float = 20.0, duration: float | None = 3.0,
-                 concurrency: int = 1) -> None:
+                 concurrency: int = 1, warmup: int = 1) -> None:
         # 注意：不能用 `questions or DEFAULT_QUESTIONS`——空列表是 falsy，会被静默换成默认题集
         self.questions = [str(q) for q in
                           (DEFAULT_QUESTIONS if questions is None else questions)]
@@ -153,6 +153,7 @@ class Leaderboard:
         self.qps = float(qps)
         self.duration = duration
         self.concurrency = int(concurrency)
+        self.warmup = int(warmup)
 
         self._agents: list[tuple[str, Any, list[str]]] = []
         self.rows: list[LeaderRow] = []
@@ -193,7 +194,8 @@ class Leaderboard:
         rows: list[LeaderRow] = []
         for label, agent, caps in self._agents:
             rep = press(agent, self.questions, qps=self.qps, duration=self.duration,
-                        concurrency=self.concurrency, expect=self.expect)
+                        concurrency=self.concurrency, expect=self.expect,
+                        warmup=self.warmup)
             row = LeaderRow(name=label, version=getattr(agent, "version", "0.0.0"),
                             capabilities=caps, total=rep.total, passed=rep.passed,
                             errors=rep.errors, latencies_ms=list(rep.latencies_ms),
@@ -234,6 +236,7 @@ class Leaderboard:
                 "questions": self.questions,
                 "qps": self.qps, "duration": self.duration,
                 "concurrency": self.concurrency,
+                "warmup": self.warmup,
                 "expect": self.expect,
                 "started_at": self.started_at, "finished_at": self.finished_at,
                 "scoring": ("100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2" if self.expect

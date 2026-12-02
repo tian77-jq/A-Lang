@@ -27,7 +27,7 @@ import urllib.request
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .config import resolve_diagnose
+from .config import api_circuit_open, api_circuit_trip, resolve_diagnose
 from .trace import tracer
 
 
@@ -210,12 +210,16 @@ def _api_diagnose(spans: list[dict[str, Any]], base_url: str, api_key: str,
 def diagnose(spans: Any = None, *, base_url: str | None = None,
              api_key: str | None = None, model: str | None = None,
              provider: str | None = None,
-             timeout: float = 15.0, max_spans: int = 50) -> Diagnosis:
+             timeout: float = 8.0, max_spans: int = 50,
+             use_cloud: bool = False) -> Diagnosis:
     """对 trace 做诊断。spans 为 span 字典列表或 Span 对象列表；缺省取 tracer 当前全部 span。
 
+    默认**本地启发式**（毫秒级、离线可用，按错误消息模式分类到 6 域 taxonomy）。
+    云端大模型做深度诊断（读完整 trace 出更精细根因），需显式 use_cloud=True 开启；
+    开启且配置了 base_url + api_key 时优先走云端，失败回退本地（带熔断）。
+
     云端点解析链（见 alang/config.py）：函数参数 > env > 配置文件(.alangrc / ~/.alang) >
-    provider 快捷名 > 通用 key env > 内置默认端点。用 `alang configure` 配一次即可零配置调用；
-    没有 api_key 时自动降级本地启发式（source 如实标注）。
+    provider 快捷名 > 通用 key env > 内置默认端点。用 `alang configure` 配一次即可零配置调用。
     """
     if spans is None:
         spans = tracer.export()
@@ -223,12 +227,19 @@ def diagnose(spans: Any = None, *, base_url: str | None = None,
 
     base_url, api_key, model, source = resolve_diagnose(base_url, api_key, model, provider)
 
-    if base_url and api_key:
+    if use_cloud and base_url and api_key:
+        if api_circuit_open():
+            d = _heuristic_diagnose(spans)
+            d.source = "heuristic(fallback)"
+            d.raw = {"api_circuit": "open（前次云端失败，熔断期内直接走本地）",
+                     "config_source": source}
+            return d
         try:
             d = _api_diagnose(spans, base_url, api_key, model, timeout, max_spans)
             d.raw["config_source"] = source
             return d
         except Exception as exc:  # noqa: BLE001
+            api_circuit_trip()
             d = _heuristic_diagnose(spans)
             d.source = "heuristic(fallback)"
             d.raw = {"api_error": "%s: %s" % (type(exc).__name__, exc),
@@ -236,6 +247,6 @@ def diagnose(spans: Any = None, *, base_url: str | None = None,
             return d
 
     d = _heuristic_diagnose(spans)
-    d.raw = {"note": "未配置排错 api_key（base_url=%s），走本地规则诊断" % (base_url or "-"),
+    d.raw = {"note": "本地规则诊断（use_cloud=%s，base_url=%s）" % (use_cloud, base_url or "-"),
              "config_source": source}
     return d

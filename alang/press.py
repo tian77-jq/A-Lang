@@ -198,7 +198,8 @@ def press(agent: Agent, questions: Iterable[str], *,
           burst: float | None = None,
           fault_rate: float = 0.0,
           faults: list[str] | tuple[str, ...] | None = None,
-          fault_seed: int | None = None) -> PressReport:
+          fault_seed: int | None = None,
+          warmup: int = 0) -> PressReport:
     """对 agent 施加目标 QPS 的请求压力，统计延迟 / 错误 / 可选断言通过率。
 
     - 限速用令牌桶精确定速（rate=qps）；初始突发容量默认 = max(1, concurrency)，可用 burst 覆盖。
@@ -207,6 +208,8 @@ def press(agent: Agent, questions: Iterable[str], *,
     - 并发护栏：concurrency>1 且后端非线程安全时，降级为串行执行（见 report notes）。
     - 故障注入：fault_rate>0 时，按概率在 agent 后端边界注入故障（见 alang/faults.py），
       报告追加故障注入统计与「排除注入后的真实错误率」。
+    - 预热：warmup>0 时先发 warmup 次请求（不计入统计），消除冷启动（连接建立/线程池
+      预热/首次编译）对延迟指标的影响，避免「预热慢但稳态快」的服务被误判。
     """
     qs = list(questions)
     if not qs:
@@ -233,6 +236,13 @@ def press(agent: Agent, questions: Iterable[str], *,
         from .faults import FaultInjector
         inj = FaultInjector(agent, rate=fault_rate, faults=faults, seed=fault_seed)
         target = inj.wrapped
+
+    # 预热：先发 warmup 次请求（不计入统计），消除冷启动对延迟指标的影响
+    for i in range(max(0, warmup)):
+        try:
+            agent(qs[i % len(qs)])
+        except Exception:  # noqa: BLE001
+            pass
 
     results: list[tuple[float, str | None, Any]] = []
     with tracer.span("press", "PRESS", attrs={

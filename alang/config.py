@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -161,6 +162,26 @@ def resolve_diagnose(base_url: str | None = None, api_key: str | None = None,
 
     source = "+".join(sorted({src_base, src_key, src_model}))
     return base_url, api_key, model or "deepseek-v4-pro", source
+
+
+# --------------------------------------------------------------------------
+# 云端 api 熔断器（circuit breaker）
+# --------------------------------------------------------------------------
+# 「有 api_key 但网络不通」是稳定性杀手：每次调用都会卡满 timeout 才回退。
+# 熔断器在 api 失败后短时间内直接走本地，避免连续调用反复卡顿。
+_api_fail_until: float = 0.0         # 熔断截止（monotonic 秒）
+API_BACKOFF_SECONDS: float = 120.0   # 一次失败后熔断 120 秒
+
+
+def api_circuit_open() -> bool:
+    """云端 api 是否处于熔断期（前次失败后短时间内直接走本地，不反复卡 timeout）。"""
+    return time.monotonic() < _api_fail_until
+
+
+def api_circuit_trip() -> None:
+    """记录一次云端 api 失败，进入熔断期。"""
+    global _api_fail_until
+    _api_fail_until = time.monotonic() + API_BACKOFF_SECONDS
 
 
 def configure_diagnose(base_url: str | None = None, api_key: str | None = None,

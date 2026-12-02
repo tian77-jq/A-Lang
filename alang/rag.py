@@ -585,8 +585,10 @@ def eval_knowledge_base(docs: str | Sequence[str], *,
     terms = list(ontology or [])
     if isinstance(chunker, ChunkStrategy):
         chunks = chunk(corpus, chunker)
-    elif chunker == "ontology" and terms:
-        chunks = chunk(corpus, "ontology", ontology_terms=terms)
+    elif chunker == "ontology":
+        # 本体论分块需要 ontology_terms；未提供时降级固定长度，避免缺参崩溃
+        chunks = (chunk(corpus, "ontology", ontology_terms=terms)
+                  if terms else chunk(corpus, "fixed"))
     else:
         chunks = chunk(corpus, chunker)
 

@@ -1,6 +1,8 @@
 """A语言 CLI —— `python -m alang <命令>`。
 
 当前命令：
+    run "帮我比较 langgraph 和 llamaindex" [--local-model PATH] [--questions FILE]
+        自然语言驱动：一句话跑评测（比较/压测/切片/套件/诊断/列表）。
     configure [--base-url URL] [--api-key KEY] [--model M] [--provider deepseek]
         把排错云端点持久化到 ~/.alang/config.json，之后 diagnose() 零配置调用。
     diagnose-config
@@ -25,6 +27,42 @@ import sys
 
 from .config import (BUILTIN_ENDPOINTS, DEFAULT_PROVIDER, configure_diagnose,
                      load_config, persist_from_env, resolve_diagnose)
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from .nl import run
+
+    overrides: dict = {}
+    if args.questions:
+        from pathlib import Path
+        qs = [ln.strip() for ln in Path(args.questions).read_text(
+            encoding="utf-8").splitlines() if ln.strip()]
+        if not qs:
+            print("题集文件是空的：", args.questions)
+            return 2
+        overrides["questions"] = qs
+    if args.qps is not None:
+        overrides["qps"] = args.qps
+    if args.duration is not None:
+        overrides["duration"] = args.duration
+
+    try:
+        result = run(args.utterance, local_model=args.local_model,
+                     local_adapter=args.local_adapter, local_device=args.device,
+                     provider=args.provider, model=args.model,
+                     use_cloud=args.use_cloud, **overrides)
+    except (ValueError, RuntimeError) as exc:
+        print("执行失败：%s" % exc)
+        return 1
+
+    if hasattr(result, "to_markdown"):
+        print(result.to_markdown())
+    elif isinstance(result, dict):
+        import json as _json
+        print(_json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(result)
+    return 0
 
 
 def _cmd_configure(args: argparse.Namespace) -> int:
@@ -162,6 +200,20 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
     sub = p.add_subparsers(dest="cmd")
+
+    r = sub.add_parser("run", help="自然语言驱动：一句话跑评测（比较/压测/切片/套件/诊断/列表）")
+    r.add_argument("utterance", help="自然语言指令，如「帮我比较 langgraph 和 llamaindex」")
+    r.add_argument("--local-model", default=None, help="本地意图识别基座模型目录（可选）")
+    r.add_argument("--local-adapter", default=None, help="LoRA 适配器目录（可选）")
+    r.add_argument("--device", default="auto", help="auto/xpu/cuda/cpu")
+    r.add_argument("--provider", default=None)
+    r.add_argument("--model", default=None)
+    r.add_argument("--use-cloud", action="store_true",
+                   help="启用云端大模型做深度意图推理（默认本地启发式，毫秒级）")
+    r.add_argument("--questions", default=None, help="题集文件（每行一题，compare/press 用）")
+    r.add_argument("--qps", type=float, default=None)
+    r.add_argument("--duration", type=float, default=None)
+    r.set_defaults(func=_cmd_run)
 
     c = sub.add_parser("configure", help="持久化排错云端点（配一次全局生效）")
     c.add_argument("--base-url")
