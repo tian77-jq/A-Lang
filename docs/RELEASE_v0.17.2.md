@@ -43,10 +43,11 @@ python -m pip install --no-deps --target /tmp/alang_verify_0172 dist/alang_dsl-0
 
 - **PyPI**：`alang-dsl==0.17.2` 上传成功（历史会话中的有效 token），版本页
   `https://pypi.org/pypi/alang-dsl/0.17.2/json` 可见 wheel + sdist 两个文件。
-- **GitHub**：本地 commit `61c8406`、tag `v0.17.2` 已创建；**推送遇到间歇性网络故障**
-  （代理返回 502 / schannel 错误），截至报告生成时远端 main 仍停在 v0.17.1 的 `ff6f013`，
-  tag v0.17.2 未推送。GitHub API 读取正常，凭据有效，属网络层问题，待网络恢复后重试
-  `git push origin main` 与 `git push origin v0.17.2`。
+- **GitHub**：`git push` 遭遇本机代理间歇 502 / schannel 错误（直连不通），改用
+  GitHub Git Data API 完成同步：main 更新到 `b082771`，tag `v0.17.2` 已创建。
+  API 核验：远端 main commit message 为本次 feat、tags 含 v0.17.2、远端 README 已含 0.17.2
+  与宣传册链接。注：API 路径把本地两个 commit 合并为一个远端 commit（内容一致），
+  本地 commit 为 `61c8406` + `3ae63eb`。
 
 ## 6. 未解决 / 说明
 
