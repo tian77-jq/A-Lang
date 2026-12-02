@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.16.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.16.1-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -37,6 +37,9 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
   you can feed to `press`/`compare`/`eval_suite`. Third parties plug in once via the protocol and
   get evaluated — no need to import our library.
+  👉 **5-minute onboarding guide: [`docs/ALP_QUICKSTART.md`](docs/ALP_QUICKSTART.md)**;
+  runnable demos: [`examples/alp_third_party.py`](examples/alp_third_party.py) (zero-dep) and
+  [`examples/alp_quickstart.py`](examples/alp_quickstart.py) (via `alp_serve`).
 - **Evaluation center (bench)** — `Dataset` (JSONL dataset load/save/stats/stratified split),
   `label_intents()` (LLM data labeling), `evaluate_intent()` (per-class P/R/F1 + confusion),
   `trust_report()` (accuracy + ECE calibration + confidence gap), `verify_code()` /
@@ -225,6 +228,9 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   (`Dataset` / `label_intents` / `evaluate_intent` / `trust_report` / `verify_code` /
   `latency_stats`), and DeepSeek-V4-Pro as the default cloud model (peak/off-peak pricing,
   local-deployment support).
+- [x] **v0.16.1** — third-party onboarding: `docs/ALP_QUICKSTART.md` (5-minute guide, field tables,
+  curl self-test, six real pitfalls) + two runnable demos (zero-dep and `alp_serve`),
+  `alp_serve(quiet=True)` by default (no access-log noise), smoke_v19 locks the guide's claims.
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
@@ -244,12 +250,15 @@ alang/      the language itself (pure stdlib) — includes algos.py (algorithm l
 scripts/    build_intent_dataset.py (7-action data builder) · emit_intent_modelcard.py ·
             finalize_intent.sh (train-complete eval pipeline)
 data/intent/   alang_intent_{train,dev,test}__v1.jsonl (rule-built, template-isolated)
-examples/   hello · real_adapter · mcp_echo_server
-tests/      16 suites green: smoke → smoke_v16 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 / v16 run zero-dep out of the box;
+examples/   hello · real_adapter · mcp_echo_server · alp_third_party (zero-dep ALP service) ·
+            alp_quickstart (alp_serve → load_agent → press/compare)
+tests/      17 suites green: smoke → smoke_v19 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 / v16 / v17 / v18 / v19 run
+            zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md ·
+            ALP_QUICKSTART.md (5-minute third-party onboarding) ·
             INTENT_MODEL_CARD.md (intent model card, generated from real eval)
 ```
 

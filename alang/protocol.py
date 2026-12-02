@@ -25,6 +25,7 @@ import threading
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
+from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 ALP_VERSION = "alp/1"
 
@@ -72,18 +73,26 @@ def build_manifest(name: str, version: str, *,
 # --------------------------------------------------------------------------
 # 服务端：把任意智能体包装成 ALP 服务（第三方用）
 # --------------------------------------------------------------------------
+class _QuietHandler(WSGIRequestHandler):
+    """不往 stderr 打访问日志（接入方的控制台保持干净）。"""
+
+    def log_message(self, fmt: str, *args: Any) -> None:  # noqa: A003
+        pass
+
+
 def alp_serve(agent: Callable[..., Any], *, host: str = "127.0.0.1", port: int = 0,
               name: str | None = None, version: str | None = None,
               capabilities: list[str] | None = None,
-              start: bool = True) -> "AlpServer":
+              start: bool = True, quiet: bool = True) -> "AlpServer":
     """把智能体包装成 ALP 服务，返回 AlpServer（可 .shutdown()）。
 
     - agent: callable(question, turns=..., session=...) -> Answer|dict|str
     - port=0 表示由系统分配空闲端口，用 server.port 读取。
     - 纯标准库 http.server，无需任何 Web 框架。
+    - quiet=True 时不打印访问日志（调试协议时可置 False）。
     """
     srv = AlpServer(agent, host=host, port=port, name=name, version=version,
-                    capabilities=capabilities)
+                    capabilities=capabilities, quiet=quiet)
     if start:
         srv.start()
     return srv
@@ -97,6 +106,7 @@ class AlpServer:
     name: str | None = None
     version: str | None = None
     capabilities: list[str] = field(default_factory=list)
+    quiet: bool = True
     _httpd: Any = None
     _thread: threading.Thread | None = None
 
@@ -144,8 +154,9 @@ class AlpServer:
     def start(self) -> "AlpServer":
         if self._thread is not None:
             return self
-        from wsgiref.simple_server import make_server
-        self._httpd = make_server(self.host, self.port, self._handle)
+        self._httpd = make_server(self.host, self.port, self._handle,
+                                  handler_class=_QuietHandler if self.quiet
+                                  else WSGIRequestHandler)
         self.port = self._httpd.server_address[1]
         self._thread = threading.Thread(target=self._httpd.serve_forever,
                                         daemon=True)
