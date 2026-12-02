@@ -8,8 +8,11 @@
 - 意图数据集（data/intent/*.jsonl）标签空间、切分、模板隔离
 """
 import json
+import os
 from collections import Counter
 from pathlib import Path
+
+os.environ.setdefault("ALANG_LOCAL_ONLY", "1")  # 测试确定性：不依赖真实网络/云端
 
 import alang
 from alang.intent_model import (INTENT_ACTIONS, build_intent_prompt,

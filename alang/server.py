@@ -57,6 +57,34 @@ def _compare_dict(rep: Any) -> dict[str, Any]:
     }
 
 
+def _leaderboard_dict(board: Any) -> dict[str, Any]:
+    rows = []
+    for r in board.rows:
+        rows.append({
+            "rank": r.rank, "name": r.name, "version": r.version,
+            "score": r.score,
+            "pass_rate": (round(r.pass_rate, 4) if r.asserted else None),
+            "error_rate": round(r.error_rate, 4),
+            "mean_ms": r.mean_ms, "p50_ms": r.p50_ms, "p95_ms": r.p95_ms,
+            "actual_qps": r.actual_qps, "total": r.total, "passed": r.passed,
+            "errors": r.errors, "asserted": r.asserted,
+        })
+    w = board.winner
+    return {
+        "questions": board.questions, "qps": board.qps, "duration": board.duration,
+        "rows": rows,
+        "winner": ({"name": w.name, "score": w.score} if w else None),
+    }
+
+
+def _diagnose_dict(d: Any) -> dict[str, Any]:
+    data = d.to_dict()
+    return {k: data.get(k) for k in (
+        "category", "taxonomy", "span_id", "confidence", "root_cause",
+        "fix", "source", "affected", "raw",
+    )}
+
+
 def _resolve_agent(spec: Any) -> Any:
     """把前端传来的 agent spec 解析成 Agent。
 
@@ -184,6 +212,78 @@ def _run_benchmark(p: dict[str, Any]) -> dict[str, Any]:
                      "reduce_dim": reduce_dim}}
 
 
+def _text_lines(value: Any) -> list[str]:
+    """兼容前端传来的数组与 textarea 字符串（按行切分）。"""
+    raw = value.splitlines() if isinstance(value, str) else (value or [])
+    return [str(s).strip() for s in raw if str(s).strip()]
+
+
+def _opt_float(value: Any, label: str) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise ValueError("%s 必须是数字（收到 %r）" % (label, value))
+
+
+def _run_leaderboard(p: dict[str, Any]) -> dict[str, Any]:
+    from .leaderboard import DEFAULT_QUESTIONS, Leaderboard
+
+    questions = _text_lines(p.get("questions")) or list(DEFAULT_QUESTIONS)
+    qps = _opt_float(p.get("qps"), "qps")
+    qps = 20.0 if qps is None else qps
+    if qps <= 0:
+        raise ValueError("qps 必须 > 0")
+    duration = _opt_float(p.get("duration"), "时长")
+    specs = p.get("agents") or ["mock-A", "mock-B"]
+    if isinstance(specs, str):
+        specs = [s.strip() for s in specs.split(",") if s.strip()]
+    board = Leaderboard(questions, qps=qps, duration=duration)
+    for spec in specs:
+        if isinstance(spec, str) and spec.startswith(("http://", "https://")):
+            board.add(spec)  # 第三方 ALP 服务，名字从 /manifest 自动取
+            continue
+        # "mock-A" 这类演示别名：内置 mock + 自定义名字（不是适配器名）
+        if isinstance(spec, str) and any(
+                k in spec.lower() for k in ("mock", "demo", "echo")):
+            board.add(load("mock", name=spec))
+            continue
+        agent = _resolve_agent(spec)
+        if isinstance(spec, dict) and spec.get("name"):
+            agent.name = str(spec["name"])
+        board.add(agent)
+    board.run()
+    return {"report": _leaderboard_dict(board), "markdown": board.to_markdown()}
+
+
+def _run_diagnose(p: dict[str, Any]) -> dict[str, Any]:
+    from .diagnose import diagnose
+
+    spans = None
+    raw = p.get("spans_json")
+    if raw is not None and str(raw).strip():
+        try:
+            data = json.loads(str(raw))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("spans_json 不是合法 JSON：%s" % exc)
+        if isinstance(data, dict):
+            data = data.get("spans")
+        if not isinstance(data, list) or any(not isinstance(s, dict) for s in data):
+            raise ValueError("spans_json 需要是 span 对象数组（或含 spans 数组的对象）")
+        spans = data
+    kw: dict[str, Any] = {}
+    if p.get("use_cloud") not in (None, ""):
+        kw["use_cloud"] = str(p["use_cloud"]).lower() in ("1", "true", "yes", "on")
+    d = diagnose(spans, **kw)
+    r = _diagnose_dict(d)
+    md = ("**类别**：%s（%s）\n\n**定位 span**：%s\n\n**根因**：%s\n\n"
+          "**修复建议**：%s\n\n**来源**：%s"
+          % (r["category"], r.get("taxonomy") or "-", r.get("span_id") or "-",
+             r["root_cause"], r["fix"], r["source"]))
+    return {"report": r, "markdown": md}
+
+
 RUNNERS: dict[str, Any] = {
     "press": _run_press,
     "compare": _run_compare,
@@ -191,6 +291,8 @@ RUNNERS: dict[str, Any] = {
     "kb": _run_kb,
     "benchmark": _run_benchmark,
     "intent": _run_intent,
+    "leaderboard": _run_leaderboard,
+    "diagnose": _run_diagnose,
 }
 
 

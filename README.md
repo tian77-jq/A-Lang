@@ -6,8 +6,13 @@
 > **agent registration · dataset binding · evaluation · fault-injection stress testing · diagnosis**
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
+> 🇨🇳 **一句话**：把智能体当成一个「值」`load()` 进来，就能 `print` / `for` / `press` / `eval`——
+> 注册、数据集、金标评测、并发压测、故障注入、判官诊断，一行一个动作。核心零依赖（纯标准库）、
+> MIT 开源；默认接入 DeepSeek-V4-Pro，也支持本地微调小模型与离线启发式。
+> 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
+
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.17.1-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.17.2-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -31,7 +36,7 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.16)
+## ✨ Core features (v0.17.2)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
@@ -55,14 +60,18 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
   `trust_report()` (accuracy + ECE calibration + confidence gap), `verify_code()` /
   `verify_across_environments()` (run LLM-generated code for real, across Python envs),
   `latency_stats()` (p50/p95/p99 linear-interpolation percentiles).
-- **DeepSeek-V4-Pro by default** — default cloud model `deepseek-v4-pro` (1M context);
+- **DeepSeek-V4-Pro by default** — default cloud model `deepseek-v4-pro` (1M context), used for
+  intent reasoning and diagnosis with a circuit-breaker: no key or any failure falls back to the
+  local heuristic in milliseconds (no hanging, no errors). `ALANG_LOCAL_ONLY=1` forces fully offline.
   `PRICING` covers peak/off-peak (`estimate_cost(..., peak=True)`); point `base_url` at your own
   vLLM/SGLang server for local deployment (no API key needed).
-- **Fine-tuned intent model** — `alang-intent-0.6b-v1`: a Qwen3-0.6B + LoRA model fine-tuned on
-  A-Lang's own 7-action intent set (`compare`/`press`/`chunk`/`kb_eval`/`eval`/`diagnose`/`list`).
-  `parse_intent(..., local_model=..., local_adapter=...)` runs it locally at zero API cost, with
-  three-tier fallback (cloud → local model → heuristic). Data builder, training script, model card,
-  and honest base-vs-tuned eval are all included (see `docs/INTENT_MODEL_CARD.md`).
+- **Fine-tuned intent model** — `alang-intent-0.6b-v2` (Qwen3-0.6B + LoRA, r=16): **dev 97.3%,
+  test 98.7%, 7/7 actions correct on real inference**. Fine-tuned on A-Lang's own 7-action intent
+  set (`compare`/`press`/`chunk`/`kb_eval`/`eval`/`diagnose`/`list`). `parse_intent(..., local_model=...,
+  local_adapter=...)` runs it locally at zero API cost. Backend chain: cloud (DeepSeek-V4-Pro,
+  default, with circuit breaker) → local model → heuristic — whichever is configured; no key or
+  `ALANG_LOCAL_ONLY=1` falls straight back to local with zero network wait. Data builder, training
+  script, model card, and honest base-vs-tuned eval are included (see `docs/INTENT_MODEL_CARD.md`).
 - **A-Lang Studio workbench** — `python -m alang serve` starts a local web UI (zero-dep stdlib server):
   configure your own model API, pick a paradigm, click run, see the report. Point-and-click, no coding needed.
 - **Algorithm library (application-oriented)** — dimension reduction (RP / PCA), clustering (k-means),
@@ -162,7 +171,7 @@ compare(agent_a, agent_b, questions=[("Where to stay?", {"decision": "ANSWER"})]
 eval_chunking(doc, [("首府", "银川是首府")], chunkers=["sentence", "fixed"])
 eval_knowledge_base([doc], ontology=["银川", "贺兰山"], domain="文旅").to_markdown()
 
-# 7. Natural language → the same DSL (local intent + remote deep reasoning)
+# 7. Natural language → the same DSL (DeepSeek-V4-Pro by default, local fallback)
 run("帮我比较 LangGraph 和 LlamaIndex", questions=[("预算", {"decision": "ANSWER"})])
 
 # 8. Simulate a production deployment
@@ -244,6 +253,11 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 - [x] **v0.17** — HTML report export (`report_html` / `write_html`, five report types), and the
   multi-agent leaderboard (`Leaderboard`, identical question set + identical rate limit, published
   scoring formula, `.md` / `.json` / `.html` export, `alang leaderboard` CLI).
+- [x] **v0.17.1** — stability patch: cloud-first DeepSeek with circuit-breaker fallback, graceful
+  degradation when the optional eval-center is absent, `warmup` for clean latency metrics, input
+  guards, and the `alang run` NL CLI. 18/21 smoke suites green (3 need the optional external `core`).
+- [x] **v0.17.2** — DeepSeek-V4-Pro restored as the default cloud backend (`cloud_preferred`,
+  `ALANG_LOCAL_ONLY` escape hatch); local-only runs stay millisecond-fast and offline-safe.
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
@@ -265,11 +279,9 @@ scripts/    build_intent_dataset.py (7-action data builder) · emit_intent_model
 data/intent/   alang_intent_{train,dev,test}__v1.jsonl (rule-built, template-isolated)
 examples/   hello · real_adapter · mcp_echo_server · alp_third_party (zero-dep ALP service) ·
             alp_quickstart (alp_serve → load_agent → press/compare) · leaderboard_demo (HTML 榜单)
-tests/      19 suites green: smoke → smoke_v21 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 / v16 / v17 / v18 / v19 / v20 / v21
-            run zero-dep out of the box;
-            v03 needs the optional `qrcode` extra;
-            v04–v06 attach your private eval center via ALANG_EVALCENTER.
+tests/      21 smoke suites (v02–v22) + acceptance.py. 18 pass out of the box;
+            v04–v06 need the optional external eval center via ALANG_EVALCENTER.
+            Tests run deterministic & offline via ALANG_LOCAL_ONLY=1.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md ·
             ALP_QUICKSTART.md (5-minute third-party onboarding) ·
             INTENT_MODEL_CARD.md (intent model card, generated from real eval)

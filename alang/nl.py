@@ -23,7 +23,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from .config import api_circuit_open, api_circuit_trip, resolve_diagnose
+from .config import api_circuit_open, api_circuit_trip, cloud_preferred, resolve_diagnose
 
 # 动作枚举：NL 意图 → A语言 DSL
 ACTIONS: tuple[str, ...] = (
@@ -247,24 +247,29 @@ def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None 
                  timeout: float = 8.0, local_model: str | None = None,
                  local_adapter: str | None = None,
                  local_device: str = "auto",
-                 use_cloud: bool = False) -> NLIntent:
+                 use_cloud: bool | None = None) -> NLIntent:
     """把自然语言解析成意图。
 
-    默认**本地优先**（毫秒级、离线可用——意图识别是轻量任务，不需要云端大模型）：
+    默认**云端优先**（DeepSeek-V4-Pro 深度推理，理解复杂/模糊表述、补全参数消歧）：
+    0. 云端大模型（配置了 base_url + api_key 时）—— 深度推理；带熔断，
+       失败/无 key 时自动回退本地，不联网、不报错；
     1. 本地微调小模型（配置了 local_model 时）—— 零成本、毫秒级，7 类动作识别；
     2. 本地启发式（永远可用兜底）—— 关键词 + 规则，确定性。
 
-    云端大模型做「深度推理」（理解复杂/模糊表述、补全参数消歧），需显式 use_cloud=True
-    开启；开启且配置了 base_url + api_key 时优先走云端，失败回退本地（带熔断，
-    失败后短时间内直接走本地，不反复卡 timeout）。
+    use_cloud 控制是否云端优先：默认 None（跟随环境，云端优先）；
+    显式 False 或环境变量 ALANG_LOCAL_ONLY=1 时强制本地（离线/测试/CI 零延迟）。
+    无 api_key 时即使云端优先也会自动走本地，不会有联网等待。
 
     source 字段如实标注最终用了哪一级（api / local_model / heuristic）。
     """
     api_err: dict[str, str] | None = None
-    # 0) 云端大模型（显式 opt-in；带熔断）
-    if use_cloud:
+    api_attempted = False  # 真正尝试过云端才可能算 fallback；无 key 跳过不算
+    want_cloud = cloud_preferred(use_cloud)
+    # 0) 云端大模型（默认优先；带熔断，无 key 自动降级）
+    if want_cloud:
         b, k, m, _src = resolve_diagnose(base_url, api_key, model, provider)
         if b and k:
+            api_attempted = True
             if api_circuit_open():
                 api_err = {"api_circuit": "open（前次云端失败，熔断期内直接走本地）"}
             else:
@@ -276,7 +281,7 @@ def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None 
                     api_circuit_trip()
                     api_err = {"api_error": "%s: %s" % (type(exc).__name__, exc)}
         else:
-            api_err = {"api_skipped": "use_cloud=True 但未配置 base_url+api_key，走本地"}
+            api_err = {"api_skipped": "云端优先但未配置 api_key，自动走本地（不联网）"}
     # 1) 本地微调小模型（惰性导入，语言本体不依赖 torch）
     if local_model:
         try:
@@ -292,7 +297,10 @@ def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None 
         local_err = None
     # 3) 启发式兜底
     it = _heuristic_intent(text)
-    it.source = "heuristic(fallback)" if (api_err or local_err) else "heuristic"
+    # 只有「真正尝试过云端/本地模型且失败」才算 fallback；
+    # 「无 key 跳过云端」是正常本地路径，保持 source=heuristic。
+    real_fail = bool(local_err) or (api_attempted and bool(api_err))
+    it.source = "heuristic(fallback)" if real_fail else "heuristic"
     it.raw = {**(api_err or {}), **(local_err or {})}
     return it
 
@@ -331,13 +339,14 @@ def run(utterance: str, *, base_url: str | None = None, api_key: str | None = No
         model: str | None = None, provider: str | None = None,
         timeout: float = 8.0, local_model: str | None = None,
         local_adapter: str | None = None, local_device: str = "auto",
-        use_cloud: bool = False, **overrides: Any) -> Any:
+        use_cloud: bool | None = None, **overrides: Any) -> Any:
     """解析自然语言并执行对应 DSL 操作。
 
     utterance 是自然语言句子；overrides 用于在运行时补齐/覆盖 params
     （例如显式传入 questions / docs / ontology / text / strategy）。
     local_model / local_adapter / local_device 透传给 parse_intent（本地微调小模型）。
-    use_cloud=True 时才启用云端大模型做深度意图推理（默认本地，毫秒级）。
+    use_cloud 默认 None：云端优先（有 key 走 DeepSeek 深度推理，带熔断）；显式 False
+    或 ALANG_LOCAL_ONLY=1 时强制本地毫秒级。无 key 自动降级本地，不联网。
     返回对应 DSL 的报告对象（CompareReport / PressReport / ChunkingReport / KBReport / 列表）。
     """
     it = parse_intent(utterance, base_url=base_url, api_key=api_key,

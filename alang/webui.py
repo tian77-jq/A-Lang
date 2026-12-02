@@ -103,6 +103,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <button data-tab="kb">知识库评测</button>
     <button data-tab="benchmark">检索加速</button>
     <button data-tab="intent">意图识别</button>
+    <button data-tab="leaderboard">排行榜</button>
+    <button data-tab="diagnose">排错诊断</button>
     <button data-tab="algorithms">算法库</button>
   </nav>
 
@@ -225,6 +227,34 @@ INDEX_HTML = r"""<!DOCTYPE html>
     </div>
   </section>
 
+  <section id="panel-leaderboard" class="panel">
+    <div class="card">
+      <h2>② 排行榜 —— 多个智能体同题跑分，出一张可发布的榜</h2>
+      <p class="muted">参赛者（逗号分隔）：填名字表示用内置 mock 演示后端并自定义名称；填 http(s) 地址则接入第三方 ALP 服务。</p>
+      <div class="row">
+        <label style="flex:1;min-width:260px">参赛者
+          <input id="lb-agents" value="mock-A, mock-B"></label>
+        <label>QPS <input id="lb-qps" type="number" value="20" style="width:90px"></label>
+        <label>时长(秒,留空=每问一次) <input id="lb-dur" type="number" style="width:120px"></label>
+      </div>
+      <p class="muted">问题（每行一条，留空用内置 5 题）</p>
+      <textarea id="lb-questions">宁夏三日游怎么安排？
+银川有哪些必去景点？
+贺兰山岩画值得看吗？</textarea>
+      <p><button id="run-lb">运行排行榜</button><span class="spinner" id="spin-lb">运行中…</span></p>
+    </div>
+  </section>
+
+  <section id="panel-diagnose" class="panel">
+    <div class="card">
+      <h2>② 排错诊断 —— trace → 故障类别 / 根因 / 最小修复建议</h2>
+      <p class="muted">留空则诊断当前工作台进程已积累的 trace（通常为空，会给出「未发现 ERROR span」的提示）；也可把 span JSON 数组粘贴到下面的输入框，例如 [{"name":"tool.call","status":{"code":"ERROR","message":"timeout"}}]。诊断按 6 域分类：TOOL / CTX / ORCH / IO / SAFE / PERF。</p>
+      <p class="muted">span JSON（数组，或含 spans 数组的对象；可留空）</p>
+      <textarea id="dg-spans" placeholder='[{"name":"tool.call","status":{"code":"ERROR","message":"timeout"}}]'></textarea>
+      <p><button id="run-dg">诊断当前 trace</button><span class="spinner" id="spin-dg">运行中…</span></p>
+    </div>
+  </section>
+
   <section id="panel-algorithms" class="panel">
     <div class="card">
       <h2>② 算法库 —— 每个算法「解决什么问题 / 带来什么提升」</h2>
@@ -300,6 +330,35 @@ function showResult(paradigm, data){
     html += '<p>识别动作：<span class="tag">'+esc(r.action)+'</span></p>';
     html += '<p class="muted">目标：'+esc((r.targets||[]).join(', ')||'（无）')+' · 后端来源：<b>'+esc(r.source)+'</b></p>';
     html += '</div>';
+  } else if(paradigm==='leaderboard'){
+    const rows = (data.report.rows||[]).map(r=>({
+      名次:r.rank, 名称:r.name, 得分:r.score,
+      通过率:(r.pass_rate==null?'—':(r.pass_rate*100).toFixed(1)+'%'),
+      平均延迟:r.mean_ms, P95:r.p95_ms, 错误率:(r.error_rate*100).toFixed(1)+'%',
+      QPS:r.actual_qps, _win:!!data.report.winner && r.name===data.report.winner.name
+    }));
+    html += '<div class="card"><h2>结果 · 排行榜</h2>';
+    if(rows.length){
+      html += '<table><thead><tr>'+Object.keys(rows[0]).filter(c=>c!=='_win').map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>';
+      html += rows.map(r=>'<tr class="'+(r._win?'win':'')+'">'+Object.keys(r).filter(c=>c!=='_win').map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('');
+      html += '</tbody></table>';
+      if(data.report.winner) html += '<p class="okbox">🏆 榜首：'+esc(data.report.winner.name)+'（得分 '+esc(data.report.winner.score)+'）</p>';
+    } else { html += '<p class="muted">无成绩</p>'; }
+    html += '<p class="muted">共 '+esc(data.report.questions.length)+' 题 · 目标 '+esc(data.report.qps)+' QPS · 得分 = 100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²</p>';
+    html += '</div>';
+  } else if(paradigm==='diagnose'){
+    const r = data.report;
+    html += '<div class="card"><h2>结果 · 排错诊断</h2>';
+    html += '<div class="grid">'+[
+      ['故障类别', r.category+'（'+(r.taxonomy||'—')+'）'],
+      ['定位 span', r.span_id||'—'],
+      ['置信度', r.confidence],
+      ['影响 span 数', r.affected],
+      ['诊断来源', r.source]
+    ].map(([k,v])=>'<div class="metric"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>').join('')+'</div>';
+    html += '<p><b>根因：</b>'+esc(r.root_cause)+'</p>';
+    html += '<p><b>修复建议：</b>'+esc(r.fix)+'</p>';
+    html += '</div>';
   }
   if(data.markdown){ html += '<div class="card"><h2>报告（markdown）</h2><pre>'+esc(data.markdown)+'</pre></div>'; }
   el.innerHTML = html;
@@ -353,6 +412,22 @@ q('run-it').onclick = ()=> run('intent',{
   text: q('it-text').value.trim(),
   local_model: q('it-model').value.trim(),
   local_adapter: q('it-adapter').value.trim() }, 'spin-it');
+
+function runLeaderboard(){
+  const specs = q('lb-agents').value.split(',').map(s=>s.trim()).filter(Boolean)
+    .map(s=>/^https?:\/\//i.test(s) ? s : {type:'mock', name:s});
+  run('leaderboard', {
+    questions: lines('lb-questions'),
+    agents: specs,
+    qps: +q('lb-qps').value||20,
+    duration: q('lb-dur').value? +q('lb-dur').value : null }, 'spin-lb');
+}
+q('run-lb').onclick = runLeaderboard;
+
+function runDiagnose(){
+  run('diagnose', { spans_json: q('dg-spans').value }, 'spin-dg');
+}
+q('run-dg').onclick = runDiagnose;
 
 q('save-config').onclick = async ()=>{
   const body = { provider:q('provider').value, base_url:q('base_url').value,
