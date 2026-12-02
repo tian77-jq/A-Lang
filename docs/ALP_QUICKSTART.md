@@ -214,7 +214,48 @@ curl -s -X POST http://127.0.0.1:8765/eval \
 
 ---
 
-## 下一步
+## 7. 接入之后：把榜单发出去
+
+协议通了只是第一步，能**横向比**才有意义。
+
+```python
+from alang import Leaderboard
+
+board = Leaderboard(["帮我比较 A 和 B", "把这段文本切块"], qps=20, duration=3)
+board.add("http://127.0.0.1:8765")        # 名字与能力自动从 /manifest 取
+board.add("http://127.0.0.1:8766")
+board.add(my_agent, name="自研-1")         # 也可以直接喂 Agent / callable
+board.run()
+
+print(board.to_markdown())                 # 群里贴这个
+board.save("board.html")                   # 给领导看这个（单文件，双击就开）
+board.save("board.json")                   # CI / 看板读这个
+```
+
+命令行等价写法：
+
+```bash
+alang leaderboard --target http://127.0.0.1:8765 --target http://127.0.0.1:8766 \
+                  --qps 20 --duration 3 --out board.html --json board.json
+```
+
+打分公式（写进榜单页脚，谁都能复算）：
+
+```
+有断言：score = 100 × (0.5×通过率 + 0.3×延迟分 + 0.2) × (1 − 错误率)²
+无断言：score = 100 × (0.5 + 0.5×延迟分) × (1 − 错误率)²
+延迟分 = min-max 归一化（最快 1 分、最慢 0 分；亚毫秒/5% 内差异视为噪声，不算分差）
+```
+
+三个刻意的设计：
+
+- **错误率是乘法不是减法**。否则「秒崩」的服务会因延迟极低而排到前面——全错的智能体得分必须是 0。
+- **没断言就不显示通过率**。不假装有准确率，只比快与稳。
+- **噪声容差**。两个服务只差 0.01 ms 时不该分出名次，那是调度抖动，不是能力差异。
+
+---
+
+## 8. 下一步
 
 - 想直接看两条真实链路的对照：`examples/alp_third_party.py`（零依赖）和 `examples/alp_quickstart.py`（用 `alp_serve`）。
 - 协议进入 A语言 之后能做什么（压测/对比/评测中心指标），见 [`A_LANG_VISION.md`](A_LANG_VISION.md) 的「评测中心」与「自创协议」两节。

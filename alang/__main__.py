@@ -15,6 +15,8 @@
         用大模型（云端 API）给指令打意图标签（数据标注）。
     verify-code --code "..." [--file PATH]
         验证大模型生成代码的可执行性（真跑一遍）。
+    leaderboard --target URL --target URL [--out board.html] [--json board.json]
+        多智能体同题跑分（同一限速、同一指标），导出榜单 HTML / JSON。
 """
 from __future__ import annotations
 
@@ -120,6 +122,43 @@ def _cmd_verify_code(args: argparse.Namespace) -> int:
     return 0 if rep.ran else 1
 
 
+def _cmd_leaderboard(args: argparse.Namespace) -> int:
+    import json as _json
+    from pathlib import Path
+
+    from .leaderboard import DEFAULT_QUESTIONS, Leaderboard
+
+    questions = DEFAULT_QUESTIONS
+    if args.questions:
+        questions = [ln.strip() for ln in Path(args.questions).read_text(
+            encoding="utf-8").splitlines() if ln.strip()]
+        if not questions:
+            print("题集文件是空的：", args.questions)
+            return 2
+    expect = _json.loads(args.expect) if args.expect else None
+
+    labels = args.label or []
+    if labels and len(labels) != len(args.target):
+        print("--label 数量（%d）必须与 --target 数量（%d）一致"
+              % (len(labels), len(args.target)))
+        return 2
+
+    board = Leaderboard(questions, expect=expect, qps=args.qps,
+                        duration=args.duration, concurrency=args.concurrency)
+    for i, target in enumerate(args.target):
+        board.add(target, name=labels[i] if labels else None)
+    print("跑分中：%d 位参赛 × %d 题 × 目标 %g QPS …"
+          % (len(args.target), len(questions), args.qps))
+    board.run(quiet=False)
+    print()
+    print(board.to_markdown())
+    if args.json:
+        print("\nJSON 已写入:", board.save(args.json))
+    if args.out:
+        print("HTML 榜已写入:", board.save(args.out))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
     sub = p.add_subparsers(dest="cmd")
@@ -163,6 +202,21 @@ def main(argv: list[str] | None = None) -> int:
     vc.add_argument("--code", default=None, help="代码文本")
     vc.add_argument("--file", default=None, help="代码文件路径")
     vc.set_defaults(func=_cmd_verify_code)
+
+    lb = sub.add_parser("leaderboard", help="多智能体同题跑分排行榜")
+    lb.add_argument("--target", action="append", required=True,
+                    help="参赛者：http(s):// ALP 服务 / mock / 适配器名（可重复，至少 2 个）")
+    lb.add_argument("--label", action="append", default=None,
+                    help="显示名（与 --target 顺序对应）")
+    lb.add_argument("--questions", default=None, help="题集文件（每行一题；默认内置 5 题）")
+    lb.add_argument("--expect", default=None,
+                    help='全局断言 JSON，如 {"decision":"ANSWER","no_error":true}')
+    lb.add_argument("--qps", type=float, default=20.0, help="目标 QPS（必须 > 0）")
+    lb.add_argument("--duration", type=float, default=3.0, help="限速时长（秒）")
+    lb.add_argument("--concurrency", type=int, default=1)
+    lb.add_argument("--out", default=None, help="导出 HTML 榜（.html）")
+    lb.add_argument("--json", default=None, help="导出机器可读结果（.json）")
+    lb.set_defaults(func=_cmd_leaderboard)
 
     args = p.parse_args(argv)
     if not getattr(args, "func", None):

@@ -216,6 +216,17 @@ A-Lang 要回答的是三层问题：
 - [x] `alp_serve(quiet=True)` 默认不打访问日志（接入方控制台干净）
 - [x] `smoke_v19` 把指南里的每条声明真跑一遍（零依赖接入+压测 / 坏 JSON 回 ERROR / **kw 包装 / 默认静默）
 
+### v0.17 —— 报告导出 + 排行榜（已完成）
+- [x] **`alang/report.py` 报告导出**：`report_html()` 自动分派五类结果（PressReport /
+      CompareReport / IntentEvalReport / trust_report / ExecReport）→ 单文件 HTML（内联 CSS、
+      指标卡片、纯 CSS 条形图、@media print、无 CDN 无 JS）；`write_html()` 落盘；后端名一律转义
+- [x] **`alang/leaderboard.py` 排行榜**：N 个 ALP 服务 / Agent / callable 批量接入，
+      同题同限速跑分，透明打分 + 排名 + Markdown / JSON / HTML 导榜（smoke_v21）
+- [x] 打分口径经两次修正定稿：错误率由「0.4 权重」改为**平方乘性惩罚**（防止秒崩服务靠延迟登顶），
+      延迟改为 min-max 归一化并加**噪声容差**（亚毫秒 / 5% 内视为抖动，不让抖动决定名次）
+- [x] CLI `alang leaderboard --target ... --out board.html --json board.json`
+- [x] 示例 `examples/leaderboard_demo.py`：快手 / 稳手 / 崩手三服务同题跑分，直接产出 HTML 榜单
+
 ### v1.0 —— 云端高并发 + 商业化
 - [ ] 云端高并发模拟压测（本地优先 + 云压测）
 - [ ] 云端工作台（多租户、企业级/个人级分层）

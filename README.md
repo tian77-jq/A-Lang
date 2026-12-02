@@ -7,7 +7,7 @@
 > into one minimal, composable workflow — **no compiler, no new syntax, just Python.**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.16.1-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.17.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
@@ -40,6 +40,16 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
   👉 **5-minute onboarding guide: [`docs/ALP_QUICKSTART.md`](docs/ALP_QUICKSTART.md)**;
   runnable demos: [`examples/alp_third_party.py`](examples/alp_third_party.py) (zero-dep) and
   [`examples/alp_quickstart.py`](examples/alp_quickstart.py) (via `alp_serve`).
+- **HTML report export (report)** — `report_html()` / `write_html()` turn any result object
+  (`PressReport` / `CompareReport` / `IntentEvalReport` / `trust_report` / `ExecReport`) into a
+  single self-contained HTML page: metric cards, tables, pure-CSS bars, print-friendly, no CDN and
+  no JS. Ready to hand to a non-technical stakeholder.
+- **Leaderboard (multi-agent scoring)** — `Leaderboard` plugs in N ALP services (or Agent/callable),
+  runs the identical question set under the identical rate limit, and ranks them with a published
+  formula: `100 × (0.5×pass + 0.3×latency + 0.2) × (1−error)²` (no assertions →
+  `100 × (0.5 + 0.5×latency) × (1−error)²`). Speed is min-max normalised, sub-millisecond
+  differences are treated as noise, and an always-failing agent scores exactly 0 — it cannot rank
+  well by crashing fast. Export to `.md` / `.json` / `.html`; CLI: `alang leaderboard`.
 - **Evaluation center (bench)** — `Dataset` (JSONL dataset load/save/stats/stratified split),
   `label_intents()` (LLM data labeling), `evaluate_intent()` (per-class P/R/F1 + confusion),
   `trust_report()` (accuracy + ECE calibration + confidence gap), `verify_code()` /
@@ -231,6 +241,9 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 - [x] **v0.16.1** — third-party onboarding: `docs/ALP_QUICKSTART.md` (5-minute guide, field tables,
   curl self-test, six real pitfalls) + two runnable demos (zero-dep and `alp_serve`),
   `alp_serve(quiet=True)` by default (no access-log noise), smoke_v19 locks the guide's claims.
+- [x] **v0.17** — HTML report export (`report_html` / `write_html`, five report types), and the
+  multi-agent leaderboard (`Leaderboard`, identical question set + identical rate limit, published
+  scoring formula, `.md` / `.json` / `.html` export, `alang leaderboard` CLI).
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
@@ -251,10 +264,10 @@ scripts/    build_intent_dataset.py (7-action data builder) · emit_intent_model
             finalize_intent.sh (train-complete eval pipeline)
 data/intent/   alang_intent_{train,dev,test}__v1.jsonl (rule-built, template-isolated)
 examples/   hello · real_adapter · mcp_echo_server · alp_third_party (zero-dep ALP service) ·
-            alp_quickstart (alp_serve → load_agent → press/compare)
-tests/      17 suites green: smoke → smoke_v19 + acceptance.py
-            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 / v16 / v17 / v18 / v19 run
-            zero-dep out of the box;
+            alp_quickstart (alp_serve → load_agent → press/compare) · leaderboard_demo (HTML 榜单)
+tests/      19 suites green: smoke → smoke_v21 + acceptance.py
+            smoke / v02 / v07 / v09 / v10 / v11 / v12 / v13 / v14 / v15 / v16 / v17 / v18 / v19 / v20 / v21
+            run zero-dep out of the box;
             v03 needs the optional `qrcode` extra;
             v04–v06 attach your private eval center via ALANG_EVALCENTER.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md ·

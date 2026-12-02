@@ -26,6 +26,7 @@ from .faults import FAULT_TYPES, FaultInjector, inject_faults
 from .graph import GraphReport, canonical_entity, eval_graph, extract_negations
 from .intent_model import (INTENT_ACTIONS, build_intent_prompt, local_intent,
                            parse_intent_label)
+from .leaderboard import DEFAULT_QUESTIONS, LeaderRow, Leaderboard, leaderboard
 from .mcp_client import mcp_agent
 from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
@@ -33,6 +34,8 @@ from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
 from .press import PressReport, press
 from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
                        build_manifest, load_agent)
+from .report import (compare_html, exec_html, intent_html, press_html,
+                     report_html, trust_html, write_html)
 from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
 from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
                   OntologyChunker, ParentChildChunker, RecursiveChunker,
@@ -49,7 +52,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.16.1"
+__version__ = "0.17.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
@@ -94,5 +97,10 @@ __all__ = [
     # 自创评测协议（ALP）
     "ALP_VERSION", "build_manifest", "alp_serve", "AlpServer", "load_agent",
     "answer_to_dict",
+    # 报告导出（HTML）
+    "report_html", "write_html", "press_html", "compare_html", "intent_html",
+    "trust_html", "exec_html",
+    # 排行榜（多服务同题跑分）
+    "Leaderboard", "LeaderRow", "leaderboard", "DEFAULT_QUESTIONS",
     "__version__",
 ]
