@@ -236,20 +236,45 @@ def _api_intent(text: str, base_url: str, api_key: str, model: str,
 # --------------------------------------------------------------------------
 def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None = None,
                  model: str | None = None, provider: str | None = None,
-                 timeout: float = 15.0) -> NLIntent:
-    """把自然语言解析成意图。有云端点就试大模型推理，失败回退本地启发式。"""
+                 timeout: float = 15.0, local_model: str | None = None,
+                 local_adapter: str | None = None,
+                 local_device: str = "auto") -> NLIntent:
+    """把自然语言解析成意图。三级后端，逐级回退：
+
+    1. 云端大模型（配置了 base_url + api_key 时优先）—— 深度推理，理解复杂/模糊表述；
+    2. 本地微调小模型（配置了 local_model 时）—— 零成本、毫秒级，7 类动作识别；
+    3. 本地启发式（永远可用兜底）—— 关键词 + 规则，确定性。
+
+    source 字段如实标注最终用了哪一级（api / local_model / heuristic）。
+    """
     b, k, m, _src = resolve_diagnose(base_url, api_key, model, provider)
+    api_err: dict[str, str] | None = None
+    # 1) 云端大模型
     if b and k:
         try:
             it = _api_intent(text, b, k, m, timeout)
             it.raw["config_source"] = _src
             return it
         except Exception as exc:  # noqa: BLE001
-            it = _heuristic_intent(text)
-            it.source = "heuristic(fallback)"
-            it.raw = {"api_error": "%s: %s" % (type(exc).__name__, exc)}
+            api_err = {"api_error": "%s: %s" % (type(exc).__name__, exc)}
+    # 2) 本地微调小模型（惰性导入，语言本体不依赖 torch）
+    if local_model:
+        try:
+            from .intent_model import local_intent
+            it = local_intent(text, model_path=local_model, adapter_path=local_adapter,
+                              device=local_device)
+            if api_err:
+                it.raw["api_error"] = api_err
             return it
-    return _heuristic_intent(text)
+        except Exception as exc:  # noqa: BLE001
+            local_err = {"local_model_error": "%s: %s" % (type(exc).__name__, exc)}
+    else:
+        local_err = None
+    # 3) 启发式兜底
+    it = _heuristic_intent(text)
+    it.source = "heuristic(fallback)" if (api_err or local_err) else "heuristic"
+    it.raw = {**(api_err or {}), **(local_err or {})}
+    return it
 
 
 # --------------------------------------------------------------------------
@@ -284,15 +309,20 @@ def _resolve_agents(targets: list[str]) -> list[Any]:
 
 def run(utterance: str, *, base_url: str | None = None, api_key: str | None = None,
         model: str | None = None, provider: str | None = None,
-        timeout: float = 15.0, **overrides: Any) -> Any:
+        timeout: float = 15.0, local_model: str | None = None,
+        local_adapter: str | None = None, local_device: str = "auto",
+        **overrides: Any) -> Any:
     """解析自然语言并执行对应 DSL 操作。
 
     utterance 是自然语言句子；overrides 用于在运行时补齐/覆盖 params
     （例如显式传入 questions / docs / ontology / text / strategy）。
+    local_model / local_adapter / local_device 透传给 parse_intent（本地微调小模型）。
     返回对应 DSL 的报告对象（CompareReport / PressReport / ChunkingReport / KBReport / 列表）。
     """
     it = parse_intent(utterance, base_url=base_url, api_key=api_key,
-                      model=model, provider=provider, timeout=timeout)
+                      model=model, provider=provider, timeout=timeout,
+                      local_model=local_model, local_adapter=local_adapter,
+                      local_device=local_device)
     params = dict(it.params)
     params.update(overrides)
 

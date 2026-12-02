@@ -142,6 +142,24 @@ def _run_kb(p: dict[str, Any]) -> dict[str, Any]:
     }, "markdown": rep.to_markdown()}
 
 
+def _run_intent(p: dict[str, Any]) -> dict[str, Any]:
+    """自然语言意图识别：可选用本地微调小模型，展示三级后端识别结果。"""
+    from .nl import parse_intent
+    text = str(p.get("text") or "").strip()
+    if not text:
+        raise ValueError("意图识别需要 text（一句评测指令）")
+    local_model = p.get("local_model") or None
+    local_adapter = p.get("local_adapter") or None
+    it = parse_intent(text, local_model=local_model, local_adapter=local_adapter)
+    return {"report": {
+        "text": text, "action": it.action, "targets": it.targets,
+        "params": it.params, "confidence": it.confidence,
+        "source": it.source, "raw": it.raw,
+    }, "markdown": ("**输入**：%s\n\n**识别动作**：`%s`\n\n**目标**：%s\n\n"
+                    "**后端**：%s" % (text, it.action,
+                                     ", ".join(it.targets) or "（无）", it.source))}
+
+
 def _run_benchmark(p: dict[str, Any]) -> dict[str, Any]:
     from .algos import benchmark_search, reduce_dims
     from .embedding import bag_of_ngrams
@@ -172,6 +190,7 @@ RUNNERS: dict[str, Any] = {
     "chunking": _run_chunking,
     "kb": _run_kb,
     "benchmark": _run_benchmark,
+    "intent": _run_intent,
 }
 
 

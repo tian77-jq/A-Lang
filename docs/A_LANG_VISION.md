@@ -103,7 +103,7 @@ A-Lang 要回答的是三层问题：
 
 ---
 
-## 6. 现状（v0.14，已本地验收）
+## 6. 现状（v0.15，已本地验收）
 
 诚实边界：以下是**已经真实跑通并有命令/测试证据**的能力（`tests/acceptance.py` + `smoke_v08/v09/v10/v11/v12/v13/v14/v15`）：
 
@@ -129,10 +129,11 @@ A-Lang 要回答的是三层问题：
 - ✅ **检索加速 + 降维落地**：`fast_retriever()` 预嵌入 + 可选降维 + IVF/PQ 索引（查询与语料共用同一变换）；`benchmark_search()` 实测 flat/ivf/pq 的吞吐/召回/加速比（IVF 实测约 4x 加速）（smoke_v15）
 - ✅ **模型 API 驱动**：`api_agent()` 把任意 OpenAI 兼容 `/chat/completions`（DeepSeek/千问/OpenAI/Moonshot）包成 Agent，喂给所有算子（smoke_v15）
 - ✅ **A-Lang Studio 工作台**：`python -m alang serve` 起本地 Web 界面（纯标准库 server + 单页前端），配模型 API、点选范式、跑评测、看报告；含 `/api/config`（key 脱敏持久化）/`/api/run`（press/compare/chunking/kb/benchmark）/`/api/algorithms`（smoke_v15 实测全端点）
-- ✅ 代码质量：26 模块职责单一，类型标注覆盖率 99%，16 套测试全绿
+- ✅ **意图识别微调模型**：`alang-intent-0.6b-v1`（Qwen3-0.6B + LoRA），用 A-Lang 自建 7 类动作意图集微调；`parse_intent()` 三级后端（云 API → 本地小模型 → 启发式）惰性接入；训练/推理共用一份提词；数据生成器 + 训练脚本 + 真实 base-vs-tuned 评估 + 模型卡全链路（smoke_v16；真实指标见 `docs/INTENT_MODEL_CARD.md`）
+- ✅ 代码质量：27 模块职责单一，类型标注覆盖率 99%，16 套测试全绿
 
 **尚未实现**（构想阶段）：云端高并发（多租户云压测）、
-真实 embedding/意图识别/判官微调模型的落地（PyTorch 训练，接口位已留好）。
+真实 embedding / 判官微调模型的落地（PyTorch 训练，接口位已留好）。
 
 ---
 
@@ -181,10 +182,16 @@ A-Lang 要回答的是三层问题：
 - [x] `api_agent()` 模型驱动：任意 OpenAI 兼容端点 → Agent（DeepSeek/千问/OpenAI/Moonshot）
 - [x] A-Lang Studio 本地工作台：`python -m alang serve`（stdlib server + 单页前端，点选式评测）
 
-### v0.15 —— 微调模型（进行中/下一步）
-- [ ] **开源微调模型**：在 A-Lang 上微调「意图识别/判官/embedding」小模型（PyTorch），
-      用 `ModelCard` 公开基座/参数/数据/许可证（见 §9 商业化「模型即产品」）
-- [ ] 把微调小模型接入 `parse_intent()` / `diagnose` 判官 / `make_embedding()`（接口位已留好）
+### v0.15 —— 意图识别微调模型（已完成）
+- [x] **意图识别小模型**：`alang-intent-0.6b-v1`（Qwen3-0.6B + LoRA r=16），基于 A-Lang 自建
+      7 类动作意图集（1156 训练 / 170 dev / 157 holdout，模板级隔离）在 Intel XPU 上微调
+- [x] 数据与脚本：`scripts/build_intent_dataset.py`（规则合成 + 最小对比对 + 4-gram 隔离）、
+      `train_intent.py`（训练/推理共用提词）、`evaluate_intent.py`（先定基线后评估，base vs tuned）
+- [x] 接入 `parse_intent()` 三级后端：云 API → 本地小模型 → 启发式，`source` 如实标注；本地模型
+      无法解析为 7 类时回退启发式、不猜（smoke_v16）
+- [x] 模型卡：`emit_intent_modelcard.py` 从真实 train_meta + 评估 JSON 生成 `docs/INTENT_MODEL_CARD.md`，
+      数字全部来自实测、缺失如实标注
+- [ ] 判官 / embedding 微调模型（接口位已留好，下一批）
 - [x] 发布 PyPI；开源（MIT）对外 —— 已发布为 **`alang-dsl`**（`alang` 名被占用，`pip install alang-dsl` → `import alang`）
 
 ### v1.0 —— 云端高并发 + 商业化

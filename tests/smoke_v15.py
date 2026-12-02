@@ -165,6 +165,12 @@ try:
                                           "nprobe": 2}})
     ok("server benchmark 含 3 方法", bench.get("ok") is True
        and len(bench["report"]) == 3)
+
+    intent = _post("/api/run", {"paradigm": "intent",
+                                "params": {"text": "帮我比较 langgraph 和 llamaindex"}})
+    ok("server intent 端点识别动作", intent.get("ok") is True
+       and intent["report"]["action"] == "compare"
+       and "source" in intent["report"])
 finally:
     srv.shutdown()
     srv.server_close()

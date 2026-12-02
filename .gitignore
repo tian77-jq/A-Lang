@@ -18,6 +18,10 @@ _smoke_deploy/
 deploy.png
 *.qr.txt
 *.jsonl
+# 意图识别训练数据集是核心资产，例外放行（其余 jsonl 仍忽略）
+!data/
+!data/intent/
+!data/intent/*.jsonl
 out/
 runs/
 state/

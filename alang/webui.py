@@ -102,6 +102,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <button data-tab="chunking">切片评测</button>
     <button data-tab="kb">知识库评测</button>
     <button data-tab="benchmark">检索加速</button>
+    <button data-tab="intent">意图识别</button>
     <button data-tab="algorithms">算法库</button>
   </nav>
 
@@ -210,6 +211,20 @@ INDEX_HTML = r"""<!DOCTYPE html>
     </div>
   </section>
 
+  <section id="panel-intent" class="panel">
+    <div class="card">
+      <h2>② 意图识别 —— 自然语言 → 7 类评测动作（可接本地微调小模型）</h2>
+      <p class="muted">输入一句评测指令，识别为 compare / press / chunk / kb_eval / eval / diagnose / list。</p>
+      <textarea id="it-text" style="min-height:64px">帮我比较 langgraph 和 llamaindex 谁更快</textarea>
+      <div class="row">
+        <label>本地基座路径(留空=启发式/云) <input id="it-model" style="width:280px" placeholder="D:/llm-finetune/models/Qwen3-0.6B"></label>
+        <label>LoRA 适配器(可选) <input id="it-adapter" style="width:280px" placeholder="D:/llm-finetune/out/alang-intent-0.6b-v1"></label>
+      </div>
+      <p class="muted">留空基座路径时走「云 API（若已配置）→ 启发式」；填了路径则优先用本地微调小模型。结果会如实标注后端来源。</p>
+      <p><button id="run-it">识别意图</button><span class="spinner" id="spin-it">运行中…</span></p>
+    </div>
+  </section>
+
   <section id="panel-algorithms" class="panel">
     <div class="card">
       <h2>② 算法库 —— 每个算法「解决什么问题 / 带来什么提升」</h2>
@@ -278,6 +293,13 @@ function showResult(paradigm, data){
     html += '<div class="card"><h2>结果 · 并发压测</h2>'+renderMetrics(data.report)+'</div>';
   } else if(paradigm==='kb'){
     html += '<div class="card"><h2>结果 · 知识库评测</h2>'+renderMetrics(data.report)+'</div>';
+  } else if(paradigm==='intent'){
+    const r = data.report;
+    html += '<div class="card"><h2>结果 · 意图识别</h2>';
+    html += '<p>输入：<b>'+esc(r.text)+'</b></p>';
+    html += '<p>识别动作：<span class="tag">'+esc(r.action)+'</span></p>';
+    html += '<p class="muted">目标：'+esc((r.targets||[]).join(', ')||'（无）')+' · 后端来源：<b>'+esc(r.source)+'</b></p>';
+    html += '</div>';
   }
   if(data.markdown){ html += '<div class="card"><h2>报告（markdown）</h2><pre>'+esc(data.markdown)+'</pre></div>'; }
   el.innerHTML = html;
@@ -326,6 +348,11 @@ q('run-bm').onclick = ()=> run('benchmark',{
   reduce_dim: q('bm-reduce').value? +q('bm-reduce').value : null,
   reduce_method: q('bm-method').value,
   nprobe: +q('bm-nprobe').value||2, k: +q('bm-k').value||3 }, 'spin-bm');
+
+q('run-it').onclick = ()=> run('intent',{
+  text: q('it-text').value.trim(),
+  local_model: q('it-model').value.trim(),
+  local_adapter: q('it-adapter').value.trim() }, 'spin-it');
 
 q('save-config').onclick = async ()=>{
   const body = { provider:q('provider').value, base_url:q('base_url').value,

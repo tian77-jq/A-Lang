@@ -21,6 +21,8 @@ from .eval import eval_suite, list_agents, list_suites
 from .diagnose import Diagnosis, TAXONOMY, diagnose
 from .faults import FAULT_TYPES, FaultInjector, inject_faults
 from .graph import GraphReport, canonical_entity, eval_graph, extract_negations
+from .intent_model import (INTENT_ACTIONS, build_intent_prompt, local_intent,
+                           parse_intent_label)
 from .mcp_client import mcp_agent
 from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
@@ -42,7 +44,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
@@ -64,6 +66,7 @@ __all__ = [
     "extract_triples", "eval_knowledge_base", "KBReport",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
+    "INTENT_ACTIONS", "build_intent_prompt", "parse_intent_label", "local_intent",
     "bag_of_ngrams", "make_embedding",
     "ToolCall", "MockTool", "Toolbox", "tool_calls_of", "eval_toolcalls",
     "ToolReport", "ToolCaseResult",
