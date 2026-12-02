@@ -11,6 +11,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
+os.environ.setdefault("ALANG_LOCAL_ONLY", "1")  # 测试确定性：不依赖真实网络/云端
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 

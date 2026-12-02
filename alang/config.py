@@ -184,6 +184,24 @@ def api_circuit_trip() -> None:
     _api_fail_until = time.monotonic() + API_BACKOFF_SECONDS
 
 
+def cloud_preferred(use_cloud: bool | None = None) -> bool:
+    """是否优先走云端大模型（DeepSeek-V4-Pro 默认接入）。
+
+    优先级：显式参数 > 环境变量 ALANG_LOCAL_ONLY > 默认 True。
+      - use_cloud=True/False：调用方显式指定，最高优先级；
+      - use_cloud=None（默认）：跟随环境，未设置 ALANG_LOCAL_ONLY 时云端优先；
+      - ALANG_LOCAL_ONLY=1：强制本地（离线/测试/CI 零延迟，不联网）。
+
+    注意：即使返回 True，实际是否走云端仍取决于是否解析到 api_key——
+    无 key 时 resolve_diagnose 拿不到 key，调用方自动降级本地，不联网、不报错。
+    """
+    if use_cloud is not None:
+        return bool(use_cloud)
+    if os.environ.get("ALANG_LOCAL_ONLY"):
+        return False
+    return True
+
+
 def configure_diagnose(base_url: str | None = None, api_key: str | None = None,
                        model: str | None = None, provider: str | None = None) -> dict[str, Any]:
     """持久化排错配置到用户级 ~/.alang/config.json（配一次全局生效）。

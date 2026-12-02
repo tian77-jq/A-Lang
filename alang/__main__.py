@@ -46,11 +46,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.duration is not None:
         overrides["duration"] = args.duration
 
+    # 三态：--local-only → False；--use-cloud → True；都不传 → None（云端优先，带熔断）
+    use_cloud: bool | None = None
+    if getattr(args, "local_only", False):
+        use_cloud = False
+    elif getattr(args, "use_cloud", False):
+        use_cloud = True
     try:
         result = run(args.utterance, local_model=args.local_model,
                      local_adapter=args.local_adapter, local_device=args.device,
                      provider=args.provider, model=args.model,
-                     use_cloud=args.use_cloud, **overrides)
+                     use_cloud=use_cloud, **overrides)
     except (ValueError, RuntimeError) as exc:
         print("执行失败：%s" % exc)
         return 1
@@ -208,8 +214,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--device", default="auto", help="auto/xpu/cuda/cpu")
     r.add_argument("--provider", default=None)
     r.add_argument("--model", default=None)
-    r.add_argument("--use-cloud", action="store_true",
-                   help="启用云端大模型做深度意图推理（默认本地启发式，毫秒级）")
+    cloud_g = r.add_mutually_exclusive_group()
+    cloud_g.add_argument("--use-cloud", action="store_true",
+                         help="强制云端大模型深度意图推理（默认即云端优先，带熔断兜底）")
+    cloud_g.add_argument("--local-only", action="store_true",
+                         help="强制本地启发式，零延迟不联网（离线/测试用）")
     r.add_argument("--questions", default=None, help="题集文件（每行一题，compare/press 用）")
     r.add_argument("--qps", type=float, default=None)
     r.add_argument("--duration", type=float, default=None)

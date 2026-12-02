@@ -10,7 +10,10 @@
 """
 from __future__ import annotations
 
+import os
 import time
+
+os.environ.setdefault("ALANG_LOCAL_ONLY", "1")  # 测试确定性：不依赖真实网络/云端
 
 from alang import (Leaderboard, alp_serve, clear_registry, eval_suite, list_agents,
                    list_suites, load_agent, mock_agent, press, register, run)
