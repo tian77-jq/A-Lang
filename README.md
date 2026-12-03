@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.17.2-success" alt="release"></a>
 </p>
 
 ---
@@ -127,8 +128,17 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 ## 📦 Quick start
 
 ```bash
+# 方式一：PyPI（推荐）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
+
+# 方式二：GitHub Release 直装（离线 / 内网 / 不想走镜像时用这个）
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.2/alang_dsl-0.17.2-py3-none-any.whl
+
+# 方式三：源码包安装
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.2/alang_dsl-0.17.2.tar.gz
 ```
+
+> 不需要 pip 也能跑：下载源码包解压后直接 `python -m alang serve`（纯标准库，无第三方依赖）。
 
 ```python
 import alang

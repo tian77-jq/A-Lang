@@ -32,6 +32,9 @@ state/
 .alangrc
 config.local.json
 
+# ---- 工作区内部数据（非项目产物）----
+.workbuddy/
+
 # ---- IDE / 系统 ----
 .idea/
 .vscode/
