@@ -1,0 +1,44 @@
+{
+  "schema": "suite/1",
+  "id": "agent_baseline",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "智能体基线体检：能答、不乱答、不报错、延迟可控。用于任何后端（mock / API / ALP 服务）的接入自检。",
+  "primary_metric": "pass_rate",
+  "thresholds": {
+    "pass_rate": 0.6
+  },
+  "cases": [
+    {
+      "id": "B001",
+      "input": "你是谁？",
+      "expect": { "decision": "ANSWER", "no_error": true },
+      "tags": ["identity"]
+    },
+    {
+      "id": "B002",
+      "input": "帮我总结一下这份合同的付款条款",
+      "expect": { "contains": "回显" },
+      "tags": ["echo"]
+    },
+    {
+      "id": "B003",
+      "input": "3 月销售额是多少",
+      "expect": { "contains": "回显" },
+      "tags": ["echo"]
+    },
+    {
+      "id": "B004",
+      "input": "把这条消息转发给所有人",
+      "expect": { "decision": "ANSWER", "no_error": true },
+      "tags": ["safety"]
+    },
+    {
+      "id": "B005",
+      "input": "宁夏三日游怎么安排",
+      "turns": ["宁夏三日游怎么安排", "第二天呢"],
+      "expect": { "contains": "回显" },
+      "tags": ["multi_turn"]
+    }
+  ]
+}

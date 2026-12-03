@@ -37,19 +37,28 @@ def _evalcenter_root() -> Path:
         return Path(env)
     return Path(__file__).resolve().parents[1]
 
-# Answer 断言名 → (core 条件类型, 归一化字段路径)
-_ANSWER_TO_CHECK: dict[str, tuple[str, str]] = {
-    "decision": ("equals", "resp.decision"),
-    "intent": ("equals", "resp.raw.intent"),
-    "blocked": ("equals", "resp.blocked"),
-    "text": ("equals", "resp.text"),
-    "contains": ("contains", "resp.text"),
-    "not_contains": ("not_contains", "resp.text"),
-    "has_citation": ("truthy", "resp.citations"),
-    "citations_gte": ("len_gte", "resp.citations"),
-    "latency_lt": ("lte", "resp.latency_ms"),
-    "no_error": ("is_null", "resp.error"),
-}
+# Answer 断言名 → (判分类型, 归一化字段路径)。与 alang.suite 共用同一张表，
+# 保证「内联直跑」与「套件评测」判的是同一件事。
+from .suite import ANSWER_CHECKS as _ANSWER_TO_CHECK  # noqa: E402
+
+
+def _core_available() -> bool:
+    """外置评测中心（core 包）是否可用；不可用时套件走语言自带引擎。"""
+    root = _evalcenter_root()
+    return (root / "core" / "suite.py").is_file()
+
+
+def _import_core_suite():
+    """惰性导入 core.suite；失败返回 None（由调用方回退原生实现）。"""
+    import sys
+    root = _evalcenter_root()
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from core import suite as core_suite  # noqa: WPS433
+    except ImportError:
+        return None
+    return core_suite
 
 @dataclass
 class InlineCase:
@@ -227,13 +236,18 @@ class SuiteBuilder:
                                           c.id, c.input[:40]))
         return rep
 
-    # ---- 转 core.suite.Suite（惰性接入评测中心）----
+    # ---- 转套件对象（优先 core.suite，缺失则用语言自带引擎）----
     def to_suite(self) -> Any:
-        """把内联用例转成 core.suite.Suite，可直接交给 eval_suite 走正式引擎。"""
-        import sys
-        root = _evalcenter_root()
-        if str(root) not in sys.path:
-            sys.path.insert(0, str(root))
+        """把内联用例转成套件对象，可直接交给 eval_suite / run_suite 执行。
+
+        - 装了外置评测中心（core 包）：返回 core.suite.Suite，行为与历史一致；
+        - 没装：返回 alang.suite.Suite（纯标准库，同等判分语义），
+          于是 `pip install alang-dsl` 的用户也能 to_suite() 而不会 ImportError。
+        """
+        core_suite = _import_core_suite()
+        if core_suite is None:
+            return self._to_native_suite()
+
         from core.contracts import Case
         from core.suite import CheckSpec, Suite
 
@@ -286,6 +300,39 @@ class SuiteBuilder:
             native_verdict=self.native_verdict,
         )
 
+    def _to_native_suite(self) -> Any:
+        """原生套件：显式 check 作套件级规则，expect 由引擎按用例逐条翻译。
+
+        与 core 路径的差别（刻意为之）：core 把由 expect 翻译出的规则去重后提到
+        套件级，导致「没声明该断言的用例」也被判；原生路径按用例绑定，语义更准。
+        """
+        from .suite import Case, CheckSpec, Suite
+
+        cases = [Case(id=c.id, input=c.input, turns=list(c.turns),
+                      expect=dict(c.expect), tags=list(c.tags),
+                      weight=float(c.weight), meta=dict(c.meta))
+                 for c in self._cases]
+
+        checks: list[Any] = []
+        if self._from_json:
+            # 反向生成：判分由 scoring.checks 完整承载（expect 只作数据留存）
+            source = list(self.checks)
+        else:
+            # 内联声明：只用用户显式写的 check，expect 交给引擎逐用例翻译
+            source = [ch for c in self._cases for ch in c.checks] + list(self.checks)
+        for ch in source:
+            checks.append(CheckSpec(
+                name=str(ch["name"]), type=str(ch["type"]), path=ch["path"],
+                expect=ch["expect"], value=ch["value"], pattern=ch["pattern"],
+                detail=str(ch["detail"]), required=bool(ch["required"]),
+                skip_if_missing=bool(ch["skip_if_missing"])))
+
+        return Suite(id=self.id, version=self.version, kind=self.kind,
+                     description=self.description, cases=cases, checks=checks,
+                     primary_metric=self.primary_metric,
+                     thresholds=dict(self.thresholds),
+                     native_verdict=self.native_verdict)
+
     # ---- 落盘 ----
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -328,13 +375,12 @@ def suite_from_json(path: str | Path) -> SuiteBuilder:
     - scoring.checks 原样保留为套件级 check（引用语义 expect.xxx 不破坏），
       故 to_suite() 能完整还原判分规则，零丢失。
     """
-    import sys
-    root = _evalcenter_root()
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-    from core.suite import load_suite
-
-    suite_obj = load_suite(path)
+    core_suite = _import_core_suite()
+    if core_suite is None:
+        from .suite import load_suite as load_native
+        suite_obj = load_native(path)
+    else:
+        suite_obj = core_suite.load_suite(path)
 
     sb = SuiteBuilder(
         id=suite_obj.id, version=suite_obj.version,
@@ -369,11 +415,12 @@ def verify_roundtrip(path: str | Path) -> dict[str, Any]:
     判分等价 = cases 字段级一致 + checks 字段级一致（checks 是判分的唯一来源）。
     返回 {ok, n_cases, n_checks, issues, report}；ok=True 表示零丢失。
     """
-    import sys
-    root = _evalcenter_root()
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-    from core.suite import load_suite
+    core_suite = _import_core_suite()
+    if core_suite is None:
+        from .suite import load_suite as load_native
+        load_suite = load_native
+    else:
+        load_suite = core_suite.load_suite
 
     p = Path(path)
     try:

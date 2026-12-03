@@ -19,14 +19,26 @@
         验证大模型生成代码的可执行性（真跑一遍）。
     leaderboard --target URL --target URL [--out board.html] [--json board.json]
         多智能体同题跑分（同一限速、同一指标），导出榜单 HTML / JSON。
+    eval --suite agent_baseline --agent mock [--out runs] [--repeat 3]
+        跑一个套件（有评测中心用评测中心，没有就用语言自带引擎）。
+    pipeline [--agent mock|URL] [--qps 20] [--duration 2] [--out reports/pipeline]
+        全流程：大脑→工具→知识→压力→自愈→RSI，一条命令出报告。
+    alp serve [--agent mock] [--port 8800] / alp verify --endpoint URL / alp spec
+        ALP 协议：起一个参考服务 / 检查任意实现是否合规 / 打印协议规范。
+    algos [--category 检索] [--describe NAME] [--bench]
+        算法目录：列举、讲解、跑一次横向对比。
+    quality [--path alang] [--md out.md]
+        代码质量体检（AST 静态分析，纯标准库）。
 """
 from __future__ import annotations
 
 import argparse
 import sys
+import time
+from typing import Any
 
 from .config import (BUILTIN_ENDPOINTS, DEFAULT_PROVIDER, configure_diagnose,
-                     load_config, persist_from_env, resolve_diagnose)
+                     persist_from_env, resolve_diagnose)
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
@@ -203,10 +215,122 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
-    sub = p.add_subparsers(dest="cmd")
+def _cmd_eval(args: argparse.Namespace) -> int:
+    from .eval import eval_suite
+    from .agent import mock_agent
+    from .protocol import load_agent
 
+    agent: object
+    if args.agent == "mock":
+        agent = mock_agent()
+    elif args.agent.startswith(("http://", "https://")):
+        agent = load_agent(args.agent)
+    else:
+        agent = args.agent  # 适配器名：仅外置评测中心可用
+    try:
+        result = eval_suite(agent, args.suite, out_dir=args.out,
+                            repeat=args.repeat, tags=args.tag or None,
+                            limit=args.limit, quiet=False)
+    except (RuntimeError, FileNotFoundError) as exc:
+        print("评测失败：%s" % exc)
+        return 1
+    m = result.metrics
+    ok = m.get("thresholds_ok")
+    print("门禁：%s" % ("达标" if ok else "未达标/未设门槛"))
+    return 0
+
+
+def _cmd_pipeline(args: argparse.Namespace) -> int:
+    from .agent import mock_agent
+    from .protocol import load_agent
+    from .pipeline import run_pipeline
+
+    if args.agent == "mock":
+        agent = None  # 用内置 demo_tool_agent（自带工具，能测工具调用与回退）
+    elif args.agent.startswith(("http://", "https://")):
+        agent = load_agent(args.agent)
+    else:
+        print("--agent 只支持 mock 或 http(s)://ALP 端点")
+        return 2
+    rep = run_pipeline(agent, qps=args.qps, duration=args.duration,
+                       concurrency=args.concurrency, rounds=args.rounds,
+                       stages=args.stage or None, out_dir=args.out)
+    print(rep.to_markdown())
+    print("报告已写入：%s" % args.out)
+    return 0 if rep.overall_score >= 0.6 else 1
+
+
+def _cmd_alp(args: argparse.Namespace) -> int:
+    from .agent import mock_agent
+    from .protocol import load_agent
+    from .protocol import alp_serve, conformance, conformance_markdown
+
+    if args.action == "spec":
+        from pathlib import Path
+        p = Path(__file__).resolve().parents[1] / "docs" / "ALP_SPEC.md"
+        print(p.read_text(encoding="utf-8") if p.is_file()
+              else "规范文件未随包安装：https://github.com/tian77-jq/A-Lang/blob/main/docs/ALP_SPEC.md")
+        return 0
+    if args.action == "serve":
+        agent = mock_agent() if args.agent == "mock" else load_agent(args.agent)
+        srv = alp_serve(agent, port=args.port, name=args.name,
+                        version="1.0", capabilities=["qa"])
+        print("ALP 服务已启动：%s" % srv.url)
+        print("自检：python -m alang alp verify --endpoint %s" % srv.url)
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            print("\n已停止")
+        finally:
+            srv.shutdown()
+        return 0
+    if not args.endpoint:
+        print("alp verify 需要 --endpoint http://host:port")
+        return 2
+    rep = conformance(args.endpoint)
+    print(conformance_markdown(rep))
+    return 0 if rep["ok"] else 1
+
+
+def _cmd_algos(args: argparse.Namespace) -> int:
+    from .algos import ALGORITHMS, describe_algorithm, list_algorithms
+
+    if args.describe:
+        print(describe_algorithm(args.describe))
+        return 0
+    if args.bench:
+        from .algos import compare_retrieval
+        print(compare_retrieval().to_markdown())
+        return 0
+    rows = list_algorithms(args.category)
+    if not rows:
+        print("没有匹配的算法分类：%s" % args.category)
+        return 1
+    print("%-14s %-10s %s" % ("名称", "分类", "解决什么问题"))
+    for r in rows:
+        print("%-14s %-10s %s" % (r["name"], r["category"], r["problem"]))
+    print("\n共 %d 个算法；用 --describe NAME 看讲解，--bench 跑对比。" % len(rows))
+    return 0
+
+
+def _cmd_quality(args: argparse.Namespace) -> int:
+    from .quality import main as qmain
+
+    argv = []
+    for p in args.path or []:
+        argv += ["--path", p]
+    if args.md:
+        argv += ["--md", args.md]
+    if args.json:
+        argv += ["--json", args.json]
+    if args.strict:
+        argv.append("--strict")
+    return qmain(argv)
+
+
+def _add_agent_cmds(sub: Any) -> None:
+    """智能体本体相关：自然语言入口、配置、列举、工作台。"""
     r = sub.add_parser("run", help="自然语言驱动：一句话跑评测（比较/压测/切片/套件/诊断/列表）")
     r.add_argument("utterance", help="自然语言指令，如「帮我比较 langgraph 和 llamaindex」")
     r.add_argument("--local-model", default=None, help="本地意图识别基座模型目录（可选）")
@@ -247,6 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-browser", action="store_true", help="启动后不自动打开浏览器")
     s.set_defaults(func=_cmd_serve)
 
+
+def _add_model_cmds(sub: Any) -> None:
+    """小模型相关：意图识别评测、数据标注、生成代码可执行性验证。"""
     ei = sub.add_parser("eval-intent", help="用本地小模型评测意图识别（数据集指标）")
     ei.add_argument("--dataset", required=True, help="标注数据集 JSONL（含 text/label）")
     ei.add_argument("--model", required=True, help="基座模型目录（如 Qwen3-0.6B）")
@@ -264,6 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     vc.add_argument("--file", default=None, help="代码文件路径")
     vc.set_defaults(func=_cmd_verify_code)
 
+
+def _add_eval_cmds(sub: Any) -> None:
+    """评测与运维：排行榜、套件评测、全流程、协议、算法目录、质量体检。"""
     lb = sub.add_parser("leaderboard", help="多智能体同题跑分排行榜")
     lb.add_argument("--target", action="append", required=True,
                     help="参赛者：http(s):// ALP 服务 / mock / 适配器名（可重复，至少 2 个）")
@@ -279,6 +409,60 @@ def main(argv: list[str] | None = None) -> int:
     lb.add_argument("--json", default=None, help="导出机器可读结果（.json）")
     lb.set_defaults(func=_cmd_leaderboard)
 
+    ev = sub.add_parser("eval", help="跑一个评测套件（无需外置评测中心）")
+    ev.add_argument("--suite", required=True, help="套件 id 或 suite.json 路径")
+    ev.add_argument("--agent", default="mock", help="mock / http(s)://ALP 端点 / 适配器名")
+    ev.add_argument("--out", default="runs", help="结果目录")
+    ev.add_argument("--repeat", type=int, default=1, help="每条用例重复次数（测稳定性）")
+    ev.add_argument("--tag", action="append", default=None, help="只跑指定标签")
+    ev.add_argument("--limit", type=int, default=None)
+    ev.set_defaults(func=_cmd_eval)
+
+    pl = sub.add_parser("pipeline", help="全流程评测：大脑→工具→知识→压力→自愈→RSI")
+    pl.add_argument("--agent", default="mock", help="mock / http(s)://ALP 端点")
+    pl.add_argument("--qps", type=float, default=20.0)
+    pl.add_argument("--duration", type=float, default=2.0)
+    pl.add_argument("--concurrency", type=int, default=2)
+    pl.add_argument("--rounds", type=int, default=8, help="RSI 搜索轮数")
+    pl.add_argument("--stage", action="append", default=None,
+                    help="只跑指定环节（可重复：brain/hands/knowledge/harness/healing/rsi）")
+    pl.add_argument("--out", default="reports/pipeline")
+    pl.set_defaults(func=_cmd_pipeline)
+
+    alp = sub.add_parser("alp", help="ALP 协议：参考服务 / 一致性检查 / 规范")
+    alp.add_argument("action", choices=["serve", "verify", "spec"])
+    alp.add_argument("--agent", default="mock", help="serve 时的被测对象：mock / URL")
+    alp.add_argument("--port", type=int, default=8800)
+    alp.add_argument("--name", default="alang-alp-reference")
+    alp.add_argument("--endpoint", default=None, help="verify 的目标端点")
+    alp.set_defaults(func=_cmd_alp)
+
+    ag = sub.add_parser("algos", help="算法目录：列举 / 讲解 / 横向对比")
+    ag.add_argument("--category", default=None)
+    ag.add_argument("--describe", default=None)
+    ag.add_argument("--bench", action="store_true", help="跑一次检索算法对比")
+    ag.set_defaults(func=_cmd_algos)
+
+    q = sub.add_parser("quality", help="代码质量体检（AST 静态分析）")
+    q.add_argument("--path", action="append", default=None)
+    q.add_argument("--md", default=None)
+    q.add_argument("--json", default=None)
+    q.add_argument("--strict", action="store_true")
+    q.set_defaults(func=_cmd_quality)
+
+
+def build_parser() -> Any:
+    """构造完整命令行解析器（按用途分三组注册，便于扩展与阅读）。"""
+    p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
+    sub = p.add_subparsers(dest="cmd")
+    _add_agent_cmds(sub)
+    _add_model_cmds(sub)
+    _add_eval_cmds(sub)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = build_parser()
     args = p.parse_args(argv)
     if not getattr(args, "func", None):
         p.print_help()

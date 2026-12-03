@@ -116,7 +116,7 @@ def _resolve_device(device: str) -> str:
             return "xpu"
         if torch.cuda.is_available():
             return "cuda"
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # 刻意忽略：无加速器就回退 cpu
         pass
     return "cpu"
 

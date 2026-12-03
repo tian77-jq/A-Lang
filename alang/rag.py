@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Sequence
 
 # --------------------------------------------------------------------------
 # 基础类型：Chunk
@@ -338,11 +338,14 @@ def retrieve(query: str, chunks: Sequence[Chunk], *, k: int = 3,
         return []
     if embed_fn is not None:
         qv = embed_fn(query)
-        scored = sorted((_cosine(qv, embed_fn(c.text)), c) for c in chunks)
+        scored = [(c, _cosine(qv, embed_fn(c.text))) for c in chunks]
     else:
         qb = _bigrams(query)
-        scored = sorted((len(qb & _bigrams(c.text)), c) for c in chunks)
-    return [c for _, c in scored if _ > 0][:k]
+        scored = [(c, len(qb & _bigrams(c.text))) for c in chunks]
+    # 只按分数排序：分数相同（大量 0 分）时不能拿 Chunk 本身比大小，
+    # 否则 tuple 比较会退化成对象比较而抛 TypeError。并列时保留语序（稳定排序）。
+    scored.sort(key=lambda pair: pair[1], reverse=True)
+    return [c for c, s in scored if s > 0][:k]
 
 
 def fast_retriever(chunks: Sequence[Chunk],

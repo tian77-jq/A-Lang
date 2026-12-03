@@ -17,7 +17,7 @@ import json
 import math
 import re
 import urllib.request
-from typing import Any, Callable
+from typing import Callable
 
 
 def bag_of_ngrams(text: str, *, n: int = 2, dim: int = 256) -> list[float]:

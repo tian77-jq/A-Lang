@@ -416,7 +416,7 @@ def serve(host: str = "127.0.0.1", port: int = 8000, *,
 def _open(url: str) -> None:
     try:
         webbrowser.open(url)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # 刻意忽略：无图形环境打不开浏览器属正常
         pass
 
 
@@ -425,7 +425,7 @@ def main(host: str = "127.0.0.1", port: int = 8000,
     srv = serve(host, port, open_browser=open_browser)
     try:
         srv.serve_forever()
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:  # 刻意忽略：Ctrl+C 是正常退出方式
         pass
     finally:
         srv.server_close()

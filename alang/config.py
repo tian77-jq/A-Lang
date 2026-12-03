@@ -47,8 +47,14 @@ DEFAULT_PROVIDER = "deepseek"
 # 配置文件定位
 # --------------------------------------------------------------------------
 def user_config_path() -> Path:
-    """用户级配置：~/.alang/config.json"""
-    return Path.home() / ".alang" / "config.json"
+    """用户级配置：默认 ~/.alang/config.json；可用 ALANG_HOME 改根目录。
+
+    ALANG_HOME 的意义：CI / 单元测试 / 多账号切换时，把配置隔离到临时目录，
+    避免读到开发者本机的真实 key（既防测试误连云端，也防把 key 写进不该写的地方）。
+    """
+    home = os.environ.get("ALANG_HOME")
+    root = Path(home) if home else Path.home() / ".alang"
+    return root / "config.json"
 
 
 def project_config_path(start: str | Path | None = None) -> Path | None:

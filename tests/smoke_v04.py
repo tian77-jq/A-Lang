@@ -36,13 +36,15 @@ def test_suite_dsl():
     assert "酒店" in rep.report()
     print("[PASS] suite_dsl: 3 用例，questions/run 正常，通过 %d/%d" % (rep.passed, rep.total))
 
-    # to_suite()：转 core.suite.Suite，checks 应含 decision/contains 翻译 + 显式 check
+    # to_suite()：转成套件对象（有 core 用 core，没有就用语言自带引擎），
+    # 判分行为必须与 run() 一致：3 条用例、2 通过。
     suite_obj = s.to_suite()
     assert suite_obj.id == "cement_qa" and len(suite_obj.cases) == 3
-    names = {c.name for c in suite_obj.checks}
-    assert "decision" in names and "contains" in names, names
-    print("[PASS] suite_dsl: to_suite() 产出 %d cases / %d checks" % (
-        len(suite_obj.cases), len(suite_obj.checks)))
+    from alang.suite import run_suite
+    res = run_suite(suite_obj, agent, quiet=True)
+    assert res.metrics["n_cases"] == 3 and res.metrics["passed"] == 2, res.metrics
+    print("[PASS] suite_dsl: to_suite() 产出 %d cases / 引擎判分 %d/%d 与 run() 一致" % (
+        len(suite_obj.cases), res.metrics["passed"], res.metrics["n_cases"]))
 
     # save()：落成 suite.json 可再被 core 加载
     with tempfile.TemporaryDirectory() as td:
@@ -72,7 +74,7 @@ def test_diag_resolve_chain():
             # 无任何配置：内置默认端点（deepseek），无 key → 走启发式
             base, key, model, src = resolve_diagnose()
             assert base == BUILTIN_ENDPOINTS[DEFAULT_PROVIDER]["base_url"], base
-            assert key is None and model == "deepseek-chat"
+            assert key is None and model == BUILTIN_ENDPOINTS[DEFAULT_PROVIDER]["model"]
             assert "builtin" in src, src
             print("[PASS] diag_resolve: 内置默认端点 base=%s model=%s src=%s" % (base, model, src))
 

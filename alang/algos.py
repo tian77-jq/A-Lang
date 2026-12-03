@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Sequence
+from typing import Sequence
 
 
 # --------------------------------------------------------------------------
@@ -476,8 +477,256 @@ def benchmark_search(vectors: Sequence[Sequence[float]],
 
 
 # --------------------------------------------------------------------------
+# 检索算法：BM25 词法打分 + RRF 混合融合（纯标准库，确定性）
+# --------------------------------------------------------------------------
+_TOKEN_ASCII = re.compile(r"[a-zA-Z0-9_]+")
+
+
+def tokenize(text: str) -> list[str]:
+    """中英混排分词：英文按词、中文按字符 bigram（无需分词器，确定性可复现）。"""
+    low = text.lower()
+    toks = _TOKEN_ASCII.findall(low)
+    cjk = "".join(ch for ch in low if "\u4e00" <= ch <= "\u9fff")
+    toks.extend(cjk[i:i + 2] for i in range(max(0, len(cjk) - 1)))
+    if len(cjk) == 1:
+        toks.append(cjk)
+    return toks
+
+
+class BM25Index:
+    """BM25（Okapi）词法检索：TF 饱和 + 文档长度归一 + IDF。
+
+    为什么它至今仍是 RAG 的第一道基线：向量检索擅长语义相近，
+    但对编号、型号、专有名词这类「字面必须命中」的查询反而更弱；
+    BM25 恰好补这一块，所以生产系统常用「BM25 + 向量」双路召回。
+    """
+
+    def __init__(self, docs: Sequence[str], *, k1: float = 1.5, b: float = 0.75):
+        self.k1 = k1
+        self.b = b
+        self.docs = list(docs)
+        self.tfs: list[dict[str, int]] = []
+        self.lengths: list[int] = []
+        df: dict[str, int] = {}
+        for d in self.docs:
+            toks = tokenize(d)
+            tf: dict[str, int] = {}
+            for t in toks:
+                tf[t] = tf.get(t, 0) + 1
+            self.tfs.append(tf)
+            self.lengths.append(len(toks))
+            for t in tf:
+                df[t] = df.get(t, 0) + 1
+        n = len(self.docs)
+        self.avgdl = (sum(self.lengths) / n) if n else 0.0
+        self.idf = {t: math.log(1 + (n - c + 0.5) / (c + 0.5))
+                    for t, c in df.items()}
+
+    def scores(self, query: str) -> list[float]:
+        q = tokenize(query)
+        out: list[float] = []
+        for i, tf in enumerate(self.tfs):
+            dl = self.lengths[i] or 1
+            s = 0.0
+            for t in q:
+                f = tf.get(t)
+                if not f:
+                    continue
+                denom = f + self.k1 * (1 - self.b + self.b * dl / (self.avgdl or 1))
+                s += self.idf.get(t, 0.0) * f * (self.k1 + 1) / denom
+            out.append(s)
+        return out
+
+    def search(self, query: str, k: int = 3) -> list[int]:
+        """返回 top-k 文档下标（按 BM25 分数降序，0 分不返回）。"""
+        scored = [(s, i) for i, s in enumerate(self.scores(query)) if s > 0]
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        return [i for _, i in scored[:k]]
+
+
+def rrf_fuse(rankings: Sequence[Sequence[int]], *, k: int = 60,
+             top: int | None = None) -> list[int]:
+    """Reciprocal Rank Fusion：把多路召回的排名融合成一个排名。
+
+    score(d) = Σ 1/(k + rank_i(d))。只用排名不用分数，因此不同量纲的
+    检索器（BM25 分数、余弦相似度）可以直接混，不需要调权重。
+    """
+    acc: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, 1):
+            acc[doc] = acc.get(doc, 0.0) + 1.0 / (k + rank)
+    fused = sorted(acc.items(), key=lambda x: (-x[1], x[0]))
+    ids = [d for d, _ in fused]
+    return ids[:top] if top else ids
+
+
+class UCB1Selector:
+    """UCB1 老虎机：在「已证明好用」和「还没试过」的工具/策略之间做选择。
+
+    智能体有多个可选工具/提示版本时，用它在线选：每次选一个、拿到奖励后更新。
+    与贪心（永远选当前均值最高）相比，UCB 会主动给冷门项机会，避免早期误判。
+    """
+
+    def __init__(self, arms: Sequence[str]) -> None:
+        if not arms:
+            raise ValueError("UCB1Selector 需要至少一个臂")
+        self.arms = list(arms)
+        self.n = {a: 0 for a in self.arms}
+        self.total = {a: 0.0 for a in self.arms}
+        self.t = 0
+
+    def select(self) -> str:
+        for a in self.arms:
+            if self.n[a] == 0:
+                return a
+        log_t = math.log(max(2, self.t))
+        return max(self.arms,
+                   key=lambda a: self.total[a] / self.n[a]
+                   + (2.0 * log_t / self.n[a]) ** 0.5)
+
+    def update(self, arm: str, reward: float) -> None:
+        if arm not in self.n:
+            raise KeyError("未知臂 %r" % arm)
+        self.n[arm] += 1
+        self.total[arm] += float(reward)
+        self.t += 1
+
+    def stats(self) -> dict[str, dict[str, float]]:
+        return {a: {"n": self.n[a],
+                    "mean": round(self.total[a] / self.n[a], 4) if self.n[a] else 0.0}
+                for a in self.arms}
+
+
+@dataclass
+class RetrievalRow:
+    method: str
+    recall: float
+    mrr: float
+    avg_context_chars: float
+    mean_ms: float
+
+    def to_dict(self) -> dict[str, object]:
+        return {"method": self.method, "recall": self.recall, "mrr": self.mrr,
+                "avg_context_chars": self.avg_context_chars, "mean_ms": self.mean_ms}
+
+
+@dataclass
+class RetrievalBenchmark:
+    """一次检索算法横向对比的结果。"""
+    corpus_chars: int
+    n_queries: int
+    k: int
+    rows: list[RetrievalRow] = field(default_factory=list)
+
+    def best(self, key: str = "recall") -> RetrievalRow | None:
+        return max(self.rows, key=lambda r: getattr(r, key), default=None)
+
+    def to_markdown(self) -> str:
+        L = ["# 检索算法横向对比", "",
+             "语料 %d 字 · %d 条查询 · top_k=%d" % (
+                 self.corpus_chars, self.n_queries, self.k), "",
+             "| 算法 | 召回率 | MRR | 平均上下文(字) | 平均耗时(ms) |",
+             "|---|---|---|---|---|"]
+        for r in sorted(self.rows, key=lambda x: (-x.recall, x.avg_context_chars)):
+            L.append("| %s | %.1f%% | %.3f | %.0f | %.2f |" % (
+                r.method, r.recall * 100, r.mrr, r.avg_context_chars, r.mean_ms))
+        L += ["", "口径：召回 = gold 原文完整出现在 top_k 中的查询占比；"
+                  "MRR = 首个命中排名的倒数和均值；上下文成本按返回字符数计。"]
+        return "\n".join(L)
+
+
+def compare_retrieval(corpus: Sequence[str] | None = None,
+                      queries: Sequence[tuple[str, str]] | None = None,
+                      *, k: int = 1) -> RetrievalBenchmark:
+    """在同一语料/查询上比 4 种检索：bigram 词法、BM25、向量(bigram 向量)、RRF 混合。
+
+    - 默认语料与 queries 取自 pipeline 的内置评测集（保持「算法对比」与
+      「全流程评测」用同一把尺子）。
+    - k 默认取 1：最严口径，只有把 gold 排到第一才算命中，最能区分算法强弱；
+      想要宽松口径传 k=3。
+    - 全部纯标准库、确定性，可重复跑出同一张表。
+    """
+    if corpus is None or queries is None:
+        from .pipeline import KB_DOCS, KB_QUERIES
+        corpus = list(corpus or KB_DOCS)
+        queries = list(queries or KB_QUERIES)
+    corpus = list(corpus)
+    qs = list(queries)
+    text = "\n".join(corpus)
+    from .rag import chunk as _chunk
+    from .rag import retrieve as _retrieve
+    from .embedding import make_embedding
+
+    chunks = _chunk(text, "recursive")
+    texts = [c.text for c in chunks]
+    bm25 = BM25Index(texts)
+    emb = make_embedding("ngrams")
+    rows: list[RetrievalRow] = []
+
+    def run(method: str, pick) -> RetrievalRow:
+        t0 = time.perf_counter()
+        hits = 0
+        rr = 0.0
+        cost = 0
+        for q, gold in qs:
+            picked = pick(q)
+            cost += sum(len(texts[i]) for i in picked)
+            rank = next((r for r, i in enumerate(picked, 1) if gold in texts[i]), 0)
+            if rank:
+                hits += 1
+                rr += 1.0 / rank
+        elapsed = (time.perf_counter() - t0) * 1000 / max(1, len(qs))
+        return RetrievalRow(method=method,
+                            recall=round(hits / max(1, len(qs)), 4),
+                            mrr=round(rr / max(1, len(qs)), 4),
+                            avg_context_chars=round(cost / max(1, len(qs)), 1),
+                            mean_ms=round(elapsed, 3))
+
+    def by_bigram(q: str) -> list[int]:
+        idx: list[tuple[float, int]] = []
+        for i, t in enumerate(texts):
+            idx.append((len(set(tokenize(q)) & set(tokenize(t))), i))
+        idx.sort(key=lambda x: (-x[0], x[1]))
+        return [i for s, i in idx if s > 0][:k]
+
+    def by_bm25(q: str) -> list[int]:
+        return bm25.search(q, k)
+
+    def by_vector(q: str) -> list[int]:
+        qv = emb(q)
+        scored = [(sum(a * b for a, b in zip(qv, emb(t))), i)
+                  for i, t in enumerate(texts)]
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        return [i for s, i in scored if s > 0][:k]
+
+    def by_hybrid(q: str) -> list[int]:
+        return rrf_fuse([by_bm25(q), by_vector(q)], top=k)
+
+    rows.append(run("bigram 词法", by_bigram))
+    rows.append(run("BM25", by_bm25))
+    rows.append(run("向量(ngram)", by_vector))
+    rows.append(run("RRF 混合(BM25+向量)", by_hybrid))
+    return RetrievalBenchmark(corpus_chars=len(text), n_queries=len(qs), k=k, rows=rows)
+
+
+# --------------------------------------------------------------------------
 # 应用型算法介绍（Algorithm 元数据 + 注册表）
 # --------------------------------------------------------------------------
+
+#: 算法分类 → 智能体全流程环节（让用户知道「这个算法该在哪一段用」）
+STAGE_OF_CATEGORY: dict[str, str] = {
+    "切片": "知识",
+    "检索": "知识",
+    "检索加速": "知识",
+    "降维": "知识",
+    "聚类": "知识",
+    "工具选择": "手脚",
+    "通信": "协作",
+    "优化": "自我优化",
+    "微调": "模型",
+    "评测": "度量",
+}
+
 @dataclass(frozen=True)
 class Algorithm:
     name: str
@@ -488,13 +737,15 @@ class Algorithm:
     how: str              # 一句话原理（人话）
     complexity: str
     tags: tuple[str, ...] = ()
+    impl: str = "code"    # code=本包可直接跑；guide=方法论文档，需外部训练环境
 
     def summary(self) -> dict[str, str]:
         return {
             "name": self.name, "title": self.title, "category": self.category,
             "problem": self.problem, "benefit": self.benefit,
             "how": self.how, "complexity": self.complexity,
-            "tags": ",".join(self.tags),
+            "tags": ",".join(self.tags), "impl": self.impl,
+            "stage": STAGE_OF_CATEGORY.get(self.category, "全局"),
         }
 
 
@@ -539,6 +790,138 @@ ALGORITHMS: dict[str, Algorithm] = {
         complexity="建索引 O(n·m·ksub·d)，查询 O(n·m)",
         tags=("检索", "压缩", "量化"),
     ),
+    # ---- 知识：切片策略 ----
+    "sentence": Algorithm(
+        name="sentence", title="按句切片", category="切片",
+        problem="固定长度会把一句话从中间截断，语义被切碎",
+        benefit="每个块语义完整，召回后可直接喂给模型，不用再补上下文",
+        how="按中英文句末标点切句，再按每块 N 句打包",
+        complexity="O(n)",
+        tags=("切片", "语义完整", "rag")),
+    "recursive": Algorithm(
+        name="recursive", title="递归切片", category="切片",
+        problem="段落长短差异大，一刀切要么块太大要么切碎",
+        benefit="优先按段落切，装不下再降到句子，块大小与语义完整性兼顾",
+        how="按分隔符优先级逐级降级切分，直到每块不超过上限",
+        complexity="O(n·层数)",
+        tags=("切片", "折中", "rag")),
+    "semantic": Algorithm(
+        name="semantic", title="语义切片", category="切片",
+        problem="按字数/标点切与「意思是否连贯」无关，主题会被切散",
+        benefit="同一主题的句子聚在一块，跨主题处才断开，检索命中更准",
+        how="相邻句子算相似度，相似度骤降处断开（无 embedding 时降级为按句）",
+        complexity="O(n·d)",
+        tags=("切片", "语义", "rag")),
+    "parent_child": Algorithm(
+        name="parent_child", title="父子块切片", category="切片",
+        problem="块太小检索准但上下文不足，块太大上下文够但检索糊",
+        benefit="用小块检索、用父块做上下文，同时拿到精度与完整性",
+        how="建两层：子块进索引，命中后回填它所属的父块",
+        complexity="O(n)",
+        tags=("切片", "双层", "rag")),
+    "ontology": Algorithm(
+        name="ontology", title="本体论感知切片", category="切片",
+        problem="垂直领域的术语/实体被切散，知识图谱抽不出来",
+        benefit="按领域术语边界切，块内实体关系完整，图谱覆盖度更高",
+        how="先匹配领域术语表定位边界，再在边界处切分",
+        complexity="O(n·术语数)",
+        tags=("切片", "垂直领域", "知识图谱")),
+    # ---- 知识：检索 ----
+    "bm25": Algorithm(
+        name="bm25", title="BM25 词法检索", category="检索",
+        problem="向量检索对编号、型号、专有名词这类「必须字面命中」的查询偏弱",
+        benefit="字面命中极稳、零训练成本、毫秒级，是 RAG 必备的第一路召回",
+        how="按词频饱和 + 文档长度归一 + 逆文档频率给候选打分排序",
+        complexity="O(查询词数 × 文档数)",
+        tags=("检索", "词法", "基线")),
+    "hybrid_rrf": Algorithm(
+        name="hybrid_rrf", title="RRF 混合检索", category="检索",
+        problem="词法召回准但不懂同义，向量懂语义但会漏字面，单路都有盲区",
+        benefit="两路召回用排名融合，通常比任何单路更稳，且不用调权重",
+        how="对每路排名按 1/(k+rank) 累加得分，再按总分重排（倒数排名融合）",
+        complexity="O(路数 × 候选数)",
+        tags=("检索", "融合", "生产常用")),
+    # ---- 手脚：工具选择 ----
+    "ucb1": Algorithm(
+        name="ucb1", title="UCB1 工具选择", category="工具选择",
+        problem="多个工具/提示版本，不知道哪个更好，贪心会过早锁死在次优项",
+        benefit="在线学习：好用的多选、冷门的也给机会，避免早期误判",
+        how="每次选「平均收益 + 探索项」最大的臂，拿到反馈后更新均值",
+        complexity="O(臂数)",
+        tags=("工具调用", "在线学习", "老虎机")),
+    "greedy_tool": Algorithm(
+        name="greedy_tool", title="贪心工具选择", category="工具选择",
+        problem="需要最简单可控的工具选择基线",
+        benefit="实现零成本、行为可预测，适合作为对比基线",
+        how="永远选当前平均收益最高的工具",
+        complexity="O(臂数)",
+        tags=("工具调用", "基线")),
+    # ---- 协作：通信拓扑 ----
+    "star": Algorithm(
+        name="star", title="星型协作", category="通信",
+        problem="多智能体互相直连，消息数随节点数平方增长，难以排障",
+        benefit="所有消息经中心节点转发，链路清晰、易审计、易限流",
+        how="一个调度节点分发任务、汇总结果，其余节点只与它通信",
+        complexity="O(节点数)",
+        tags=("多智能体", "拓扑", "可观测")),
+    "debate": Algorithm(
+        name="debate", title="辩论式协作", category="通信",
+        problem="单模型容易自信地答错，且没有交叉检验",
+        benefit="多方独立作答再互评，能显著降低事实性错误（代价是 token 翻倍）",
+        how="多节点先独立作答，再互相批评，最后收敛/投票出结论",
+        complexity="O(轮数 × 节点数)",
+        tags=("多智能体", "一致性", "降幻觉")),
+    # ---- 自我优化 ----
+    "rsi_ucb": Algorithm(
+        name="rsi_ucb", title="RSI 参数自优化（UCB 搜索）", category="优化",
+        problem="切片策略、top_k、并发、重试这些旋钮靠人拍，拍完就再也不动",
+        benefit="每一轮按实测分数自动试参，把「哪套配置最好」变成可复现的结果",
+        how="把配置当臂，用 UCB1 依次试，记录历史最优曲线判断是否还在提升",
+        complexity="O(轮数 × 单次评测成本)",
+        tags=("自我优化", "自动调参", "闭环")),
+    "random_search": Algorithm(
+        name="random_search", title="随机搜索调参", category="优化",
+        problem="参数空间大、维度高，网格搜索代价爆炸",
+        benefit="实现最简单、无偏覆盖，常作为调参基线",
+        how="在空间内均匀随机采样若干组配置，取实测最优",
+        complexity="O(采样数 × 单次评测成本)",
+        tags=("优化", "基线", "调参")),
+    # ---- 模型：微调方法（方法论条目，需外部训练环境）----
+    "sft": Algorithm(
+        name="sft", title="监督微调（SFT）", category="微调",
+        problem="基座模型不懂业务话术与输出格式，prompt 越长越不稳",
+        benefit="用几千条高质量样本把格式/风格/动作空间固化进权重，推理更省 token",
+        how="(指令, 期望输出) 成对训练，只对输出段算损失",
+        complexity="O(样本数 × 参数量)",
+        tags=("微调", "格式对齐"), impl="guide"),
+    "lora": Algorithm(
+        name="lora", title="LoRA 低秩适配", category="微调",
+        problem="全参微调显存吃不下，且一任务一份权重无法并存",
+        benefit="只训低秩适配器，显存降一个量级，多任务可热插拔",
+        how="在注意力/前馈层旁挂低秩矩阵 A·B，只更新它们，推理时可合并回基座",
+        complexity="O(样本数 × 秩 × 维度)",
+        tags=("微调", "省显存", "多任务"), impl="guide"),
+    "qlora": Algorithm(
+        name="qlora", title="QLoRA 量化微调", category="微调",
+        problem="消费级显卡连 LoRA 都吃紧",
+        benefit="4bit 量化基座 + LoRA，单卡可调 7B 级模型，效果接近全参",
+        how="基座用 4bit 正态浮点量化冻结，只训练 LoRA 适配器",
+        complexity="O(样本数 × 秩 × 维度)",
+        tags=("微调", "4bit", "单卡"), impl="guide"),
+    "dpo": Algorithm(
+        name="dpo", title="DPO 偏好优化", category="微调",
+        problem="SFT 只教「该怎么答」，没教「两个都不错时更该选哪个」",
+        benefit="用偏好对直接优化，不需要奖励模型与强化学习采样，稳定性好",
+        how="用 (prompt, chosen, rejected) 三元组提升 chosen 相对概率",
+        complexity="O(样本数 × 参数量)",
+        tags=("微调", "偏好对齐", "免RL"), impl="guide"),
+    "distill": Algorithm(
+        name="distill", title="蒸馏到小模型", category="微调",
+        problem="大模型效果好用不起：延迟高、成本高、无法端侧部署",
+        benefit="把大模型的能力压到 0.6B~1.5B，延迟降一个量级，可离线运行",
+        how="用大模型产出标注/软标签，训练小模型拟合；或直接对小模型做任务微调",
+        complexity="O(样本数 × 小模型参数量)",
+        tags=("微调", "降本", "端侧"), impl="guide"),
 }
 
 
@@ -565,5 +948,8 @@ def describe_algorithm(name: str) -> str:
         "- **能带来什么提升**：%s" % a.benefit,
         "- **一句话原理**：%s" % a.how,
         "- **复杂度**：%s" % a.complexity,
+        "- **所属环节**：%s" % STAGE_OF_CATEGORY.get(a.category, "全局"),
+        "- **实现状态**：%s" % ("本包可直接运行（有代码与测试）"
+                              if a.impl == "code" else "方法论条目（需外部训练环境，本包不含训练代码）"),
         "- **标签**：%s" % "、".join(a.tags),
     ])

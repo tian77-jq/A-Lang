@@ -86,7 +86,7 @@ ok("基准加速比已计算", all(x.speedup > 0 for x in b))
 # 4. 算法介绍（应用型元数据）
 # --------------------------------------------------------------------------
 al = list_algorithms()
-ok("算法库含 5 个算法", len(al) == 5)
+ok("算法库覆盖全流程（切片/检索/工具/优化等）", len(al) >= 20)
 ok("算法介绍含问题/提升", "解决什么问题" in describe_algorithm("ivf")
    and "带来什么提升" in describe_algorithm("ivf"))
 ok("未知算法抛异常", _raises(lambda: describe_algorithm("nope")))
@@ -145,7 +145,8 @@ try:
     ok("server health ok", h.get("ok") is True)
 
     al2 = _get("/api/algorithms")
-    ok("server algorithms 端点", len(al2["algorithms"]) == 5)
+    ok("server algorithms 端点", len(al2["algorithms"]) >= 20
+   and all("stage" in a for a in al2["algorithms"]))
 
     cfg = _get("/api/config")
     ok("server config 端点（key 脱敏）", "api_key_masked" in cfg)

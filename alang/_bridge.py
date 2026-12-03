@@ -70,7 +70,7 @@ def adapter_agent(spec: str) -> Agent:
     def _reset(session: str | None = None) -> None:
         try:
             inst.reset(session or "alang")
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # 刻意忽略：reset 是可选能力，失败不影响主流程
             pass
 
     def _close() -> None:
@@ -78,7 +78,7 @@ def adapter_agent(spec: str) -> Agent:
         if close:
             try:
                 close()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  # 刻意忽略：退出阶段收尾失败无需上报
                 pass
 
     return Agent(backend, name=name, version=version,

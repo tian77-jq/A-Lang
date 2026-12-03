@@ -9,10 +9,12 @@
 """
 from .agent import (Agent, Answer, ASSERT_NAMES, MockAgent, PRICING, api_agent,
                     estimate_cost, load, mock_agent, wrap)
-from .algos import (ALGORITHMS, Algorithm, FlatIndex, IVFIndex, KMeansResult,
-                    PQIndex, SearchBenchmark, benchmark_search, build_index,
-                    cosine, describe_algorithm, fit_reducer, kmeans,
-                    list_algorithms, pca_reduce, random_projection, reduce_dims)
+from .algos import (ALGORITHMS, STAGE_OF_CATEGORY, Algorithm, BM25Index,
+                    FlatIndex, IVFIndex, KMeansResult, PQIndex, RetrievalBenchmark,
+                    RetrievalRow, SearchBenchmark, UCB1Selector, benchmark_search,
+                    build_index, compare_retrieval, cosine, describe_algorithm,
+                    fit_reducer, kmeans, list_algorithms, pca_reduce,
+                    random_projection, reduce_dims, rrf_fuse, tokenize)
 from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
                     label_intents, latency_stats, trust_report, verify_code,
                     verify_across_environments)
@@ -32,8 +34,13 @@ from .modelcard import ModelCard, model_card
 from .nl import (ACTIONS, NLIntent, clear_registry, parse_intent, register, run,
                  unregister)
 from .press import PressReport, press
+from .pipeline import (INTENT_GOLD, KB_DOCS, KB_QUERIES, PipelineReport, StageResult,
+                       demo_tool_agent, retrieval_utility, run_pipeline, rsi_search,
+                       stage_brain, stage_hands, stage_harness, stage_healing,
+                       stage_knowledge)
 from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
-                       build_manifest, load_agent)
+                       build_manifest, conformance, conformance_markdown,
+                       load_agent)
 from .report import (compare_html, exec_html, intent_html, press_html,
                      report_html, trust_html, write_html)
 from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
@@ -42,6 +49,9 @@ from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBRepo
                   SemanticChunker, SentenceChunker, STRATEGIES, chunk,
                   eval_chunking, eval_knowledge_base, extract_triples, retrieve,
                   fast_retriever)
+from .suite import (ANSWER_CHECKS, Case, CheckSpec, RunResult, Suite, judge,
+                    load_suite, render_run_md, resolve_path, run_suite,
+                    save_suite)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
 from .swarm import (AgentNode, ConsistencyReport, Mesh, MeshReport, Router,
@@ -52,11 +62,11 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.17.3"
+__version__ = "0.18.0"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
-    "PRICING", "estimate_cost",
+    "PRICING", "estimate_cost", "ASSERT_NAMES",
     "press", "PressReport",
     "compare", "CompareReport",
     "tracer", "TraceRecorder", "Span",
@@ -96,7 +106,17 @@ __all__ = [
     "latency_stats",
     # 自创评测协议（ALP）
     "ALP_VERSION", "build_manifest", "alp_serve", "AlpServer", "load_agent",
-    "answer_to_dict",
+    "answer_to_dict", "conformance", "conformance_markdown",
+    # 一体化评测引擎（原生套件）
+    "Case", "CheckSpec", "Suite", "RunResult", "load_suite", "save_suite",
+    "run_suite", "judge", "resolve_path", "render_run_md", "ANSWER_CHECKS",
+    # 全流程编排
+    "run_pipeline", "PipelineReport", "StageResult", "stage_brain", "stage_hands",
+    "stage_knowledge", "stage_harness", "stage_healing", "rsi_search",
+    "retrieval_utility", "demo_tool_agent", "INTENT_GOLD", "KB_DOCS", "KB_QUERIES",
+    # 算法：检索 / 融合 / 选择 / 横向对比
+    "BM25Index", "rrf_fuse", "tokenize", "UCB1Selector", "compare_retrieval",
+    "RetrievalBenchmark", "RetrievalRow", "STAGE_OF_CATEGORY",
     # 报告导出（HTML）
     "report_html", "write_html", "press_html", "compare_html", "intent_html",
     "trust_html", "exec_html",

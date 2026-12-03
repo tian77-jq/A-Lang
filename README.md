@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.17.3-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.18.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.17.3-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.0-success" alt="release"></a>
 </p>
 
 ---
@@ -37,7 +37,59 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.17.3)
+## 🧭 One command, full chain (v0.18)
+
+Most tools measure one thing well. Production readiness needs the **whole chain**, because
+a great pass-rate with a 3s P95, or a fast agent that silently fails on tool errors, is not shippable.
+
+```bash
+alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
+```
+
+| Stage | What is measured | Real metric you get |
+|---|---|---|
+| 🧠 **brain** | intent recognition on a labelled set | accuracy + misclassified samples |
+| ✋ **hands** | tool calling (chain / args / fallback) | pass-rate, arg-accuracy, recovery |
+| 📚 **knowledge** | chunking × top_k, auto-tuned by RSI | recall@k, context cost, gain vs baseline |
+| ⚡ **harness** | target-QPS load with token-bucket pacing | actual QPS, P50/P95/max, error rate |
+| 🩹 **healing** | fault injection → diagnose → retry → re-test | recovery rate, root cause, category |
+| 🔁 **rsi** | self-optimisation over real knobs | learning curve, best params, gain |
+
+Everything is pure standard library and runs offline. Point it at a real service instead:
+
+```bash
+alang alp serve --agent mock --port 8800      # wrap any agent as an ALP service
+alang alp verify --endpoint http://127.0.0.1:8800   # 12-point conformance check
+alang pipeline --agent http://127.0.0.1:8800 --qps 50 --duration 5
+```
+
+### New in v0.18
+
+| Capability | Command / API | Why it matters |
+|---|---|---|
+| **Native eval engine** | `alang eval --suite agent_baseline --agent mock` | `pip install alang-dsl` no longer needs an external eval center (`core`); suites, checks, thresholds and reports are built in |
+| **Full-chain pipeline** | `alang pipeline`, `run_pipeline()` | six stages, one report, one score, per-stage suggestions |
+| **ALP v1 spec (frozen)** | [`docs/ALP_SPEC.md`](docs/ALP_SPEC.md), `alang alp spec` | third parties can implement the protocol without installing this package |
+| **ALP conformance** | `alang alp verify --endpoint URL` | 12 checks; proves an implementation is `alp/1` compliant |
+| **Algorithm catalog** | `alang algos`, `alang algos --bench` | 23 algorithms across slicing / retrieval / tool-selection / comms / optimisation / fine-tuning, each tagged with the stage it belongs to |
+| **Algorithm comparison** | `compare_retrieval()` | BM25 vs bigram vs vector vs RRF on the same corpus, recall@1 + MRR + context cost |
+| **Code quality self-check** | `alang quality --md q.md` | AST audit (unused imports, silent excepts, long functions, heavy imports) with correctness / maintainability split |
+| **Isolated config** | `ALANG_HOME` env var | tests and CI never read a developer's real API key |
+
+### What "no big-model gamble" means
+
+A-Lang never requires a specific LLM. A backend is one of:
+
+1. **your own endpoint** — `api_agent(base_url=..., model=..., api_key=...)`
+2. **your own service behind ALP** — `load_agent("http://host:port")`
+3. **a local small model** — `--local-model Qwen3-0.6B --local-adapter <lora>`
+4. **pure heuristics** — offline, deterministic, zero cost
+
+The evaluation layer is identical for all four, which is what makes cross-backend comparison meaningful.
+
+---
+
+## ✨ Core features (v0.18.0)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
@@ -133,6 +185,12 @@ pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 
 # 方式二：GitHub Release 直装（离线 / 内网 / 不想走镜像时用这个）
 pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3-py3-none-any.whl
+
+# 一条命令跑完全流程（离线可跑，出 Markdown + JSON 报告）
+alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
+
+# 跑一个套件（不需要外置评测中心）
+alang eval --suite agent_baseline --agent mock --repeat 2
 
 # 方式三：源码包安装
 pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3.tar.gz
@@ -247,10 +305,15 @@ with virtual_env(agent, "prod-like") as env:
 | Suites | `suite`, `SuiteBuilder`, `CaseBuilder`, `suite_from_json`, `verify_roundtrip` |
 | Eval center | `eval_suite`, `list_suites`, `list_agents` |
 | Algorithms | `reduce_dims`, `random_projection`, `pca_reduce`, `fit_reducer`, `kmeans`, `build_index`, `FlatIndex`, `IVFIndex`, `PQIndex`, `benchmark_search`, `describe_algorithm`, `list_algorithms` |
+| Retrieval algos | `BM25Index`, `rrf_fuse`, `tokenize`, `UCB1Selector`, `compare_retrieval`, `RetrievalBenchmark` |
+| Native eval engine | `Suite`, `Case`, `CheckSpec`, `load_suite`, `save_suite`, `run_suite`, `judge`, `render_run_md` |
+| Full-chain pipeline | `run_pipeline`, `PipelineReport`, `stage_brain` / `stage_hands` / `stage_knowledge` / `stage_harness` / `stage_healing`, `rsi_search`, `retrieval_utility` |
+| ALP conformance | `conformance`, `conformance_markdown` |
 | Fast retrieval | `fast_retriever` |
 | Workbench | `python -m alang serve` (or `from alang.server import serve`) |
 
 CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents` · `serve`
+· `eval` · `pipeline` · `alp serve|verify|spec` · `algos [--bench]` · `quality`
 
 ---
 
@@ -292,6 +355,10 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   guards, and the `alang run` NL CLI. 18/21 smoke suites green (3 need the optional external `core`).
 - [x] **v0.17.2** — DeepSeek-V4-Pro restored as the default cloud backend (`cloud_preferred`,
   `ALANG_LOCAL_ONLY` escape hatch); local-only runs stay millisecond-fast and offline-safe.
+- [x] **v0.18** — Native eval engine (no external `core` needed) · full-chain `pipeline`
+  (brain → hands → knowledge → harness → healing → RSI) · ALP v1 spec frozen + 12-point
+  conformance · 23-algorithm catalog with stage tags & retrieval benchmark · `alang quality`
+  AST self-audit · `ALANG_HOME` config isolation
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---

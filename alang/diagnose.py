@@ -20,7 +20,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import urllib.error
 import urllib.request
@@ -173,7 +172,7 @@ def _parse_json(text: str) -> dict[str, Any]:
         if m:
             try:
                 return json.loads(m.group(0))
-            except json.JSONDecodeError:
+            except json.JSONDecodeError:  # 刻意忽略：输出非 JSON，交回上层兜底
                 pass
     return {}
 

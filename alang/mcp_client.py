@@ -319,7 +319,7 @@ class StdioMcpClient:
         if self.proc is not None:
             try:
                 self.proc.terminate()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  # 刻意忽略：子进程可能已退出
                 pass
 
 

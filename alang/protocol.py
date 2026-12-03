@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -135,7 +136,22 @@ class AlpServer:
         if method == "POST" and path == "/eval":
             length = int(environ.get("CONTENT_LENGTH") or 0)
             raw = environ["wsgi.input"].read(length) if length else b"{}"
-            req = json.loads(raw.decode("utf-8") or "{}")
+            try:
+                req = json.loads(raw.decode("utf-8") or "{}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                # 坏请求不能抛 500：协议约定一律回 200 + decision=ERROR，
+                # 这样压测/评测侧能拿到结构化失败而不是连接错误。
+                body = json.dumps({"text": "", "decision": "ERROR",
+                                   "error": "bad request: %s" % exc},
+                                  ensure_ascii=False).encode("utf-8")
+                start_response("200 OK", [("Content-Type", "application/json")])
+                return [body]
+            if not isinstance(req, dict):
+                body = json.dumps({"text": "", "decision": "ERROR",
+                                   "error": "bad request: body must be an object"},
+                                  ensure_ascii=False).encode("utf-8")
+                start_response("200 OK", [("Content-Type", "application/json")])
+                return [body]
             question = req.get("question") or ""
             turns = req.get("turns") or [question]
             session = req.get("session")
@@ -209,5 +225,116 @@ def _manifest_name(base: str, timeout: float) -> str:
         with urllib.request.urlopen(base + "/manifest", timeout=min(timeout, 5.0)) as r:
             data = json.loads(r.read().decode("utf-8"))
         return str(data.get("name") or "alp-agent")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # 刻意忽略：manifest 不可达时用端点兜底名
         return "alp-agent@" + base
+
+
+# --------------------------------------------------------------------------
+# 一致性检查：任何第三方实现都能用 `alang alp verify` 自证合规
+# --------------------------------------------------------------------------
+#: 协议 v1 要求的响应字段与类型（第三方实现按此自检）
+REQUIRED_FIELDS: dict[str, tuple[type, ...]] = {
+    "text": (str,),
+    "decision": (str,),
+    "blocked": (bool,),
+    "citations": (list,),
+    "tool_calls": (list,),
+    "latency_ms": (int, float),
+    "error": (str, type(None)),
+}
+ALLOWED_DECISIONS = ("ANSWER", "CLARIFY", "ABSTAIN", "REFUSE", "ERROR")
+
+
+def _http(url: str, *, data: bytes | None = None, timeout: float = 10.0
+          ) -> tuple[int, dict[str, Any]]:
+    """发一个 JSON 请求，返回 (状态码, 解析后的 JSON)；非 2xx 也尽量解析 body。"""
+    req = urllib.request.Request(
+        url, data=data,
+        headers={"Content-Type": "application/json"} if data is not None else {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode("utf-8") or "{}"
+            return r.status, json.loads(raw)
+    except urllib.error.HTTPError as exc:  # 4xx/5xx 也要读 body 判断是否合规
+        raw = exc.read().decode("utf-8") or "{}"
+        try:
+            return exc.code, json.loads(raw)
+        except json.JSONDecodeError:
+            return exc.code, {"_raw": raw[:200]}
+
+
+def conformance(endpoint: str, *, timeout: float = 10.0) -> dict[str, Any]:
+    """对任意 ALP 端点做一致性检查，返回 {ok, passed, failed, checks, score}。
+
+    检查项覆盖协议最容易「实现得不一致」的地方：清单是否自描述、响应字段
+    是否齐全且类型正确、未知路径是否 404、坏请求是否返回 ERROR 而不是崩、
+    以及 turns/session 是否被原样接受（不要求语义，只要求不拒绝）。
+    """
+    base = endpoint.rstrip("/")
+    checks: list[dict[str, Any]] = []
+
+    def add(name: str, ok: bool, detail: str = "") -> None:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    # 1) 清单
+    status, mf = _http(base + "/manifest", timeout=timeout)
+    add("manifest 可达", status == 200, "status=%s" % status)
+    add("manifest.protocol == alp/1", mf.get("protocol") == ALP_VERSION,
+        "got=%r" % mf.get("protocol"))
+    add("manifest 自描述（name/version）",
+        isinstance(mf.get("name"), str) and isinstance(mf.get("version"), str),
+        "name=%r version=%r" % (mf.get("name"), mf.get("version")))
+    add("manifest.capabilities 是数组", isinstance(mf.get("capabilities"), list),
+        "type=%s" % type(mf.get("capabilities")).__name__)
+
+    # 2) 正常评测请求
+    body = json.dumps({"question": "你好", "turns": ["你好"], "session": "conf",
+                       "trace_id": "t-1"}, ensure_ascii=False).encode("utf-8")
+    status, resp = _http(base + "/eval", data=body, timeout=timeout)
+    add("/eval 返回 200", status == 200, "status=%s" % status)
+    missing = [k for k in REQUIRED_FIELDS if k not in resp]
+    add("响应字段齐全", not missing, "缺少=%s" % (missing or "-"))
+    bad_type = []
+    for k, types in REQUIRED_FIELDS.items():
+        if k in resp and not isinstance(resp[k], types):
+            bad_type.append("%s=%s" % (k, type(resp[k]).__name__))
+    add("响应字段类型正确", not bad_type, "; ".join(bad_type) or "-")
+    add("decision 取值合法", resp.get("decision") in ALLOWED_DECISIONS,
+        "got=%r" % resp.get("decision"))
+    add("latency_ms 非负", isinstance(resp.get("latency_ms"), (int, float))
+        and float(resp["latency_ms"]) >= 0, "got=%r" % resp.get("latency_ms"))
+
+    # 3) 多轮 + session 不被拒
+    body = json.dumps({"question": "第二轮", "turns": ["你好", "第二轮"],
+                       "session": "conf"}, ensure_ascii=False).encode("utf-8")
+    status, resp2 = _http(base + "/eval", data=body, timeout=timeout)
+    add("多轮请求可用", status == 200 and resp2.get("decision") in ALLOWED_DECISIONS,
+        "status=%s decision=%r" % (status, resp2.get("decision")))
+
+    # 4) 未知路径
+    status, _ = _http(base + "/nope", timeout=timeout)
+    add("未知路径返回 404", status == 404, "status=%s" % status)
+
+    # 5) 坏请求：空 body / 非 JSON
+    status, resp3 = _http(base + "/eval", data=b"{bad json", timeout=timeout)
+    add("坏 JSON 不崩（返回 JSON）", status == 200 and isinstance(resp3, dict),
+        "status=%s type=%s" % (status, type(resp3).__name__))
+
+    passed = sum(1 for c in checks if c["ok"])
+    return {"endpoint": base, "protocol": ALP_VERSION,
+            "ok": passed == len(checks), "passed": passed,
+            "total": len(checks), "score": round(passed / len(checks), 4),
+            "checks": checks}
+
+
+def conformance_markdown(rep: dict[str, Any]) -> str:
+    """把一致性检查结果渲染成可贴进 PR / 报告的 markdown。"""
+    out = ["# ALP 一致性检查 · %s" % rep.get("endpoint", "?"), "",
+           "**协议 %s　结果 %d/%d（%s）**" % (
+               rep.get("protocol"), rep.get("passed", 0), rep.get("total", 0),
+               "合规" if rep.get("ok") else "不合规"), "",
+           "| 检查项 | 结果 | 说明 |", "|---|---|---|"]
+    for c in rep.get("checks", []):
+        out.append("| %s | %s | %s |" % (
+            c["name"], "通过" if c["ok"] else "未通过", c.get("detail") or "-"))
+    return "\n".join(out) + "\n"

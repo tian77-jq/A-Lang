@@ -1,0 +1,145 @@
+{
+  "agent": "demo_tool_agent",
+  "overall_score": 0.992,
+  "verdict": "可上线（各项均衡，建议灰度）",
+  "started_at": "2026-12-03T08:48:31",
+  "duration_s": 6.851,
+  "meta": {
+    "qps": 10.0,
+    "duration": 0.6,
+    "concurrency": 2,
+    "rounds": 8
+  },
+  "stages": [
+    {
+      "name": "brain",
+      "title": "大脑 · 意图识别",
+      "ok": true,
+      "score": 1.0,
+      "metrics": {
+        "n": 8,
+        "accuracy": 1.0,
+        "source": "heuristic"
+      },
+      "notes": [],
+      "suggestions": [],
+      "duration_ms": 2.17
+    },
+    {
+      "name": "hands",
+      "title": "手脚 · 工具调用",
+      "ok": true,
+      "score": 1.0,
+      "metrics": {
+        "pass_rate": 1.0,
+        "arg_accuracy": 1.0,
+        "recovery": 1.0,
+        "call_success": 1.0,
+        "n": 3
+      },
+      "notes": [
+        "调用链：银川今天天气怎么样→weather | 算一下 12 乘以 →calc | 帮我查一下水泥价格→search"
+      ],
+      "suggestions": [
+        "工具链稳定，可增加多工具串行/并行组合用例"
+      ],
+      "duration_ms": 0.5
+    },
+    {
+      "name": "knowledge",
+      "title": "知识 · 切片检索",
+      "ok": true,
+      "score": 0.9467,
+      "metrics": {
+        "best": {
+          "chunker": "semantic",
+          "k": 3,
+          "recall": 1.0,
+          "utility": 0.9467
+        },
+        "baseline": {
+          "chunker": "fixed",
+          "k": 2,
+          "recall": 1.0,
+          "utility": 0.8683
+        },
+        "gain": 0.0784,
+        "rounds": 15,
+        "arms_tried": 15
+      },
+      "notes": [
+        "学习曲线：0.90 → 0.90 → 0.90 → 0.90 → 0.90 → 0.93 → 0.93 → 0.93 → 0.93 → 0.93 → 0.93 → 0.95 → 0.95 → 0.95 → 0.95"
+      ],
+      "suggestions": [
+        "把切片配置改为 semantic + top_k=3（效用 +7.8%）",
+        "把最优切片配置写回业务默认值，并纳入回归套件"
+      ],
+      "duration_ms": 23.18
+    },
+    {
+      "name": "harness",
+      "title": "压力 · 负载测试",
+      "ok": true,
+      "score": 1.0,
+      "metrics": {
+        "actual_qps": 14.81,
+        "p50_ms": 0.4,
+        "p95_ms": 0.4,
+        "max_ms": 0.4,
+        "error_rate": 0.0,
+        "n": 6,
+        "target_qps": 10.0
+      },
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=2；真实吞吐见 actual_qps"
+      ],
+      "suggestions": [],
+      "duration_ms": 408.54
+    },
+    {
+      "name": "healing",
+      "title": "自愈 · 故障与恢复",
+      "ok": true,
+      "score": 1.0,
+      "metrics": {
+        "injected_error_rate": 0.6,
+        "recovered_error_rate": 0.0,
+        "recovery_rate": 1.0,
+        "root_cause": "定位到 span(b92d82d285ca4ed3) agent.ask：injected: tool call tim",
+        "category": "TOOL",
+        "source": "heuristic"
+      },
+      "notes": [
+        "诊断置信度 0.70",
+        "注入故障 6 次 / 请求 10 次"
+      ],
+      "suggestions": [
+        "把「TOOL」类根因（定位到 span(b92d82d285ca4ed3) agent.ask：inj）加入排错知识库，做成自动巡检项"
+      ],
+      "duration_ms": 1806.6
+    },
+    {
+      "name": "rsi",
+      "title": "自我优化 · RSI 闭环",
+      "ok": true,
+      "score": 1.0,
+      "metrics": {
+        "baseline": 1.0,
+        "best": 1.0,
+        "gain": 0.0,
+        "rounds": 6,
+        "params": {
+          "concurrency": 1,
+          "retry": 1
+        }
+      },
+      "notes": [
+        "学习曲线：1.00 → 1.00 → 1.00 → 1.00 → 1.00 → 1.00"
+      ],
+      "suggestions": [
+        "把最优参数固化进部署配置，并纳入下一轮回归"
+      ],
+      "duration_ms": 4610.34
+    }
+  ]
+}

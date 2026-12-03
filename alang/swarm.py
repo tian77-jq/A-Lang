@@ -28,7 +28,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from .agent import Agent, Answer, load
+from .agent import Answer, load
 from .embedding import make_embedding
 
 # 文本相似度（复用 embedding 向量：L2 归一化后点积即余弦）

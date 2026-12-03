@@ -21,7 +21,7 @@ import json
 import re
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from .config import api_circuit_open, api_circuit_trip, cloud_preferred, resolve_diagnose
 
@@ -49,12 +49,14 @@ _COMPARE_DEFAULT_QUESTIONS = (
 _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
     ("compare", ["比较", "对比", "横向", "谁好", "谁更", "pk", "compare", "vs", "versus"]),
     ("press", ["压测", "并发", "压力", "吞吐", "qps", "stress", "press", "load"]),
-    ("chunk", ["切片", "切块", "分块", "切分", "chunk", "split"]),
+    ("chunk", ["切片", "切块", "分块", "切分", "切成", "小块", "分段",
+               "chunk", "split"]),
     ("kb_eval", ["知识库", "知识图谱", "本体论", "向量", "向量索引", "切片策略", "rag",
                  "knowledge base", "knowledge graph", "ontology"]),
     ("diagnose", ["诊断", "排错", "定位", "debug", "diagnose", "报错"]),
-    ("eval", ["评测", "评估", "打分", "eval", "evaluate", "benchmark"]),
     ("list", ["列出", "有哪些", "清单", "list", "show"]),
+    ("eval", ["评测", "评估", "打分", "套件", "用例", "跑一下", "跑一遍",
+              "eval", "evaluate", "benchmark", "suite"]),
 ]
 
 # 目标分隔词（compare 多目标）
@@ -219,7 +221,7 @@ def _parse_json(text: str) -> dict[str, Any]:
         if m:
             try:
                 return json.loads(m.group(0))
-            except json.JSONDecodeError:
+            except json.JSONDecodeError:  # 刻意忽略：输出非 JSON，交回上层兜底
                 pass
     return {}
 

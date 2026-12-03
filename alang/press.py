@@ -16,7 +16,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
 
 from .agent import Agent
 from .trace import tracer
@@ -144,7 +144,7 @@ def _enable_precise_timer() -> None:
         try:
             import ctypes
             ctypes.windll.winmm.timeBeginPeriod(1)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # 刻意忽略：精度提升是加分项，失败仍可用
             pass
 
 
@@ -241,38 +241,55 @@ def press(agent: Agent, questions: Iterable[str], *,
     for i in range(max(0, warmup)):
         try:
             agent(qs[i % len(qs)])
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # 刻意忽略：预热请求不计入统计
             pass
 
-    results: list[tuple[float, str | None, Any]] = []
     with tracer.span("press", "PRESS", attrs={
         "agent": agent.name, "target_qps": qps, "n": n, "concurrency": concurrency,
         "burst": capacity, "serialized": serialized,
     }) as sp:
-        def worker(q: str) -> None:
-            bucket.acquire()
-            try:
-                ans = target(q)
-                results.append((ans.latency_ms, ans.error, ans))
-            except Exception as exc:  # noqa: BLE001
-                results.append((0.0, "%s: %s" % (type(exc).__name__, exc), None))
+        results, dur = _run_load(target, qs, n=n, bucket=bucket,
+                                 concurrency=concurrency)
+        rep = _build_report(
+            agent_name=agent.name, n=n, dur=dur, results=results, expect=expect,
+            notes=_press_notes(serialized, concurrency, capacity, inj, fault_rate),
+            inj=inj,
+        )
+        sp.attributes.update({"actual_qps": rep.actual_qps,
+                              "error_rate": rep.error_rate})
+        if diagnose:
+            from .diagnose import diagnose as run_diagnose
+            rep.diagnosis = run_diagnose(spans=tracer.export(), **(diag_cfg or {}))
+    return rep
 
-        t0 = time.perf_counter()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as ex:
-            futs = [ex.submit(worker, qs[i % len(qs)]) for i in range(n)]
-            concurrent.futures.wait(futs)
-        dur = time.perf_counter() - t0
 
-    lats = [r[0] for r in results if r[1] is None]
-    errs = sum(1 for r in results if r[1] is not None)
-    passed = 0
-    if expect is not None:
-        for r in results:
-            ans = r[2]
-            if ans is not None and ans.verify(**expect)["passed"]:
-                passed += 1
+def _run_load(target: Any, qs: list[str], *, n: int, bucket: TokenBucket,
+              concurrency: int) -> tuple[list[tuple[float, str | None, Any]], float]:
+    """按令牌桶定速施压 n 次，返回 [(延迟, 错误, Answer)] 与总耗时（秒）。
 
-    # token 级指标聚合
+    每个请求独立取一个令牌后再发起，因此并发下也严格限制在目标 QPS 附近；
+    线程池大小 = concurrency，实际并发不超过它。
+    """
+    results: list[tuple[float, str | None, Any]] = []
+
+    def worker(q: str) -> None:
+        bucket.acquire()
+        try:
+            ans = target(q)
+            results.append((ans.latency_ms, ans.error, ans))
+        except Exception as exc:  # noqa: BLE001
+            results.append((0.0, "%s: %s" % (type(exc).__name__, exc), None))
+
+    t0 = time.perf_counter()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as ex:
+        futs = [ex.submit(worker, qs[i % len(qs)]) for i in range(n)]
+        concurrent.futures.wait(futs)
+    return results, time.perf_counter() - t0
+
+
+def _token_totals(results: list[tuple[float, str | None, Any]]
+                  ) -> tuple[int, int, float | None, list[float]]:
+    """汇总 token / 成本 / 首字延迟；无数据时成本返回 None（区别于 0 元）。"""
     tin = tout = 0
     cost_sum = 0.0
     cost_cnt = 0
@@ -288,16 +305,35 @@ def press(agent: Agent, questions: Iterable[str], *,
             cost_cnt += 1
         if ans.ttft_ms is not None:
             ttfts.append(float(ans.ttft_ms))
+    return tin, tout, (round(cost_sum, 6) if cost_cnt else None), ttfts
 
+
+def _press_notes(serialized: bool, concurrency: int, capacity: float,
+                 inj: Any, fault_rate: float) -> list[str]:
+    """把「压测口径」写进报告：并发降级、定速方式、故障注入，避免指标被误读。"""
     notes: list[str] = []
     if serialized:
         notes.append("后端非线程安全：concurrency=%d 已降级为串行执行" % concurrency)
     notes.append("限速为令牌桶精确定速，初始突发=%g；真实吞吐见 actual_qps" % capacity)
     if inj is not None:
-        notes.append("故障注入：rate=%g，注入 %d 次已计入 errors" % (fault_rate, inj.injected))
+        notes.append("故障注入：rate=%g，注入 %d 次已计入 errors"
+                     % (fault_rate, inj.injected))
+    return notes
 
-    rep = PressReport(
-        agent=agent.name, total=n, duration_s=round(dur, 3),
+
+def _build_report(*, agent_name: str, n: int, dur: float,
+                  results: list[tuple[float, str | None, Any]],
+                  expect: dict[str, Any] | None, notes: list[str],
+                  inj: Any) -> PressReport:
+    """把原始请求记录聚合成 PressReport（延迟 / 错误 / 断言通过率 / token 成本）。"""
+    lats = [r[0] for r in results if r[1] is None]
+    errs = sum(1 for r in results if r[1] is not None)
+    passed = sum(1 for r in results
+                 if r[2] is not None and expect is not None
+                 and r[2].verify(**expect)["passed"])
+    tin, tout, cost, ttfts = _token_totals(results)
+    return PressReport(
+        agent=agent_name, total=n, duration_s=round(dur, 3),
         actual_qps=round(n / dur, 2) if dur else 0.0,
         errors=errs, latencies_ms=lats,
         pass_rate=round(passed / n, 4) if expect is not None else None,
@@ -306,11 +342,6 @@ def press(agent: Agent, questions: Iterable[str], *,
         fault_stats=inj.stats() if inj else None,
         total_input_tokens=tin,
         total_output_tokens=tout,
-        total_cost=round(cost_sum, 6) if cost_cnt else None,
+        total_cost=cost,
         ttft_ms=ttfts,
     )
-    sp.attributes.update({"actual_qps": rep.actual_qps, "error_rate": rep.error_rate})
-    if diagnose:
-        from .diagnose import diagnose as run_diagnose
-        rep.diagnosis = run_diagnose(spans=tracer.export(), **(diag_cfg or {}))
-    return rep
