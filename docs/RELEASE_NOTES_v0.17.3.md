@@ -89,8 +89,8 @@ alang-studio --port 18765 --no-browser                # 浏览器访问 http://1
 |---|---|
 | `alang_dsl-0.17.3-py3-none-any.whl` | `d7738a9ea0169aca83fcdebea857fc232ccb5b3d8e7223cd975aeb87a8dc6177` |
 | `alang_dsl-0.17.3.tar.gz` | `794e6b2204f308ddad15b73f911c274ba711ff51c5232b87ff620393f89ae2e0` |
-| `install.sh` | `6b05c8b3dd614b773eb9775fb70f0386226a66769cc2ac8b25383c65afed54dd` |
-| `install.cmd` | `3dc91f6b749c09c25b2f8f553defac03996b75d39d8e95e363bc5bfd5e95f3a0` |
+| `install.sh` | `8e33455d5bf0679c2ad64c6e3c1c73a762ea9140c49cc056ab059e5193a22508` |
+| `install.cmd` | `22205eff6d7e0432563dcadb29d487ee7eb61b0f388297fa3198a8f62ff6ecae` |
 
 ## 六、已知边界（如实说明）
 
