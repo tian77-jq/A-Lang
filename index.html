@@ -36,7 +36,8 @@
           <h1 id="hero-title">把智能体当 <span class="accent">Python 值</span><br>来写、来测、来压、来诊断</h1>
           <p class="hero-lead">A-Lang 是一门寄生在 Python 上的内嵌 DSL。没有编译器、没有新语法、不需要学一门新语言——就是 Python。一行代码拿到压测、对比、诊断能力，不再手搓胶水。</p>
           <div class="hero-actions">
-            <a href="https://github.com/tian77-jq/A-Lang" class="btn btn-primary" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+            <a href="https://github.com/tian77-jq/A-Lang/releases/latest" class="btn btn-primary" target="_blank" rel="noopener noreferrer">下载安装包</a>
+            <a href="https://github.com/tian77-jq/A-Lang" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
             <button class="btn btn-secondary" type="button" data-copy="pip install alang-dsl" aria-label="复制安装命令">pip install alang-dsl</button>
             <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">5 分钟上手 →</a>
           </div>
@@ -233,7 +234,7 @@ run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)     <span cl
             </div>
           </div>
         </div>
-        <p class="start-tip">验证安装：<code>python -c "import alang; print(alang.__version__)"</code> 应输出 <code>0.17.2</code>。国内镜像同步不到时可用官方源 <code>pip install --index-url https://pypi.org/simple alang-dsl</code>。</p>
+        <p class="start-tip">验证安装：<code>python -c "import alang; print(alang.__version__)"</code> 应输出 <code>0.17.2</code>。国内镜像同步不到时可用官方源 <code>pip install --index-url https://pypi.org/simple alang-dsl</code>；<strong>离线或内网环境</strong>可直接从 <a href="https://github.com/tian77-jq/A-Lang/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Release</a> 下载 wheel 后 <code>pip install &lt;wheel 文件&gt;</code>，无需联网。</p>
       </div>
     </section>
 
@@ -248,6 +249,11 @@ run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)     <span cl
           <a class="link-card" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">⭐</span>
             <span class="link-text"><strong>GitHub</strong><small>源码 · Issue · Star</small></span>
+            <span class="link-arrow">↗</span>
+          </a>
+          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon">⬇️</span>
+            <span class="link-text"><strong>下载安装包</strong><small>GitHub Release · wheel / 源码包</small></span>
             <span class="link-arrow">↗</span>
           </a>
           <a class="link-card" href="https://pypi.org/project/alang-dsl/" target="_blank" rel="noopener noreferrer">
