@@ -61,3 +61,6 @@ alang-studio = "alang.launcher:main"
 
 [tool.setuptools]
 packages = ["alang"]
+
+[tool.setuptools.package-data]
+alang = ["suites/*/suite.json"]

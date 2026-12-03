@@ -427,7 +427,17 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     base = Path(__file__).resolve().parents[1]
-    targets = [Path(x) for x in args.path] if args.path else [base / "alang", base / "tools"]
+    if args.path:
+        targets = [Path(x) for x in args.path]
+    else:
+        # 源码树里体检 alang/ + tools/；pip 安装后没有 tools/，就只体检 alang/
+        targets = [base / "alang", base / "tools"]
+    targets = [t for t in targets if t.exists()]
+    if not targets:
+        targets = [Path(__file__).resolve().parent]
+        if args.path:
+            print("指定的路径都不存在：%s" % ", ".join(args.path))
+            return 2
     rep = scan(targets, base)
 
     if not args.quiet:

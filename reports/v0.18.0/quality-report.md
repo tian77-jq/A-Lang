@@ -1,6 +1,6 @@
 # 代码质量体检报告（2026-12-03）
 
-**评分 67.55 / 100（D 级）**　扫描 38 个文件、9915 行代码
+**评分 67.4 / 100（D 级）**　扫描 38 个文件、9933 行代码
 
 拆开看：**正确性 100.0 / 100**（error 级，影响能否安装运行）、**可维护性 59.6 / 100**（warning 级，技术债）。
 
@@ -8,13 +8,13 @@
 |---|---|---|
 | error | 0 | 会导致运行/导入失败或语义错误，必须修 |
 | warning | 31 | 隐蔽 bug 或可维护性风险，建议修 |
-| info | 33 | 风格/整洁度提示 |
+| info | 34 | 风格/整洁度提示 |
 
 ## 问题分布
 
 | 检查项 | 数量 |
 |---|---|
-| I201 | 23 |
+| I201 | 24 |
 | I202 | 10 |
 | W104 | 4 |
 | W105 | 9 |
@@ -24,7 +24,7 @@
 
 | 文件 | 最长函数行数 | 最大分支数 | 文件行数 |
 |---|---|---|---|
-| alang/quality.py | 173 | 76 | 465 |
+| alang/quality.py | 173 | 76 | 475 |
 | tools/tracking/daily_report.py | 124 | 33 | 326 |
 | alang/checkpoint.py | 105 | 26 | 167 |
 | alang/compare.py | 101 | 26 | 268 |
@@ -72,10 +72,10 @@
 | info | I202 | alang/_bridge.py:81 | 已注明理由的静默忽略 |
 | info | I201 | alang/compare.py:164 | 库模块里 print 到 stdout |
 | info | I202 | alang/diagnose.py:175 | 已注明理由的静默忽略 |
-| info | I201 | alang/eval.py:131 | 库模块里 print 到 stdout |
-| info | I201 | alang/eval.py:135 | 库模块里 print 到 stdout |
-| info | I201 | alang/eval.py:161 | 库模块里 print 到 stdout |
-| info | I201 | alang/eval.py:165 | 库模块里 print 到 stdout |
+| info | I201 | alang/eval.py:136 | 库模块里 print 到 stdout |
+| info | I201 | alang/eval.py:140 | 库模块里 print 到 stdout |
+| info | I201 | alang/eval.py:166 | 库模块里 print 到 stdout |
+| info | I201 | alang/eval.py:170 | 库模块里 print 到 stdout |
 | info | I201 | alang/graph.py:109 | 库模块里 print 到 stdout |
 | info | I202 | alang/intent_model.py:119 | 已注明理由的静默忽略 |
 | info | I201 | alang/leaderboard.py:208 | 库模块里 print 到 stdout |
@@ -86,12 +86,13 @@
 | info | I201 | alang/press.py:137 | 库模块里 print 到 stdout |
 | info | I202 | alang/press.py:147 | 已注明理由的静默忽略 |
 | info | I202 | alang/press.py:244 | 已注明理由的静默忽略 |
-| info | I201 | alang/quality.py:434 | 库模块里 print 到 stdout |
-| info | I201 | alang/quality.py:436 | 库模块里 print 到 stdout |
-| info | I201 | alang/quality.py:440 | 库模块里 print 到 stdout |
-| info | I201 | alang/quality.py:443 | 库模块里 print 到 stdout |
-| info | I201 | alang/quality.py:451 | 库模块里 print 到 stdout |
-| info | I201 | alang/quality.py:457 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:439 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:444 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:446 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:450 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:453 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:461 | 库模块里 print 到 stdout |
+| info | I201 | alang/quality.py:467 | 库模块里 print 到 stdout |
 | info | I201 | alang/rw_split.py:120 | 库模块里 print 到 stdout |
 | info | I202 | alang/server.py:419 | 已注明理由的静默忽略 |
 | info | I202 | alang/server.py:428 | 已注明理由的静默忽略 |

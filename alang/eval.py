@@ -37,12 +37,17 @@ def _ensure_path() -> Path:
     return root
 
 
+def _builtin_suites_dir() -> Path:
+    """随包分发的内置套件目录（pip 装完就有，用户无需准备）。"""
+    return Path(__file__).resolve().parent / "suites"
+
+
 def list_suites() -> list[str]:
-    """列出可用套件 id：评测中心的 suites/ 与当前目录 suites/ 合并去重。"""
+    """列出可用套件 id：内置（随包） + 评测中心 suites/ + 当前目录 suites/。"""
     found: set[str] = set()
-    for base in {_root(), Path.cwd()}:
+    for base in (_builtin_suites_dir(), _root() / "suites", Path.cwd() / "suites"):
         try:
-            found |= {p.parent.name for p in (base / "suites").glob("*/suite.json")}
+            found |= {p.parent.name for p in base.glob("*/suite.json")}
         except OSError:
             continue
     return sorted(found)
@@ -65,8 +70,8 @@ def resolve_suite_path(suite_ref: str | Path) -> Path:
         return p
     if p.is_dir() and (p / "suite.json").is_file():
         return p / "suite.json"
-    for base in (_root(), Path.cwd()):
-        cand = base / "suites" / str(suite_ref) / "suite.json"
+    for base in (_builtin_suites_dir(), _root() / "suites", Path.cwd() / "suites"):
+        cand = base / str(suite_ref) / "suite.json"
         if cand.is_file():
             return cand
     raise FileNotFoundError(

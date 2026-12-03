@@ -1,26 +1,26 @@
 {
   "generated_at": "2026-12-03",
   "scanned_files": 38,
-  "score": 67.55,
+  "score": 67.4,
   "correctness": 100.0,
   "maintainability": 59.6,
   "grade": "D",
   "counts": {
     "error": 0,
     "warning": 31,
-    "info": 33
+    "info": 34
   },
   "by_code": {
-    "I201": 23,
+    "I201": 24,
     "I202": 10,
     "W104": 4,
     "W105": 9,
     "W106": 18
   },
   "totals": {
-    "lines": 11969,
-    "code_lines": 9915,
-    "funcs": 603,
+    "lines": 11990,
+    "code_lines": 9933,
+    "funcs": 604,
     "classes": 81
   },
   "worst_files": [
@@ -28,7 +28,7 @@
       "path": "alang/quality.py",
       "max_func_lines": 173,
       "max_branches": 76,
-      "lines": 465
+      "lines": 475
     },
     {
       "path": "tools/tracking/daily_report.py",
@@ -358,7 +358,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/eval.py",
-      "line": 131,
+      "line": 136,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -366,7 +366,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/eval.py",
-      "line": 135,
+      "line": 140,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -374,7 +374,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/eval.py",
-      "line": 161,
+      "line": 166,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -382,7 +382,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/eval.py",
-      "line": 165,
+      "line": 170,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -470,7 +470,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 434,
+      "line": 439,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -478,7 +478,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 436,
+      "line": 444,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -486,7 +486,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 440,
+      "line": 446,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -494,7 +494,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 443,
+      "line": 450,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -502,7 +502,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 451,
+      "line": 453,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -510,7 +510,15 @@
       "code": "I201",
       "level": "info",
       "path": "alang/quality.py",
-      "line": 457,
+      "line": 461,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 467,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
