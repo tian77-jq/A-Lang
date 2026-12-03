@@ -1,0 +1,25 @@
+# 统一行尾：避免 Windows/macOS/Linux 上的脚本因 CRLF/LF 出错
+* text=auto
+
+# shell 脚本与 macOS 双击入口必须 LF（bash 会把 \r 当成命令的一部分）
+*.sh        text eol=lf
+*.command   text eol=lf
+
+# Windows 批处理必须 CRLF（cmd.exe 的 goto/标签对 LF 敏感）
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+
+# Python / Markdown / HTML 保持 LF，减少跨平台 diff 噪声
+*.py        text eol=lf
+*.md        text eol=lf
+*.html      text eol=lf
+*.css       text eol=lf
+*.js        text eol=lf
+*.toml      text eol=lf
+
+# 二进制
+*.whl       binary
+*.tar.gz    binary
+*.png       binary
+*.pdf       binary
+*.safetensors binary
