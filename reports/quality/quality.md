@@ -1,13 +1,13 @@
 # 代码质量体检报告（2026-12-03）
 
-**评分 67.4 / 100（D 级）**　扫描 38 个文件、9933 行代码
+**评分 67.4 / 100（D 级）**　扫描 39 个文件、10217 行代码
 
-拆开看：**正确性 100.0 / 100**（error 级，影响能否安装运行）、**可维护性 59.6 / 100**（warning 级，技术债）。
+拆开看：**正确性 100.0 / 100**（error 级，影响能否安装运行）、**可维护性 60.4 / 100**（warning 级，技术债）。
 
 | 级别 | 数量 | 含义 |
 |---|---|---|
 | error | 0 | 会导致运行/导入失败或语义错误，必须修 |
-| warning | 31 | 隐蔽 bug 或可维护性风险，建议修 |
+| warning | 30 | 隐蔽 bug 或可维护性风险，建议修 |
 | info | 34 | 风格/整洁度提示 |
 
 ## 问题分布
@@ -18,7 +18,7 @@
 | I202 | 10 |
 | W104 | 4 |
 | W105 | 9 |
-| W106 | 18 |
+| W106 | 17 |
 
 ## 最长的函数所在文件
 
@@ -43,7 +43,6 @@
 | warning | W104 | alang/compare.py:168 | 函数 compare 过长（101 行 > 80） |
 | warning | W105 | alang/compare.py:168 | 函数 compare 分支过多（26 > 18） |
 | warning | W105 | alang/config.py:109 | 函数 resolve_diagnose 分支过多（31 > 18） |
-| warning | W106 | alang/leaderboard.py:308 | 行过长（122 列 > 120） |
 | warning | W105 | alang/nl.py:340 | 函数 run 分支过多（20 > 18） |
 | warning | W104 | alang/quality.py:227 | 函数 check_file 过长（173 行 > 80） |
 | warning | W105 | alang/quality.py:227 | 函数 check_file 分支过多（76 > 18） |
@@ -78,9 +77,9 @@
 | info | I201 | alang/eval.py:170 | 库模块里 print 到 stdout |
 | info | I201 | alang/graph.py:109 | 库模块里 print 到 stdout |
 | info | I202 | alang/intent_model.py:119 | 已注明理由的静默忽略 |
-| info | I201 | alang/leaderboard.py:208 | 库模块里 print 到 stdout |
-| info | I201 | alang/leaderboard.py:327 | 库模块里 print 到 stdout |
-| info | I202 | alang/mcp_client.py:322 | 已注明理由的静默忽略 |
+| info | I201 | alang/leaderboard.py:228 | 库模块里 print 到 stdout |
+| info | I201 | alang/leaderboard.py:390 | 库模块里 print 到 stdout |
+| info | I202 | alang/mcp_client.py:330 | 已注明理由的静默忽略 |
 | info | I201 | alang/modelcard.py:78 | 库模块里 print 到 stdout |
 | info | I202 | alang/nl.py:224 | 已注明理由的静默忽略 |
 | info | I201 | alang/press.py:137 | 库模块里 print 到 stdout |

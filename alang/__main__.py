@@ -178,6 +178,47 @@ def _cmd_verify_code(args: argparse.Namespace) -> int:
     return 0 if rep.ran else 1
 
 
+def _cmd_assertions(args: argparse.Namespace) -> int:
+    """列出预设、或评估一套断言的强度（能不能支撑「质量」结论）。"""
+    import json as _json
+
+    from .assertions import ASSERTION_PRESETS, TIER_CAP, classify, preset
+
+    if args.expect:
+        try:
+            expect = _json.loads(args.expect)
+        except _json.JSONDecodeError as exc:
+            print("断言不是合法 JSON：", exc)
+            return 2
+        if not isinstance(expect, dict):
+            print("断言必须是 JSON 对象，例如 {\"no_error\": true}")
+            return 2
+        cov = classify(expect)
+        print("断言强度：%s（封顶 %.0f 分）" % (cov.label, cov.cap))
+        print("结论：%s" % cov.verdict)
+        print("质量结论：%s" % ("可对外宣称" if cov.quality_claimed else "不成立"))
+        print("建议：%s" % cov.advice)
+        return 0 if cov.quality_claimed else 1
+
+    if args.preset:
+        try:
+            print(_json.dumps(preset(args.preset), ensure_ascii=False, indent=2))
+        except KeyError as exc:
+            print(exc)
+            return 2
+        return 0
+
+    print("断言强度档位（分数封顶）：")
+    for tier in ("strong", "medium", "weak", "none"):
+        print("  %-7s %.0f 分" % (tier, TIER_CAP[tier]))
+    print()
+    print("内置预设（直接传给 Leaderboard(expect=...) 或 alang leaderboard --preset）：")
+    for name, exp in ASSERTION_PRESETS.items():
+        cov = classify(exp)
+        print("  %-14s %-6s %s" % (name, cov.tier, _json.dumps(exp, ensure_ascii=False)))
+    return 0
+
+
 def _cmd_leaderboard(args: argparse.Namespace) -> int:
     import json as _json
     from pathlib import Path
@@ -192,6 +233,14 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
             print("题集文件是空的：", args.questions)
             return 2
     expect = _json.loads(args.expect) if args.expect else None
+    if getattr(args, "preset", None):
+        from .assertions import preset as _preset
+        try:
+            expect = _preset(args.preset)
+        except KeyError as exc:
+            print(exc)
+            return 2
+        print("使用断言预设 %r：%s" % (args.preset, _json.dumps(expect, ensure_ascii=False)))
 
     labels = args.label or []
     if labels and len(labels) != len(args.target):
@@ -402,6 +451,8 @@ def _add_eval_cmds(sub: Any) -> None:
     lb.add_argument("--questions", default=None, help="题集文件（每行一题；默认内置 5 题）")
     lb.add_argument("--expect", default=None,
                     help='全局断言 JSON，如 {"decision":"ANSWER","no_error":true}')
+    lb.add_argument("--preset", default=None,
+                    help="用内置强断言预设替代 --expect：qa_grounded / qa_cited / tool_flow / structure_only")
     lb.add_argument("--qps", type=float, default=20.0, help="目标 QPS（必须 > 0）")
     lb.add_argument("--duration", type=float, default=3.0, help="限速时长（秒）")
     lb.add_argument("--concurrency", type=int, default=1)
@@ -442,6 +493,12 @@ def _add_eval_cmds(sub: Any) -> None:
     ag.add_argument("--describe", default=None)
     ag.add_argument("--bench", action="store_true", help="跑一次检索算法对比")
     ag.set_defaults(func=_cmd_algos)
+
+    asrt = sub.add_parser("assertions", help="断言强度：查看预设 / 评估一套断言能否支撑质量结论")
+    asrt.add_argument("--preset", default=None,
+                      help="打印某个预设的 JSON（qa_grounded / qa_cited / tool_flow / structure_only）")
+    asrt.add_argument("--expect", default=None, help="评估这串断言 JSON 的强度")
+    asrt.set_defaults(func=_cmd_assertions)
 
     q = sub.add_parser("quality", help="代码质量体检（AST 静态分析）")
     q.add_argument("--path", action="append", default=None)

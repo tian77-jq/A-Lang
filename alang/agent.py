@@ -390,6 +390,7 @@ def load(spec: Any, **cfg: Any) -> Agent:
     """导入一个智能体。
 
     - load("mock")                → 内置演示 Agent
+    - load("http://host:port")    → 远端 ALP 服务（最短路径，直接可压测/评测）
     - load("cement_sales")        → 评测中心适配器（惰性接入 core/adapters）
     - load("adapters.x.y:Cls")    → 显式模块路径
     - load(callable_or_obj)       → 包任意 callable / 带 __call__ 的对象
@@ -413,11 +414,17 @@ def load(spec: Any, **cfg: Any) -> Agent:
                          describe=mk.describe, health=mk.health)
         return wrap(handler, name=name, version=version)
     if isinstance(spec, str):
-        if spec.strip().lower() in ("mock", "demo", "echo"):
+        text = spec.strip()
+        if text.lower() in ("mock", "demo", "echo"):
             return mock_agent(**cfg)
-        if spec.startswith(("mcp://", "mcp+stdio://")):
+        if text.startswith(("mcp://", "mcp+stdio://")):
             from .mcp_client import mcp_agent
-            return mcp_agent(spec, **cfg)
+            return mcp_agent(text, **cfg)
+        # 远端 ALP 端点：这是最短路径，不能掉进适配器分支去抛异常
+        if text.startswith(("http://", "https://")):
+            from .protocol import load_agent as _load_alp
+            allowed = {k: v for k, v in cfg.items() if k in ("name", "timeout")}
+            return _load_alp(text, **allowed)
         # 评测中心适配器（惰性）
         from ._bridge import adapter_agent
         return adapter_agent(spec)

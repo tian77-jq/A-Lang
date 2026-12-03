@@ -166,7 +166,15 @@ class HttpMcpClient:
                 raw = r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             raise McpError("HTTP %s" % e.code) from e
-        return json.loads(raw)
+        # 通知（notifications/initialized 等）按 MCP 规范回 202 Accepted + **空正文**。
+        # 之前这里无条件 json.loads(raw)，遇到合规服务器就炸 "Expecting value"，
+        # 表现为「MCP HTTP 连不上」，其实是客户端不认空响应。
+        if not raw.strip():
+            return {}
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise McpError("响应不是合法 JSON: %r" % raw[:120]) from exc
 
     def _read_sse_stream(self, r: Any) -> dict[str, Any]:
         """真正的流式边收边解析：逐块读取，每结算一个事件立即返回，不整读。"""
@@ -350,6 +358,43 @@ def _pick_tool(tools: list[dict[str, Any]], tool: str | None) -> str:
     return names[0]
 
 
+#: 常见「把用户问题塞进去」的参数名，按优先级排列。
+#: MCP 没有规定工具参数必须叫 question，写死会导致 query/expression/prompt 类工具全部报参数缺失。
+_ARG_CANDIDATES = ("question", "query", "prompt", "text", "input", "message",
+                   "q", "content", "sentence", "keyword", "keywords")
+
+
+def _tool_schema(tools: list[dict[str, Any]], name: str) -> dict[str, Any]:
+    for t in tools:
+        if t.get("name") == name:
+            return t.get("inputSchema") or t.get("input_schema") or {}
+    return {}
+
+
+def _pick_arg(tools: list[dict[str, Any]], tool_name: str,
+              override: str | None = None) -> str:
+    """按工具 inputSchema 推断承载问题文本的参数名。
+
+    顺序：显式 override → 常见命名 → 唯一 required → 唯一 property → 第一个 property。
+    全都推断不出来才退回 "question"（并保留旧行为）。
+    """
+    if override:
+        return override
+    schema = _tool_schema(tools, tool_name)
+    props = schema.get("properties") or {}
+    if not props:
+        return "question"
+    for cand in _ARG_CANDIDATES:
+        if cand in props:
+            return cand
+    required = [r for r in (schema.get("required") or []) if r in props]
+    if len(required) == 1:
+        return required[0]
+    if len(props) == 1:
+        return next(iter(props))
+    return next(iter(props))
+
+
 def _content_text(content: list[dict[str, Any]]) -> str:
     parts = []
     for c in content or []:
@@ -397,18 +442,23 @@ def mcp_agent(spec: Any, **cfg: Any) -> Agent:
     client.connect()
     tools = client.tools
     tool_name = _pick_tool(tools, tool)
+    arg_name = _pick_arg(tools, tool_name,
+                         override=str(conf.get("arg") or cfg.get("arg") or "") or None)
     name = _server_name(client, conf)
     version = str(conf.get("version") or cfg.get("version") or "0.0.0")
 
     def backend(question: str, turns: list[str] | None = None,
                 session: str | None = None, **kw: Any) -> Answer:
-        content = client.call_tool(tool_name, {"question": question})
+        # 参数名按 schema 推断，不再写死 question：query/expression/prompt 类工具也能直接用
+        content = client.call_tool(tool_name, {arg_name: question})
         return Answer(text=_content_text(content), decision="ANSWER",
-                      raw={"mcp_tool": tool_name, "mcp_content": content})
+                      raw={"mcp_tool": tool_name, "mcp_arg": arg_name,
+                           "mcp_content": content})
 
     def describe() -> dict[str, Any]:
         return {"transport": transport, "server_info": client.server_info,
-                "tools": [t.get("name") for t in tools]}
+                "tools": [t.get("name") for t in tools],
+                "tool": tool_name, "arg": arg_name}
 
     def health() -> dict[str, Any]:
         return {"ok": True, "transport": transport, "n_tools": len(tools)}

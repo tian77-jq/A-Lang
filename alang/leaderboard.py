@@ -21,11 +21,21 @@
     有断言时：base = 0.5×通过率 + 0.3×延迟分 + 0.2
     无断言时：base = 0.5 + 0.5×延迟分            # 稳 5 快 5；没断言就不假装有通过率
     score    = 100 × base × (1 − 错误率)²        # 错误率平方惩罚：全错即 0 分
+    score    = min(score, 断言强度封顶)          # 证据不足就不给满分
     延迟分   = (本场最大 P95 − 该后端 P95) / (最大 − 最小)   # 最快 1 分、最慢 0 分
                亚毫秒或 5% 以内的差异视为调度噪声，全记 1 分（不让抖动决定名次）
 
 错误率用乘法而不是减法，是为了避免「秒崩的服务因为延迟极低反而排前面」这种荒谬结果：
 一个永远报错的智能体，得分必须是 0，而不是靠"快"拿到及格分。
+
+**封顶项**是 v0.18.1 加的，原因是一次真实翻车：只设 `decision=ANSWER + no_error`
+时，一个满口编造「1374 年、准确率 98.6%」的幻觉型智能体拿到了 100.00 分排第一，
+而老老实实按规则回答的客服只排第四。公式没错，是**证据不足却给了满分**。
+现在断言分四档（见 alang/assertions.py）：
+
+    强（引用/工具轨迹）封顶 100 · 中（内容断言）88 · 弱（结构断言）72 · 无断言 55
+
+弱断言下榜面会直接写「性能榜，不能当质量榜」，JSON 里 `quality_claimed=false`。
 
 排名按 score 降序；同分先看 P95（快者靠前），再按名字排序，保证结果稳定可复现。
 """
@@ -39,6 +49,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import report as _report
+from .assertions import Coverage, classify
 
 # 没给题集时的默认 5 题（覆盖问答 / 比较 / 压测三类典型指令）
 DEFAULT_QUESTIONS = [
@@ -70,6 +81,10 @@ class LeaderRow:
     output_tokens: int = 0
     cost: float | None = None
     score: float = 0.0
+    score_raw: float = 0.0
+    score_cap: float = 100.0
+    assertion_tier: str = "none"
+    quality_claimed: bool = False
     rank: int = 0
     notes: list[str] = field(default_factory=list)
 
@@ -110,6 +125,9 @@ class LeaderRow:
     def to_dict(self) -> dict[str, Any]:
         return {"rank": self.rank, "name": self.name, "version": self.version,
                 "capabilities": self.capabilities, "score": self.score,
+                "score_raw": self.score_raw, "score_cap": self.score_cap,
+                "assertion_tier": self.assertion_tier,
+                "quality_claimed": self.quality_claimed,
                 "pass_rate": self.pass_rate if self.asserted else None,
                 "error_rate": self.error_rate, "actual_qps": self.actual_qps,
                 "mean_ms": self.mean_ms, "p50_ms": self.p50_ms, "p95_ms": self.p95_ms,
@@ -150,6 +168,8 @@ class Leaderboard:
         if qps <= 0:
             raise ValueError("qps 必须 > 0（不想限速就填大值，例如 1000）")
         self.expect = dict(expect) if expect else None
+        # 断言强度决定分数上限与「能不能宣称质量」，在构造时就固定，避免中途被改
+        self.coverage: Coverage = classify(self.expect)
         self.qps = float(qps)
         self.duration = duration
         self.concurrency = int(concurrency)
@@ -217,7 +237,18 @@ class Leaderboard:
         for r in rows:
             # min-max 归一化：最快者 1 分、最慢者 0 分；全场同速/差异在噪声内一律记 1 分
             lat_score = 1.0 if tied else max(0.0, (hi - r.p95_ms) / span)
-            r.score = _score(r.pass_rate, lat_score, r.error_rate, r.asserted)
+            raw = _score(r.pass_rate, lat_score, r.error_rate, r.asserted)
+            r.score_raw = raw
+            r.score_cap = self.coverage.cap
+            r.assertion_tier = self.coverage.tier
+            r.quality_claimed = self.coverage.quality_claimed
+            # 证据不足就不给满分：封顶限制的是结论强度，不是惩罚被测者
+            r.score = round(min(raw, self.coverage.cap), 2)
+            if r.score < raw - 1e-9:
+                r.notes.append("断言强度=%s，得分由 %.2f 封顶至 %.2f"
+                               % (self.coverage.tier, raw, r.score))
+                if self.coverage.tier == "weak":
+                    r.notes.append("弱断言不检查内容出处：幻觉型同样可通过，本分不代表答案正确")
 
         rows.sort(key=lambda r: (-r.score, r.p95_ms, r.name))
         for i, r in enumerate(rows, 1):
@@ -232,21 +263,30 @@ class Leaderboard:
         return self.rows[0] if self.rows else None
 
     def to_dict(self) -> dict[str, Any]:
+        base_formula = ("100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2" if self.expect
+                        else "100*(0.5 + 0.5*latency)*(1-error_rate)^2")
         return {"protocol": "alp/1",
                 "questions": self.questions,
                 "qps": self.qps, "duration": self.duration,
                 "concurrency": self.concurrency,
                 "warmup": self.warmup,
                 "expect": self.expect,
+                "assertions": self.coverage.to_dict(),
                 "started_at": self.started_at, "finished_at": self.finished_at,
-                "scoring": ("100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2" if self.expect
-                            else "100*(0.5 + 0.5*latency)*(1-error_rate)^2"),
+                "scoring": base_formula + "；断言强度=%s，得分封顶 %.0f"
+                           % (self.coverage.tier, self.coverage.cap),
                 "rows": [r.to_dict() for r in self.rows]}
 
     def to_markdown(self) -> str:
         if not self.rows:
             return "排行榜：还没有成绩（先 run()）"
         L = ["# 智能体排行榜 · %d 位参赛 · %d 道题" % (len(self.rows), len(self.questions)), ""]
+        if not self.coverage.quality_claimed:
+            L.append("> ⚠ **%s** —— %s" % (self.coverage.label, self.coverage.verdict))
+            L.append(">")
+            L.append("> %s（本题集得分封顶 %.0f 分）" % (self.coverage.advice,
+                                                       self.coverage.cap))
+            L.append("")
         L.append("| # | 智能体 | 版本 | 得分 | 通过率 | 实际QPS | 平均/P50/P95 (ms) | 错误率 |"
                  + (" Token |" if any(r.total_tokens for r in self.rows) else ""))
         L.append("|---|---|---|---|---|---|---|---|"
@@ -262,13 +302,24 @@ class Leaderboard:
         w = self.winner
         if w:
             L.append("")
-            L.append("🏆 榜首：**%s**（得分 %.2f，P95 %.1f ms%s）"
-                     % (w.name, w.score, w.p95_ms,
+            L.append("%s：**%s**（得分 %.2f，P95 %.1f ms%s）"
+                     % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
+                        w.name, w.score, w.p95_ms,
                         "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
+            if w.asserted and w.pass_rate == 0.0:
+                L.append("")
+                L.append("> 全员都没有通过断言：榜首只是相对最优，不代表达标。")
+            if not self.coverage.quality_claimed:
+                L.append("")
+                L.append("> 注意：这是**性能榜首，不是质量榜首**。当前断言不检查答案是否有出处，"
+                         "一个自信编造的智能体同样能拿这个位置。要做质量结论，请换强断言"
+                         "（`alang assertions --preset qa_grounded`）。")
             L.append("")
-            L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分），延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）。"
+            L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分），延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
+                     "最终得分按断言强度封顶（%s → %.0f 分）。"
                      % ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
-                        else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）"))
+                        else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）",
+                        self.coverage.tier, self.coverage.cap))
         return "\n".join(L)
 
     def to_html(self, title: str | None = None) -> str:
@@ -294,18 +345,30 @@ class Leaderboard:
         w = self.winner
         head = _report._cards(cards)
         table = _report._table(headers, rows, num_cols={0, 3, 5, 7})
+        warn = ""
+        if not self.coverage.quality_claimed:
+            warn = ('<div class="warn" style="margin:12px 0;padding:10px 14px;'
+                    'border-left:4px solid #d97706;background:#fffbeb;color:#7c2d12;'
+                    'border-radius:6px;font-size:13px;line-height:1.6">'
+                    '⚠ <b>%s</b> —— %s<br>%s（本题集得分封顶 %.0f 分）</div>'
+                    % (_report.esc(self.coverage.label), _report.esc(self.coverage.verdict),
+                       _report.esc(self.coverage.advice), self.coverage.cap))
         win = ""
         if w:
-            win = ('<div class="winner">🏆 榜首：<b>%s</b>（得分 %.2f，P95 %.1f ms%s）</div>'
-                   % (_report.esc(w.name), w.score, w.p95_ms,
+            win = ('<div class="winner">%s：<b>%s</b>（得分 %.2f，P95 %.1f ms%s）</div>'
+                   % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
+                      _report.esc(w.name), w.score, w.p95_ms,
                       "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
-        caps = [s for s in (head, table, win) if s]
+        caps = [s for s in (head, warn, table, win) if s]
         note = ("打分：100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
                 else "打分：100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）")
         return _report._page(title or "智能体排行榜",
                              "%d 位参赛 · %d 道题 · 目标 %g QPS" % (
                                  len(self.rows), len(self.questions), self.qps),
-                             caps, footer_note=note + "；错误率作平方惩罚（全错即 0 分），延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）。")
+                             caps, footer_note=note + "；错误率作平方惩罚（全错即 0 分），"
+                             "延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
+                             "最终得分按断言强度封顶（%s → %.0f 分）。"
+                             % (self.coverage.tier, self.coverage.cap))
 
     def save(self, path: str | Path, title: str | None = None) -> Path:
         """按扩展名导出：.html → 榜单页；.json → 机器可读；.md → Markdown。"""

@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.18.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.18.1-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.0-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.1-success" alt="release"></a>
 </p>
 
 ---
@@ -76,6 +76,33 @@ alang pipeline --agent http://127.0.0.1:8800 --qps 50 --duration 5
 | **Code quality self-check** | `alang quality --md q.md` | AST audit (unused imports, silent excepts, long functions, heavy imports) with correctness / maintainability split |
 | **Isolated config** | `ALANG_HOME` env var | tests and CI never read a developer's real API key |
 
+### New in v0.18.1 — a leaderboard that cannot crown a hallucination
+
+Measured, not assumed: with the usual `decision=ANSWER + no_error` assertion, an agent that
+confidently invented "the year 1374, accuracy 98.6%" scored **100.00 and took first place**,
+while the rule-following support agent came fourth. The formula was fine; the *evidence* was too weak
+to justify a perfect score.
+
+Scores are now capped by assertion strength, and the board says which question it actually answers:
+
+| Assertion tier | Evidence | Cap | Board verdict |
+|---|---|---|---|
+| **strong** | citations (`has_citation`, `citations_gte`) or tool trace (`tool_called`, `tool_arg`) | 100 | quality board |
+| **medium** | content (`contains`, `text`, `regex`) | 88 | correctness board, no provenance |
+| **weak** | structure only (`decision`, `no_error`, `latency_lt`) | 72 | performance board — hallucination passes too |
+| **none** | no assertions | 55 | performance board |
+
+```bash
+alang leaderboard --target http://a --target http://b --preset qa_grounded
+alang assertions --expect '{"no_error":true}'   # exit 1: this cannot support a quality claim
+```
+
+JSON carries `assertions.tier`, `assertions.quality_claimed` and per-row `score_raw` / `score_cap`,
+so CI can gate on it. Also fixed in this release: `load("http://host:port")` crashed instead of
+routing to the ALP client; MCP servers replying `202 + empty body` to notifications broke the
+HTTP transport; and MCP tool arguments were hard-coded to `question`, so `query`/`expression`
+tools failed with missing-argument errors (now inferred from each tool's `inputSchema`).
+
 ### What "no big-model gamble" means
 
 A-Lang never requires a specific LLM. A backend is one of:
@@ -89,7 +116,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 
 ---
 
-## ✨ Core features (v0.18.0)
+## ✨ Core features (v0.18.1)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
@@ -309,6 +336,7 @@ with virtual_env(agent, "prod-like") as env:
 | Native eval engine | `Suite`, `Case`, `CheckSpec`, `load_suite`, `save_suite`, `run_suite`, `judge`, `render_run_md` |
 | Full-chain pipeline | `run_pipeline`, `PipelineReport`, `stage_brain` / `stage_hands` / `stage_knowledge` / `stage_harness` / `stage_healing`, `rsi_search`, `retrieval_utility` |
 | ALP conformance | `conformance`, `conformance_markdown` |
+| Assertion strength | `classify_assertions`, `Coverage`, `ASSERTION_PRESETS`, `assertion_preset`, `TIER_CAP` |
 | Fast retrieval | `fast_retriever` |
 | Workbench | `python -m alang serve` (or `from alang.server import serve`) |
 
@@ -359,6 +387,9 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
   (brain → hands → knowledge → harness → healing → RSI) · ALP v1 spec frozen + 12-point
   conformance · 23-algorithm catalog with stage tags & retrieval benchmark · `alang quality`
   AST self-audit · `ALANG_HOME` config isolation
+- [x] **v0.18.1** — assertion-strength tiers with score caps (weak assertions can no longer
+  crown a hallucination) · `alang assertions` · `--preset` · `load(url)` routing ·
+  MCP `202` empty-body notifications · MCP tool args inferred from `inputSchema`
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---

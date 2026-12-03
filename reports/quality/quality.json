@@ -1,13 +1,13 @@
 {
   "generated_at": "2026-12-03",
-  "scanned_files": 38,
+  "scanned_files": 39,
   "score": 67.4,
   "correctness": 100.0,
-  "maintainability": 59.6,
+  "maintainability": 60.4,
   "grade": "D",
   "counts": {
     "error": 0,
-    "warning": 31,
+    "warning": 30,
     "info": 34
   },
   "by_code": {
@@ -15,13 +15,13 @@
     "I202": 10,
     "W104": 4,
     "W105": 9,
-    "W106": 18
+    "W106": 17
   },
   "totals": {
-    "lines": 11990,
-    "code_lines": 9933,
-    "funcs": 604,
-    "classes": 81
+    "lines": 12353,
+    "code_lines": 10217,
+    "funcs": 615,
+    "classes": 82
   },
   "worst_files": [
     {
@@ -121,14 +121,6 @@
       "line": 109,
       "message": "函数 resolve_diagnose 分支过多（31 > 18）",
       "hint": "抽小函数或查表"
-    },
-    {
-      "code": "W106",
-      "level": "warning",
-      "path": "alang/leaderboard.py",
-      "line": 308,
-      "message": "行过长（122 列 > 120）",
-      "hint": "拆行或用括号换行"
     },
     {
       "code": "W105",
@@ -406,7 +398,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/leaderboard.py",
-      "line": 208,
+      "line": 228,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -414,7 +406,7 @@
       "code": "I201",
       "level": "info",
       "path": "alang/leaderboard.py",
-      "line": 327,
+      "line": 390,
       "message": "库模块里 print 到 stdout",
       "hint": "改用返回报告对象"
     },
@@ -422,7 +414,7 @@
       "code": "I202",
       "level": "info",
       "path": "alang/mcp_client.py",
-      "line": 322,
+      "line": 330,
       "message": "已注明理由的静默忽略",
       "hint": "保持注释与理由同步"
     },
