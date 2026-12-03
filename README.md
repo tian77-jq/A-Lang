@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.17.2-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.17.3-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.17.2-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.17.3-success" alt="release"></a>
 </p>
 
 ---
@@ -37,7 +37,7 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 
 ---
 
-## ✨ Core features (v0.17.2)
+## ✨ Core features (v0.17.3)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
@@ -132,13 +132,37 @@ A full competitive mapping lives in [`docs/A_LANG_COMPETITIVE.md`](docs/A_LANG_C
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 
 # 方式二：GitHub Release 直装（离线 / 内网 / 不想走镜像时用这个）
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.2/alang_dsl-0.17.2-py3-none-any.whl
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3-py3-none-any.whl
 
 # 方式三：源码包安装
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.2/alang_dsl-0.17.2.tar.gz
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3.tar.gz
 ```
 
 > 不需要 pip 也能跑：下载源码包解压后直接 `python -m alang serve`（纯标准库，无第三方依赖）。
+
+### 一行装好 + 双击启动（面向非命令行用户）
+
+```bash
+# macOS / Linux / WSL / Git Bash
+bash scripts/install.sh            # 装完并校验；加 --studio 装完直接启动
+```
+
+```bat
+:: Windows：双击 install.cmd，或命令行执行
+scripts\install.cmd                :: 装完并校验；加 /studio 装完直接启动
+```
+
+装好之后有三种启动方式，任选其一：
+
+| 方式 | 命令 | 适用 |
+|---|---|---|
+| 应用入口 | `alang-studio` | 装完即用，端口被占会自动顺延并提示 |
+| 模块入口 | `python -m alang serve` | 不想依赖 PATH 时最稳 |
+| 双击启动 | Windows 双击 `A-Lang-Studio.cmd`；macOS 双击 `A-Lang-Studio.command` | 完全不用碰命令行 |
+
+> `install.cmd` 的提示语是英文——不是偷懒：cmd.exe 按系统 OEM 代码页解析批处理文件，
+> 批处理里写 UTF-8 中文会破坏命令解析（实测会报「不是内部或外部命令」）。中文说明放在
+> README 与 `install.sh` 里，功能两者完全一致。
 
 ```python
 import alang

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alang-dsl"
-version = "0.17.2"
+version = "0.17.3"
 description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -52,6 +52,12 @@ qr = ["qrcode>=7.4"]
 Homepage = "https://github.com/tian77-jq/A-Lang"
 Repository = "https://github.com/tian77-jq/A-Lang"
 Issues = "https://github.com/tian77-jq/A-Lang/issues"
+Changelog = "https://github.com/tian77-jq/A-Lang/releases"
+
+# 安装后可用的命令（pip 会生成对应可执行脚本）
+[project.scripts]
+alang = "alang.__main__:main"
+alang-studio = "alang.launcher:main"
 
 [tool.setuptools]
 packages = ["alang"]
