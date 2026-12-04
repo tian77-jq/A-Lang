@@ -65,7 +65,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.18.3"
+__version__ = "0.18.4"
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",

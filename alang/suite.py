@@ -312,36 +312,75 @@ def judge(spec: CheckSpec, ctx: dict[str, Any]) -> dict[str, Any]:
             "actual": actual, "skipped": False, "detail": spec.detail}
 
 
+def _threshold(spec: CheckSpec) -> Any:
+    """断言的判定阈值：显式 expect 优先，否则取 value。"""
+    return spec.expect if spec.expect is not None else spec.value
+
+
+def _cmp_equals(spec: CheckSpec, actual: Any) -> bool:
+    return actual == spec.expect
+
+
+def _cmp_contains(spec: CheckSpec, actual: Any) -> bool:
+    return str(spec.expect) in str(actual)
+
+
+def _cmp_not_contains(spec: CheckSpec, actual: Any) -> bool:
+    return str(spec.expect) not in str(actual)
+
+
+def _cmp_truthy(spec: CheckSpec, actual: Any) -> bool:
+    return bool(actual)
+
+
+def _cmp_is_null(spec: CheckSpec, actual: Any) -> bool:
+    return actual is None or actual == ""
+
+
+def _cmp_exists(spec: CheckSpec, actual: Any) -> bool:
+    return actual is not _MISSING
+
+
+def _cmp_len_gte(spec: CheckSpec, actual: Any) -> bool:
+    try:
+        return len(actual) >= int(_threshold(spec))
+    except (TypeError, ValueError):
+        return False
+
+
+def _cmp_lte(spec: CheckSpec, actual: Any) -> bool:
+    n, limit = _num(actual), _num(_threshold(spec))
+    return n is not None and limit is not None and n <= limit
+
+
+def _cmp_gte(spec: CheckSpec, actual: Any) -> bool:
+    n, limit = _num(actual), _num(_threshold(spec))
+    return n is not None and limit is not None and n >= limit
+
+
+def _cmp_regex(spec: CheckSpec, actual: Any) -> bool:
+    pat = spec.pattern or str(spec.expect or "")
+    return re.search(pat, str(actual)) is not None
+
+
+# 断言类型 → 判定函数。加新类型只需注册一行，不用再改比较器的 if 链。
+_COMPARATORS = {
+    "equals": _cmp_equals,
+    "contains": _cmp_contains,
+    "not_contains": _cmp_not_contains,
+    "truthy": _cmp_truthy,
+    "is_null": _cmp_is_null,
+    "exists": _cmp_exists,
+    "len_gte": _cmp_len_gte,
+    "lte": _cmp_lte,
+    "gte": _cmp_gte,
+    "regex": _cmp_regex,
+}
+
+
 def _compare(spec: CheckSpec, actual: Any) -> bool:
-    t = spec.type
-    if t == "equals":
-        return actual == spec.expect
-    if t == "contains":
-        return str(spec.expect) in str(actual)
-    if t == "not_contains":
-        return str(spec.expect) not in str(actual)
-    if t == "truthy":
-        return bool(actual)
-    if t == "is_null":
-        return actual is None or actual == ""
-    if t == "exists":
-        return actual is not _MISSING
-    if t == "len_gte":
-        try:
-            return len(actual) >= int(spec.expect if spec.expect is not None
-                                      else spec.value)
-        except TypeError:
-            return False
-    if t == "lte":
-        return _num(actual) is not None and _num(actual) <= _num(
-            spec.expect if spec.expect is not None else spec.value)
-    if t == "gte":
-        return _num(actual) is not None and _num(actual) >= _num(
-            spec.expect if spec.expect is not None else spec.value)
-    if t == "regex":
-        pat = spec.pattern or str(spec.expect or "")
-        return re.search(pat, str(actual)) is not None
-    return False
+    fn = _COMPARATORS.get(spec.type)
+    return bool(fn(spec, actual)) if fn else False
 
 
 def _num(v: Any) -> float | None:

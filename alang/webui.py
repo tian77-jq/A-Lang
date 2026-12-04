@@ -219,8 +219,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <p class="muted">输入一句评测指令，识别为 compare / press / chunk / kb_eval / eval / diagnose / list。</p>
       <textarea id="it-text" style="min-height:64px">帮我比较 langgraph 和 llamaindex 谁更快</textarea>
       <div class="row">
-        <label>本地基座路径(留空=启发式/云) <input id="it-model" style="width:280px" placeholder="D:/llm-finetune/models/Qwen3-0.6B"></label>
-        <label>LoRA 适配器(可选) <input id="it-adapter" style="width:280px" placeholder="D:/llm-finetune/out/alang-intent-0.6b-v1"></label>
+        <label>本地基座路径(留空=启发式/云)
+          <input id="it-model" style="width:280px"
+                 placeholder="D:/llm-finetune/models/Qwen3-0.6B"></label>
+        <label>LoRA 适配器(可选)
+          <input id="it-adapter" style="width:280px"
+                 placeholder="D:/llm-finetune/out/alang-intent-0.6b-v1"></label>
       </div>
       <p class="muted">留空基座路径时走「云 API（若已配置）→ 启发式」；填了路径则优先用本地微调小模型。结果会如实标注后端来源。</p>
       <p><button id="run-it">识别意图</button><span class="spinner" id="spin-it">运行中…</span></p>
@@ -248,9 +252,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <section id="panel-diagnose" class="panel">
     <div class="card">
       <h2>② 排错诊断 —— trace → 故障类别 / 根因 / 最小修复建议</h2>
-      <p class="muted">留空则诊断当前工作台进程已积累的 trace（通常为空，会给出「未发现 ERROR span」的提示）；也可把 span JSON 数组粘贴到下面的输入框，例如 [{"name":"tool.call","status":{"code":"ERROR","message":"timeout"}}]。诊断按 6 域分类：TOOL / CTX / ORCH / IO / SAFE / PERF。</p>
+      <p class="muted">留空则诊断当前工作台进程已积累的 trace（通常为空，会给出
+        「未发现 ERROR span」的提示）；也可把 span JSON 数组粘贴到下面的输入框，例如
+        [{"name":"tool.call","status":{"code":"ERROR","message":"timeout"}}]。
+        诊断按 6 域分类：TOOL / CTX / ORCH / IO / SAFE / PERF。</p>
       <p class="muted">span JSON（数组，或含 spans 数组的对象；可留空）</p>
-      <textarea id="dg-spans" placeholder='[{"name":"tool.call","status":{"code":"ERROR","message":"timeout"}}]'></textarea>
+      <textarea id="dg-spans" placeholder='[{"name":"tool.call","status":{"code":"ERROR"}}]'></textarea>
       <p><button id="run-dg">诊断当前 trace</button><span class="spinner" id="spin-dg">运行中…</span></p>
     </div>
   </section>
@@ -268,18 +275,23 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <script>
 function q(id){ return document.getElementById(id); }
 async function jget(url){ const r=await fetch(url); return r.json(); }
-async function jpost(url,body){ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return r.json(); }
+async function jpost(url, body){
+  const r = await fetch(url, {method:'POST',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  return r.json();
+}
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 
+function cell(v){
+  return typeof v==='number' ? (Math.round(v*1000)/1000) : v;
+}
 function renderTable(arr){
   if(!arr || !arr.length) return '<p class="muted">无结果</p>';
-  const cols = Object.keys(arr[0]);
+  const cols = Object.keys(arr[0]).filter(c=>c!=='_win');
   let h = '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>';
-  h += arr.map(r=>'<tr>'+cols.map(c=>{
-    let v = r[c];
-    if(typeof v==='number') v = (Math.round(v*1000)/1000);
-    return '<td>'+esc(v)+'</td>'; }).join('')+'</tr>').join('');
+  h += arr.map(r=>'<tr class="'+(r._win?'win':'')+'">'
+    + cols.map(c=>'<td>'+esc(cell(r[c]))+'</td>').join('')+'</tr>').join('');
   return h+'</tbody></table>';
 }
 function renderDict(d){
@@ -309,15 +321,16 @@ function showResult(paradigm, data){
   } else if(paradigm==='chunking'){
     html += '<div class="card"><h2>结果 · 切片评测</h2>'+renderTable(data.report)+'</div>';
   } else if(paradigm==='compare'){
-    const rows = data.report.rows.map(r=>{
-      const isWin = data.report.winner && r.name===data.report.winner.name;
-      return {后端:r.name, 版本:r.version, 通过率:(r.pass_rate*100).toFixed(1)+'%', 平均延迟:r.mean_ms, P95:r.p95_ms, 错误率:(r.error_rate*100).toFixed(1)+'%', token:r.total_tokens, QPS:r.actual_qps, _win:isWin};
-    });
-    html += '<div class="card"><h2>结果 · 框架对比（'+esc(data.report.mode)+'）</h2>';
-    html += '<table><thead><tr>'+Object.keys(rows[0]).filter(c=>c!=='_win').map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>';
-    html += rows.map(r=>'<tr class="'+(r._win?'win':'')+'">'+Object.keys(r).filter(c=>c!=='_win').map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('');
-    html += '</tbody></table>';
-    if(data.report.winner) html += '<p class="okbox">胜出：'+esc(data.report.winner.name)+'</p>';
+    const rep = data.report;
+    const rows = rep.rows.map(r=>({
+      后端:r.name, 版本:r.version, 通过率:(r.pass_rate*100).toFixed(1)+'%',
+      平均延迟:r.mean_ms, P95:r.p95_ms, 错误率:(r.error_rate*100).toFixed(1)+'%',
+      token:r.total_tokens, QPS:r.actual_qps,
+      _win:!!rep.winner && r.name===rep.winner.name
+    }));
+    html += '<div class="card"><h2>结果 · 框架对比（'+esc(rep.mode)+'）</h2>';
+    html += renderTable(rows);
+    if(rep.winner) html += '<p class="okbox">胜出：'+esc(rep.winner.name)+'</p>';
     html += '</div>';
   } else if(paradigm==='press'){
     html += '<div class="card"><h2>结果 · 并发压测</h2>'+renderMetrics(data.report)+'</div>';
@@ -331,31 +344,37 @@ function showResult(paradigm, data){
     html += '<p class="muted">目标：'+esc((r.targets||[]).join(', ')||'（无）')+' · 后端来源：<b>'+esc(r.source)+'</b></p>';
     html += '</div>';
   } else if(paradigm==='leaderboard'){
-    const rows = (data.report.rows||[]).map(r=>({
+    const rep = data.report;
+    const rows = (rep.rows||[]).map(r=>({
       名次:r.rank, 名称:r.name, 得分:r.score,
       通过率:(r.pass_rate==null?'—':(r.pass_rate*100).toFixed(1)+'%'),
       平均延迟:r.mean_ms, P95:r.p95_ms, 错误率:(r.error_rate*100).toFixed(1)+'%',
-      QPS:r.actual_qps, _win:!!data.report.winner && r.name===data.report.winner.name
+      QPS:r.actual_qps, _win:!!rep.winner && r.name===rep.winner.name
     }));
     html += '<div class="card"><h2>结果 · 排行榜</h2>';
     if(rows.length){
-      html += '<table><thead><tr>'+Object.keys(rows[0]).filter(c=>c!=='_win').map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>';
-      html += rows.map(r=>'<tr class="'+(r._win?'win':'')+'">'+Object.keys(r).filter(c=>c!=='_win').map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('');
-      html += '</tbody></table>';
-      if(data.report.winner) html += '<p class="okbox">🏆 榜首：'+esc(data.report.winner.name)+'（得分 '+esc(data.report.winner.score)+'）</p>';
+      html += renderTable(rows);
+      if(rep.winner){
+        html += '<p class="okbox">🏆 榜首：'+esc(rep.winner.name)
+          +'（得分 '+esc(rep.winner.score)+'）</p>';
+      }
     } else { html += '<p class="muted">无成绩</p>'; }
-    html += '<p class="muted">共 '+esc(data.report.questions.length)+' 题 · 目标 '+esc(data.report.qps)+' QPS · 得分 = 100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²</p>';
+    html += '<p class="muted">共 '+esc(rep.questions.length)+' 题 · 目标 '
+      +esc(rep.qps)+' QPS · 得分 = 100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²</p>';
     html += '</div>';
   } else if(paradigm==='diagnose'){
     const r = data.report;
     html += '<div class="card"><h2>结果 · 排错诊断</h2>';
-    html += '<div class="grid">'+[
+    const metrics = [
       ['故障类别', r.category+'（'+(r.taxonomy||'—')+'）'],
       ['定位 span', r.span_id||'—'],
       ['置信度', r.confidence],
       ['影响 span 数', r.affected],
       ['诊断来源', r.source]
-    ].map(([k,v])=>'<div class="metric"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>').join('')+'</div>';
+    ];
+    html += '<div class="grid">'+metrics.map(([k,v])=>
+      '<div class="metric"><div class="k">'+esc(k)+'</div>'
+      +'<div class="v">'+esc(v)+'</div></div>').join('')+'</div>';
     html += '<p><b>根因：</b>'+esc(r.root_cause)+'</p>';
     html += '<p><b>修复建议：</b>'+esc(r.fix)+'</p>';
     html += '</div>';
@@ -376,7 +395,12 @@ async function run(paradigm, params, spinId){
 }
 
 function lines(id){ return q(id).value.split('\n').map(s=>s.trim()).filter(Boolean); }
-function queryPairs(id){ return lines(id).map(l=>{ const i=l.indexOf('|'); return i<0?[l,'']:[l.slice(0,i).trim(), l.slice(i+1).trim()]; }); }
+function queryPairs(id){
+  return lines(id).map(l=>{
+    const i = l.indexOf('|');
+    return i<0 ? [l,''] : [l.slice(0,i).trim(), l.slice(i+1).trim()];
+  });
+}
 
 q('run-press').onclick = ()=> run('press',{
   agent: q('press-agent').value,

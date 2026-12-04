@@ -60,6 +60,66 @@ class Checkpoint:
                 self.path.unlink()
 
 
+def _plan_total(qs: list[str], qps: float, duration: float | None) -> int:
+    """按 qps×时长（或问题数）算出本轮要发的请求总数。"""
+    if not qs:
+        raise ValueError("checkpointed_press 需要至少一个问题")
+    if qps <= 0:
+        raise ValueError("qps 必须 > 0")
+    if duration is None:
+        return len(qs)
+    return max(1, int(qps * duration))
+
+
+def _restore(state: dict[str, Any], n: int, agent_name: str, resume: bool
+             ) -> tuple[dict[int, dict[str, Any]], float]:
+    """从快照恢复已完成结果。只有 total 与 agent 都匹配才认为可续。"""
+    if not resume or state.get("total") != n or state.get("agent") != agent_name:
+        return {}, float(state.get("started_at") or time.time())
+    results = {int(k): v for k, v in (state.get("results") or {}).items()}
+    return results, float(state.get("started_at") or time.time())
+
+
+def _one_record(agent: Agent, q: str, expect: dict[str, Any] | None) -> dict[str, Any]:
+    """跑一次请求并压成一条可直接落盘的记录；异常也压成记录而不是抛出。"""
+    try:
+        ans = agent(q)
+    except Exception as exc:  # noqa: BLE001 — 单条失败不能拖垮整轮压测
+        return {"latency_ms": 0.0, "error": "%s: %s" % (type(exc).__name__, exc)}
+    rec: dict[str, Any] = {"latency_ms": ans.latency_ms, "error": ans.error,
+                           "in_tokens": ans.input_tokens or 0,
+                           "out_tokens": ans.output_tokens or 0,
+                           "cost": ans.cost, "ttft_ms": ans.ttft_ms}
+    if expect is not None:
+        rec["passed"] = ans.verify(**expect)["passed"]
+    return rec
+
+
+def _aggregate(recs: list[dict[str, Any]], *, n: int, ran: int, dur: float,
+               expect: dict[str, Any] | None, ck: Checkpoint,
+               agent_name: str) -> PressReport:
+    """把逐条记录聚合成与 press() 同构的报告。"""
+    lats = [float(r["latency_ms"]) for r in recs
+            if r.get("error") is None and r.get("latency_ms") is not None]
+    costs = [float(r["cost"]) for r in recs if r.get("cost") is not None]
+    ttfts = [float(r["ttft_ms"]) for r in recs if r.get("ttft_ms") is not None]
+    passed = sum(1 for r in recs if r.get("passed")) if expect is not None else 0
+    return PressReport(
+        agent=agent_name, total=n, duration_s=round(dur, 3),
+        actual_qps=round(ran / dur, 2) if dur else 0.0,
+        errors=sum(1 for r in recs if r.get("error") is not None),
+        latencies_ms=lats,
+        pass_rate=round(passed / n, 4) if expect is not None else None,
+        passed=passed,
+        notes=["断点续跑：本次新跑 %d 请求，累计 %d（checkpoint=%s）"
+               % (ran, n, ck.path)],
+        total_input_tokens=sum(r.get("in_tokens") or 0 for r in recs),
+        total_output_tokens=sum(r.get("out_tokens") or 0 for r in recs),
+        total_cost=round(sum(costs), 6) if costs else None,
+        ttft_ms=ttfts,
+    )
+
+
 def checkpointed_press(agent: Agent, questions: Iterable[str], *,
                        qps: float = 1.0, duration: float | None = None,
                        concurrency: int = 1, expect: dict[str, Any] | None = None,
@@ -73,37 +133,17 @@ def checkpointed_press(agent: Agent, questions: Iterable[str], *,
     - 返回的 PressReport 与普通 press() 同构，聚合自「已完成 + 本次续跑」的并集。
     """
     qs = list(questions)
-    if not qs:
-        raise ValueError("checkpointed_press 需要至少一个问题")
-    if qps <= 0:
-        raise ValueError("qps 必须 > 0")
-    if duration is not None:
-        n = max(1, int(qps * duration))
-    else:
-        n = len(qs)
-
+    n = _plan_total(qs, qps, duration)
     ck = Checkpoint(checkpoint_path)
-    state: dict[str, Any] = {}
-    if resume:
-        state = ck.load() or {}
-
-    # 恢复已完成结果（sparse：index → record）
-    results: dict[int, dict[str, Any]] = {}
-    started_at = state.get("started_at")
-    if (resume and state.get("total") == n and state.get("agent") == agent.name):
-        for k, v in (state.get("results") or {}).items():
-            results[int(k)] = v
-    if started_at is None:
-        started_at = time.time()
-
+    state = (ck.load() or {}) if resume else {}
+    results, started_at = _restore(state, n, agent.name, resume)
     todo = [i for i in range(n) if i not in results]
     lock = threading.Lock()
-    done_since_flush = [0]
+    pending = [0]
 
-    def _flush() -> None:
+    def flush() -> None:
         with lock:
-            snapshot = dict(results)
-            st = started_at
+            snapshot, st = dict(results), started_at
         ck.save({"version": 1, "agent": agent.name, "total": n,
                  "started_at": st, "updated_at": time.time(),
                  "results": snapshot})
@@ -112,56 +152,22 @@ def checkpointed_press(agent: Agent, questions: Iterable[str], *,
 
     def worker(i: int) -> None:
         bucket.acquire()
-        q = qs[i % len(qs)]
-        rec: dict[str, Any]
-        try:
-            ans = agent(q)
-            rec = {"latency_ms": ans.latency_ms, "error": ans.error,
-                   "in_tokens": ans.input_tokens or 0,
-                   "out_tokens": ans.output_tokens or 0,
-                   "cost": ans.cost, "ttft_ms": ans.ttft_ms}
-            if expect is not None:
-                rec["passed"] = ans.verify(**expect)["passed"]
-        except Exception as exc:  # noqa: BLE001
-            rec = {"latency_ms": 0.0, "error": "%s: %s" % (type(exc).__name__, exc)}
-        need_flush = False
+        rec = _one_record(agent, qs[i % len(qs)], expect)
         with lock:
             results[i] = rec
-            done_since_flush[0] += 1
-            if done_since_flush[0] >= flush_every:
-                done_since_flush[0] = 0
-                need_flush = True
-        if need_flush:
-            _flush()
+            pending[0] += 1
+            due = pending[0] >= flush_every
+            if due:
+                pending[0] = 0
+        if due:
+            flush()
 
     t0 = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as ex:
-        futs = [ex.submit(worker, i) for i in todo]
-        concurrent.futures.wait(futs)
+        concurrent.futures.wait([ex.submit(worker, i) for i in todo])
     dur = time.perf_counter() - t0
-    _flush()  # 最终落盘
+    flush()  # 最终落盘
 
-    # 聚合（按 index 排序）
     recs = [results[i] for i in range(n)]
-    lats = [float(r["latency_ms"]) for r in recs
-            if r.get("error") is None and r.get("latency_ms") is not None]
-    errs = sum(1 for r in recs if r.get("error") is not None)
-    passed = sum(1 for r in recs if r.get("passed")) if expect is not None else 0
-    tin = sum(r.get("in_tokens") or 0 for r in recs)
-    tout = sum(r.get("out_tokens") or 0 for r in recs)
-    costs = [float(r["cost"]) for r in recs if r.get("cost") is not None]
-    ttfts = [float(r["ttft_ms"]) for r in recs if r.get("ttft_ms") is not None]
-
-    return PressReport(
-        agent=agent.name, total=n, duration_s=round(dur, 3),
-        actual_qps=round(len(todo) / dur, 2) if dur else 0.0,
-        errors=errs, latencies_ms=lats,
-        pass_rate=round(passed / n, 4) if expect is not None else None,
-        passed=passed,
-        notes=["断点续跑：本次新跑 %d 请求，累计 %d（checkpoint=%s）"
-               % (len(todo), n, ck.path)],
-        total_input_tokens=tin,
-        total_output_tokens=tout,
-        total_cost=round(sum(costs), 6) if costs else None,
-        ttft_ms=ttfts,
-    )
+    return _aggregate(recs, n=n, ran=len(todo), dur=dur, expect=expect,
+                      ck=ck, agent_name=agent.name)

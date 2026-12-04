@@ -159,130 +159,130 @@ def _fmt_v(v: Any) -> str:
     return str(v)
 
 
-def render(rec: dict[str, Any], prev: dict[str, Any] | None) -> str:
+def _row(label: str, now: Any, prev: Any) -> str:
+    """概览表一行：今日值 + 较上次变化。"""
+    return "| %s | %s | %s |" % (label, _fmt_v(now), delta(now, prev))
+
+
+def _traffic_row(label: str, data: Any) -> str:
+    """流量类指标（views / clones）：结构异常或带 error 时如实写 N/A。"""
+    if isinstance(data, dict) and "error" not in data:
+        return "| %s | %s 次（%s 独立） |" % (
+            label, _fmt_v(data.get("count")), _fmt_v(data.get("uniques")))
+    return "| %s | N/A |" % label
+
+
+def _section_overview(rec: dict[str, Any], prev: dict[str, Any] | None) -> list[str]:
     g = rec.get("github", {})
     p = rec.get("pypi", {})
     pg = (prev or {}).get("github", {})
     pp = (prev or {}).get("pypi", {})
-    today = rec["date"]
-
-    lines: list[str] = []
-    lines.append(f"# A-Lang 项目运营日报 · {today}")
-    lines.append("")
-    lines.append(f"> 生成时间：{rec.get('captured_at', '-')}　｜　"
-                 f"GitHub：`{REPO_OWNER}/{REPO_NAME}`　｜　PyPI：`{PYPI_PKG}`")
-    lines.append("")
-
-    # 概览
-    lines.append("## 一、今日概览")
-    lines.append("")
-    lines.append("| 指标 | 今日 | 较上次 |")
-    lines.append("|---|---:|---:|")
     recent = p.get("recent", {})
-    lines.append("| GitHub Star | %s | %s |" % (_fmt_v(g.get("stars")), delta(g.get("stars"), pg.get("stars"))))
-    lines.append("| GitHub Fork | %s | %s |" % (_fmt_v(g.get("forks")), delta(g.get("forks"), pg.get("forks"))))
-    lines.append("| GitHub Watch | %s | %s |" % (_fmt_v(g.get("watchers")), delta(g.get("watchers"), pg.get("watchers"))))
-    lines.append("| Open Issues | %s | %s |" % (_fmt_v(g.get("open_issues")), delta(g.get("open_issues"), pg.get("open_issues"))))
-    lines.append("| PyPI 近1天下载 | %s | %s |" % (
-        _fmt_v(recent.get("last_day")), delta(recent.get("last_day"), (pp.get("recent") or {}).get("last_day"))))
-    lines.append("| PyPI 近7天下载 | %s | %s |" % (
-        _fmt_v(recent.get("last_week")), delta(recent.get("last_week"), (pp.get("recent") or {}).get("last_week"))))
-    lines.append("| PyPI 近30天下载 | %s | %s |" % (
-        _fmt_v(recent.get("last_month")), delta(recent.get("last_month"), (pp.get("recent") or {}).get("last_month"))))
+    prev_recent = pp.get("recent") or {}
+    L = ["## 一、今日概览", "", "| 指标 | 今日 | 较上次 |", "|---|---:|---:|"]
+    L.append(_row("GitHub Star", g.get("stars"), pg.get("stars")))
+    L.append(_row("GitHub Fork", g.get("forks"), pg.get("forks")))
+    L.append(_row("GitHub Watch", g.get("watchers"), pg.get("watchers")))
+    L.append(_row("Open Issues", g.get("open_issues"), pg.get("open_issues")))
+    for label, key in (("近1天", "last_day"), ("近7天", "last_week"), ("近30天", "last_month")):
+        L.append(_row("PyPI %s下载" % label, recent.get(key), prev_recent.get(key)))
+    L.append("")
     if prev:
-        lines.append("")
-        lines.append(f"> 对比基准：{prev.get('date')}（历史中最近一条非今日记录）")
+        L.append("> 对比基准：%s（历史中最近一条非今日记录）" % prev.get("date"))
     else:
-        lines.append("")
-        lines.append("> 首次记录，暂无对比基准。")
-    lines.append("")
+        L.append("> 首次记录，暂无对比基准。")
+    L.append("")
+    return L
 
-    # GitHub 详情
-    lines.append("## 二、GitHub 详情")
-    lines.append("")
-    lines.append("| 项目 | 数值 |")
-    lines.append("|---|---|")
-    lines.append("| 仓库可见性/默认分支 | %s |" % _fmt_v(g.get("default_branch")))
-    lines.append("| 仓库大小 | %s KB |" % _fmt_v(g.get("size_kb")))
-    lines.append("| 创建日期 | %s |" % (g.get("created_at") or "-")[:10])
-    lines.append("| 最近推送 | %s |" % (g.get("pushed_at") or "-")[:10])
-    lines.append("| License | %s |" % _fmt_v(g.get("license")))
-    lines.append("| Tags / Releases / 贡献者 | %s / %s / %s |" % (
-        _fmt_v(g.get("tags_count")), _fmt_v(g.get("releases_count")), _fmt_v(g.get("contributors_count"))))
-    lines.append("| 最新 Tag | %s |" % _fmt_v(g.get("latest_tag")))
-    views = g.get("views", {})
-    clones = g.get("clones", {})
-    lines.append("| 近14天访问量 | %s 次（%s 独立） |" % (
-        _fmt_v(views.get("count")), _fmt_v(views.get("uniques"))) if isinstance(views, dict) and "error" not in views
-        else "| 近14天访问量 | N/A |")
-    lines.append("| 近14天克隆量 | %s 次（%s 独立） |" % (
-        _fmt_v(clones.get("count")), _fmt_v(clones.get("uniques"))) if isinstance(clones, dict) and "error" not in clones
-        else "| 近14天克隆量 | N/A |")
-    if g.get("base_error"):
-        lines.append("")
-        lines.append("> ⚠️ GitHub 基础指标获取失败：%s" % g["base_error"])
-    if g.get("traffic_note"):
-        lines.append("")
-        lines.append("> 说明：%s" % g["traffic_note"])
-    lines.append("")
 
-    # PyPI 详情
-    lines.append("## 三、PyPI 下载详情")
-    lines.append("")
-    lines.append("- 近 1 天 / 7 天 / 30 天：**%s / %s / %s**" % (
-        _fmt_v(recent.get("last_day")), _fmt_v(recent.get("last_week")), _fmt_v(recent.get("last_month"))))
+def _section_github(g: dict[str, Any]) -> list[str]:
+    L = ["## 二、GitHub 详情", "", "| 项目 | 数值 |", "|---|---|"]
+    L.append("| 仓库可见性/默认分支 | %s |" % _fmt_v(g.get("default_branch")))
+    L.append("| 仓库大小 | %s KB |" % _fmt_v(g.get("size_kb")))
+    L.append("| 创建日期 | %s |" % (g.get("created_at") or "-")[:10])
+    L.append("| 最近推送 | %s |" % (g.get("pushed_at") or "-")[:10])
+    L.append("| License | %s |" % _fmt_v(g.get("license")))
+    L.append("| Tags / Releases / 贡献者 | %s / %s / %s |" % (
+        _fmt_v(g.get("tags_count")), _fmt_v(g.get("releases_count")),
+        _fmt_v(g.get("contributors_count"))))
+    L.append("| 最新 Tag | %s |" % _fmt_v(g.get("latest_tag")))
+    L.append(_traffic_row("近14天访问量", g.get("views", {})))
+    L.append(_traffic_row("近14天克隆量", g.get("clones", {})))
+    for key, note in (("base_error", "> ⚠️ GitHub 基础指标获取失败：%s"),
+                      ("traffic_note", "> 说明：%s")):
+        if g.get(key):
+            L += ["", note % g[key]]
+    L.append("")
+    return L
+
+
+def _section_pypi(p: dict[str, Any]) -> list[str]:
+    recent = p.get("recent", {})
+    L = ["## 三、PyPI 下载详情", "",
+         "- 近 1 天 / 7 天 / 30 天：**%s / %s / %s**" % (
+             _fmt_v(recent.get("last_day")), _fmt_v(recent.get("last_week")),
+             _fmt_v(recent.get("last_month")))]
     overall = p.get("overall") or []
     if isinstance(overall, list) and overall:
-        by_day = {}
+        by_day: dict[Any, dict[Any, Any]] = {}
         for row in overall:
-            d = row.get("date")
-            by_day.setdefault(d, {})[row.get("category")] = row.get("downloads")
-        lines.append("")
-        lines.append("| 日期 | 含镜像下载 | 不含镜像下载 |")
-        lines.append("|---|---:|---:|")
+            by_day.setdefault(row.get("date"), {})[row.get("category")] = row.get("downloads")
+        L += ["", "| 日期 | 含镜像下载 | 不含镜像下载 |", "|---|---:|---:|"]
         for d in sorted(by_day, reverse=True)[:7]:
-            lines.append("| %s | %s | %s |" % (
-                d, _fmt_v(by_day[d].get("with_mirrors")), _fmt_v(by_day[d].get("without_mirrors"))))
-    versions = p.get("versions") or []
-    if isinstance(versions, list) and versions:
-        lines.append("")
-        lines.append("**版本下载分布（近30天）**：")
-        lines.append("")
-        for row in versions[:12]:
-            lines.append("- `%s`：%s" % (row.get("category"), _fmt_v(row.get("downloads"))))
-    pym = p.get("python_major") or []
-    if isinstance(pym, list) and pym:
-        lines.append("")
-        lines.append("**Python 版本分布**：" + "、".join(
-            "%s=%s" % (r.get("category"), r.get("downloads")) for r in pym[:8]))
-    systems = p.get("systems") or []
-    if isinstance(systems, list) and systems:
-        lines.append("")
-        lines.append("**操作系统分布**：" + "、".join(
-            "%s=%s" % (r.get("category"), r.get("downloads")) for r in systems[:6]))
+            L.append("| %s | %s | %s |" % (
+                d, _fmt_v(by_day[d].get("with_mirrors")),
+                _fmt_v(by_day[d].get("without_mirrors"))))
+    for key, title, limit in (("versions", "版本下载分布（近30天）", 12),
+                              ("python_major", "Python 版本分布", 8),
+                              ("systems", "操作系统分布", 6)):
+        rows = p.get(key) or []
+        if not (isinstance(rows, list) and rows):
+            continue
+        L.append("")
+        if key == "versions":
+            L.append("**%s**：" % title)
+            L.append("")
+            for row in rows[:limit]:
+                L.append("- `%s`：%s" % (row.get("category"), _fmt_v(row.get("downloads"))))
+        else:
+            L.append("**%s**：" % title + "、".join(
+                "%s=%s" % (r.get("category"), r.get("downloads")) for r in rows[:limit]))
     if p.get("recent_error"):
-        lines.append("")
-        lines.append("> ⚠️ PyPI 下载数据获取失败：%s" % p["recent_error"])
-    lines.append("")
+        L += ["", "> ⚠️ PyPI 下载数据获取失败：%s" % p["recent_error"]]
+    L.append("")
+    return L
 
-    # 小结
-    lines.append("## 四、一句话小结")
-    lines.append("")
-    star = g.get("stars")
-    ld = recent.get("last_day")
+
+def _section_summary(rec: dict[str, Any]) -> list[str]:
+    g = rec.get("github", {})
+    recent = (rec.get("pypi") or {}).get("recent", {})
+    star, ld = g.get("stars"), recent.get("last_day")
+    L = ["## 四、一句话小结", ""]
     if isinstance(star, int) and isinstance(ld, int):
-        lines.append(
+        L.append(
             "项目累计 **%d Star / %d Fork / %d Watch**，近 1 天 PyPI 下载 **%d** 次、"
             "近 30 天 **%d** 次；仓库最近推送于 %s。" % (
                 star, g.get("forks", 0), g.get("watchers", 0), ld,
                 recent.get("last_month", 0), (g.get("pushed_at") or "-")[:10]))
     else:
-        lines.append("部分数据源不可用，已在上文如实标注 N/A；详见概览表。")
-    lines.append("")
-    lines.append("---")
-    lines.append("")
-    lines.append("_数据来源：GitHub REST API、PyPI pypistats API。所有数字取自实时公开接口，未做估算。_")
-    return "\n".join(lines)
+        L.append("部分数据源不可用，已在上文如实标注 N/A；详见概览表。")
+    L += ["", "---", "",
+          "_数据来源：GitHub REST API、PyPI pypistats API。"
+          "所有数字取自实时公开接口，未做估算。_"]
+    return L
+
+
+def render(rec: dict[str, Any], prev: dict[str, Any] | None) -> str:
+    """把一条抓取记录渲染成 Markdown 日报（分四节，逐节独立可测）。"""
+    today = rec["date"]
+    L = ["# A-Lang 项目运营日报 · %s" % today, "",
+         "> 生成时间：%s　｜　GitHub：`%s/%s`　｜　PyPI：`%s`" % (
+             rec.get("captured_at", "-"), REPO_OWNER, REPO_NAME, PYPI_PKG), ""]
+    L += _section_overview(rec, prev)
+    L += _section_github(rec.get("github", {}))
+    L += _section_pypi(rec.get("pypi", {}))
+    L += _section_summary(rec)
+    return "\n".join(L)
 
 
 def main(argv: list[str] | None = None) -> int:

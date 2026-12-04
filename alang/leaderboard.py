@@ -289,65 +289,83 @@ class Leaderboard:
                            % (self.coverage.tier, self.coverage.cap),
                 "rows": [r.to_dict() for r in self.rows]}
 
-    def to_markdown(self) -> str:
-        if not self.rows:
-            return "排行榜：还没有成绩（先 run()）"
-        L = ["# 智能体排行榜 · %d 位参赛 · %d 道题" % (len(self.rows), len(self.questions)), ""]
-        if not self.coverage.quality_claimed:
-            L.append("> ⚠ **%s** —— %s" % (self.coverage.label, self.coverage.verdict))
-            L.append(">")
-            L.append("> %s（本题集得分封顶 %.0f 分）" % (self.coverage.advice,
-                                                       self.coverage.cap))
-            L.append("")
-        L.append("| # | 智能体 | 版本 | 得分 | 通过率 | 实际QPS | 平均/P50/P95 (ms) | 错误率 |"
-                 + (" Token |" if any(r.total_tokens for r in self.rows) else ""))
-        L.append("|---|---|---|---|---|---|---|---|"
-                 + ("---|" if any(r.total_tokens for r in self.rows) else ""))
+    def _md_coverage(self) -> list[str]:
+        """断言强度不足时，榜首要加一段「这分不等于质量」的说明。"""
+        if self.coverage.quality_claimed:
+            return []
+        return ["> ⚠ **%s** —— %s" % (self.coverage.label, self.coverage.verdict), ">",
+                "> %s（本题集得分封顶 %.0f 分）"
+                % (self.coverage.advice, self.coverage.cap), ""]
+
+    def _md_table(self) -> list[str]:
+        with_token = any(r.total_tokens for r in self.rows)
+        L = ["| # | 智能体 | 版本 | 得分 | 通过率 | 实际QPS | 平均/P50/P95 (ms) | 错误率 |"
+             + (" Token |" if with_token else ""),
+             "|---|---|---|---|---|---|---|---|" + ("---|" if with_token else "")]
         for r in self.rows:
             pr = ("%.1f%%" % (r.pass_rate * 100)) if r.asserted else "-"
             line = ("| %d | %s | %s | **%.2f** | %s | %.2f | %.1f / %.1f / %.1f | %.1f%% |"
                     % (r.rank, r.name, r.version, r.score, pr, r.actual_qps,
                        r.mean_ms, r.p50_ms, r.p95_ms, r.error_rate * 100))
-            if any(x.total_tokens for x in self.rows):
+            if with_token:
                 line += " %d |" % r.total_tokens
             L.append(line)
+        return L
+
+    def _md_tie(self, w: LeaderRow) -> list[str]:
+        """封顶会让多人同分：名次只剩延迟差别，必须写明。"""
+        tied = [r for r in self.rows if abs(r.score - w.score) < 1e-9]
+        if len(tied) <= 1 or w.score < self.coverage.cap - 1e-9:
+            return []
+        shown = "、".join(r.name for r in tied[:6])
+        if len(tied) > 6:
+            shown += " 等 %d 人" % len(tied)
+        return ["", "> 并列说明：%d 名参赛者同时触及封顶 %.0f 分（%s）。封顶抹平了原始分差异，"
+                    "**名次仅由延迟决定，不代表这些智能体质量相同**。"
+                % (len(tied), w.score, shown)]
+
+    def _perf_note(self) -> str:
+        """未宣称质量时，说明「差在哪、怎么补」。"""
+        if self.coverage.tier in ("weak", "none"):
+            return ("> 注意：这是**性能榜首，不是质量榜首**。当前断言只看「答了没、错没错」，"
+                    "一个自信编造的智能体同样能拿这个位置。要做质量结论，请加可核验证据："
+                    "`citation_contains`（引用指到具体文档）或 `tool_arg`（参数精确匹配）。")
+        return ("> 注意：这是**性能榜首，不是质量榜首**。当前只有计数型证据"
+                "（带了引用/调了工具），伪造引用与错参数同样能通过。"
+                "要做质量结论，请补 `citation_contains` 或 `tool_arg`。")
+
+    def _md_winner(self, w: LeaderRow) -> list[str]:
+        pr = "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)
+        L = ["", "%s：**%s**（得分 %.2f，P95 %.1f ms%s）"
+             % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
+                w.name, w.score, w.p95_ms, pr)]
+        if w.asserted and w.pass_rate == 0.0:
+            L += ["", "> 全员都没有通过断言：榜首只是相对最优，不代表达标。"]
+        if not self.coverage.quality_claimed:
+            L += ["", self._perf_note()]
+        return L
+
+    def _md_scoring(self) -> list[str]:
+        formula = ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
+                   else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）")
+        zero = "；有断言且通过率为 0 直接记 0 分" if self.expect else ""
+        return ["", "> 打分：%s；错误率作平方惩罚（全错即 0 分）%s，延迟分为 min-max 归一化"
+                    "（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
+                    "最终得分按断言强度封顶（%s → %.0f 分）。"
+                % (formula, zero, self.coverage.tier, self.coverage.cap)]
+
+    def to_markdown(self) -> str:
+        if not self.rows:
+            return "排行榜：还没有成绩（先 run()）"
+        L = ["# 智能体排行榜 · %d 位参赛 · %d 道题"
+             % (len(self.rows), len(self.questions)), ""]
+        L += self._md_coverage()
+        L += self._md_table()
         w = self.winner
         if w:
-            tied_rows = [r for r in self.rows if abs(r.score - w.score) < 1e-9]
-            if len(tied_rows) > 1 and w.score >= self.coverage.cap - 1e-9:
-                shown = "、".join(r.name for r in tied_rows[:6])
-                if len(tied_rows) > 6:
-                    shown += " 等 %d 人" % len(tied_rows)
-                L.append("")
-                L.append("> 并列说明：%d 名参赛者同时触及封顶 %.0f 分（%s）。封顶抹平了原始分差异，"
-                         "**名次仅由延迟决定，不代表这些智能体质量相同**。"
-                         % (len(tied_rows), w.score, shown))
-            L.append("")
-            L.append("%s：**%s**（得分 %.2f，P95 %.1f ms%s）"
-                     % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
-                        w.name, w.score, w.p95_ms,
-                        "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
-            if w.asserted and w.pass_rate == 0.0:
-                L.append("")
-                L.append("> 全员都没有通过断言：榜首只是相对最优，不代表达标。")
-            if not self.coverage.quality_claimed:
-                L.append("")
-                if self.coverage.tier in ("weak", "none"):
-                    L.append("> 注意：这是**性能榜首，不是质量榜首**。当前断言只看「答了没、错没错」，"
-                             "一个自信编造的智能体同样能拿这个位置。要做质量结论，请加可核验证据："
-                             "`citation_contains`（引用指到具体文档）或 `tool_arg`（参数精确匹配）。")
-                else:
-                    L.append("> 注意：这是**性能榜首，不是质量榜首**。当前只有计数型证据"
-                             "（带了引用/调了工具），伪造引用与错参数同样能通过。"
-                             "要做质量结论，请补 `citation_contains` 或 `tool_arg`。")
-            L.append("")
-            L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分）%s，延迟分为 min-max 归一化"
-                     "（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
-                     "最终得分按断言强度封顶（%s → %.0f 分）。"
-                     % ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
-                        else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）",
-                        "；有断言且通过率为 0 直接记 0 分" if self.expect else "",
-                        self.coverage.tier, self.coverage.cap))
+            L += self._md_tie(w)
+            L += self._md_winner(w)
+            L += self._md_scoring()
         return "\n".join(L)
 
     def to_html(self, title: str | None = None) -> str:

@@ -224,179 +224,239 @@ def _branches(node: ast.AST) -> int:
     return sum(1 for n in ast.walk(node) if isinstance(n, kinds))
 
 
-def check_file(path: Path, rel: str) -> tuple[FileStats, list[Issue]]:
-    issues: list[Issue] = []
-    stats = FileStats(path=rel)
-    raw = path.read_text(encoding="utf-8", errors="replace")
-    src_lines = raw.splitlines()
-    stats.lines = len(src_lines)
-    stats.code_lines = sum(1 for ln in src_lines
-                           if ln.strip() and not ln.strip().startswith("#"))
-    stats.comment_lines = sum(1 for ln in src_lines if ln.strip().startswith("#"))
-
-    for i, ln in enumerate(src_lines, 1):
-        if len(ln) > MAX_LINE:
-            issues.append(Issue("W106", "warning", rel, i,
-                                "行过长（%d 列 > %d）" % (len(ln), MAX_LINE),
-                                "拆行或用括号换行"))
-        stripped = ln.strip()
-        for kw in ("TODO", "FIXME", "XXX"):
-            if kw in stripped and stripped.startswith("#"):
-                issues.append(Issue("W109", "info", rel, i, "残留 %s 注释" % kw,
-                                    "要么修，要么建成 issue"))
-                break
-
-    try:
-        tree = ast.parse(raw, filename=str(path))
-    except SyntaxError as exc:
-        issues.append(Issue("E001", "error", rel, exc.lineno or 0,
-                            "语法错误：%s" % exc.msg, "先修语法再看其它"))
-        return stats, issues
-
-    if not _module_docstring(tree):
-        issues.append(Issue("E002", "error", rel, 1, "缺少模块 docstring",
-                            "补一句「这个模块负责什么」"))
-    stats.docstring_ratio = _docstring_ratio(tree)
-
-    # __all__ 指向不存在的名字
-    defined = set()
+def _defined_names(tree: ast.AST) -> set[str]:
+    """模块顶层定义的名字（函数/类/赋值/导入），用于 __all__ 与未使用导入判定。"""
+    defined: set[str] = set()
     for n in tree.body:
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             defined.add(n.name)
         elif isinstance(n, ast.Assign):
-            for t in n.targets:
-                if isinstance(t, ast.Name):
-                    defined.add(t.id)
+            defined.update(t.id for t in n.targets if isinstance(t, ast.Name))
         elif isinstance(n, (ast.Import, ast.ImportFrom)):
-            for a in n.names:
-                defined.add((a.asname or a.name).split(".")[0])
+            defined.update((a.asname or a.name).split(".")[0] for a in n.names)
         elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
             defined.add(n.target.id)
-    for n in tree.body:
-        if (isinstance(n, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets)):
-            try:
-                names = ast.literal_eval(n.value)
-            except (ValueError, SyntaxError):
-                continue
-            if isinstance(names, (list, tuple)):
-                for name in names:
-                    if isinstance(name, str) and name not in defined:
-                        issues.append(Issue(
-                            "E003", "error", rel, n.lineno,
-                            "__all__ 中的 %r 未定义" % name, "会导致 import * 失败"))
+    return defined
 
-    # __all__ 显式声明的 re-export：包 __init__ 里属刻意导出，不算未使用
-    exported: set[str] = set()
-    for n in tree.body:
-        if (isinstance(n, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets)):
-            try:
-                names = ast.literal_eval(n.value)
-            except (ValueError, SyntaxError):
-                continue
-            if isinstance(names, (list, tuple)):
-                exported = {x for x in names if isinstance(x, str)}
 
-    # 未使用导入（只看模块顶层）
-    body_names = set()
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Name):
-            body_names.add(n.id)
-        elif isinstance(n, ast.Attribute):
-            cur = n
-            while isinstance(cur, ast.Attribute):
-                cur = cur.value
-            if isinstance(cur, ast.Name):
-                body_names.add(cur.id)
-    for n in tree.body:
-        if isinstance(n, (ast.Import, ast.ImportFrom)):
+def _all_names(node: ast.Assign) -> list[str] | None:
+    """把 __all__ = [...] 解析成名字列表；不是字面量列表则返回 None。"""
+    try:
+        names = ast.literal_eval(node.value)
+    except (ValueError, SyntaxError):
+        return None
+    if not isinstance(names, (list, tuple)):
+        return None
+    return [x for x in names if isinstance(x, str)]
+
+
+class _FileCheck:
+    """单个文件的检查上下文。
+
+    拆成「行级 / 模块级 / 节点级」三组方法，每组只关心一类规则；
+    check_file() 只是把它跑一遍。这样规则增删不会再把单函数撑到 170 行。
+    """
+
+    def __init__(self, path: Path, rel: str) -> None:
+        self.path = path
+        self.rel = rel
+        self.stats = FileStats(path=rel)
+        self.issues: list[Issue] = []
+        self.raw = path.read_text(encoding="utf-8", errors="replace")
+        self.src_lines = self.raw.splitlines()
+        self.stats.lines = len(self.src_lines)
+        self.stats.code_lines = sum(
+            1 for ln in self.src_lines if ln.strip() and not ln.strip().startswith("#"))
+        self.stats.comment_lines = sum(
+            1 for ln in self.src_lines if ln.strip().startswith("#"))
+
+    def add(self, code: str, level: str, line: int, message: str, fix: str) -> None:
+        self.issues.append(Issue(code, level, self.rel, line, message, fix))
+
+    # ---- 行级 ----------------------------------------------------------
+    def check_lines(self) -> None:
+        for i, ln in enumerate(self.src_lines, 1):
+            if len(ln) > MAX_LINE:
+                self.add("W106", "warning", i,
+                         "行过长（%d 列 > %d）" % (len(ln), MAX_LINE),
+                         "拆行或用括号换行")
+            stripped = ln.strip()
+            if not stripped.startswith("#"):
+                continue
+            for kw in ("TODO", "FIXME", "XXX"):
+                if kw in stripped:
+                    self.add("W109", "info", i, "残留 %s 注释" % kw,
+                             "要么修，要么建成 issue")
+                    break
+
+    def parse(self) -> ast.AST | None:
+        try:
+            return ast.parse(self.raw, filename=str(self.path))
+        except SyntaxError as exc:
+            self.add("E001", "error", exc.lineno or 0,
+                     "语法错误：%s" % exc.msg, "先修语法再看其它")
+            return None
+
+    # ---- 模块级 --------------------------------------------------------
+    def check_module_doc(self, tree: ast.AST) -> None:
+        if not _module_docstring(tree):
+            self.add("E002", "error", 1, "缺少模块 docstring",
+                     "补一句「这个模块负责什么」")
+        self.stats.docstring_ratio = _docstring_ratio(tree)
+
+    def check_dunder_all(self, tree: ast.AST, defined: set[str]) -> set[str]:
+        """__all__ 里写了但没定义的名字会让 import * 直接失败。"""
+        exported: set[str] = set()
+        for n in tree.body:
+            if not (isinstance(n, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets)):
+                continue
+            names = _all_names(n)
+            if names is None:
+                continue
+            exported.update(names)
+            for name in names:
+                if name not in defined:
+                    self.add("E003", "error", n.lineno,
+                             "__all__ 中的 %r 未定义" % name,
+                             "会导致 import * 失败")
+        return exported
+
+    def check_unused_imports(self, tree: ast.AST, exported: set[str]) -> None:
+        body_names: set[str] = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Name):
+                body_names.add(n.id)
+            elif isinstance(n, ast.Attribute):
+                cur = n
+                while isinstance(cur, ast.Attribute):
+                    cur = cur.value
+                if isinstance(cur, ast.Name):
+                    body_names.add(cur.id)
+        for n in tree.body:
+            if not isinstance(n, (ast.Import, ast.ImportFrom)):
+                continue
             for a in n.names:
-                if a.name == "*":
-                    continue
                 local = (a.asname or a.name).split(".")[0]
-                if local in ("annotations",) or local in exported:
+                if a.name == "*" or local == "annotations" or local in exported:
                     continue
                 if local not in body_names:
-                    issues.append(Issue("E004", "error", rel, n.lineno,
-                                        "未使用的导入 %r" % local, "删掉它"))
+                    self.add("E004", "error", n.lineno,
+                             "未使用的导入 %r" % local, "删掉它")
 
-    # 重名
-    seen: dict[str, int] = {}
-    for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+    def check_duplicates(self, tree: ast.AST) -> None:
+        seen: dict[str, int] = {}
+        for n in tree.body:
+            if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
             if n.name in seen:
-                issues.append(Issue("E005", "error", rel, n.lineno,
-                                    "%r 重复定义（首次在第 %d 行）" % (n.name, seen[n.name]),
-                                    "后者静默覆盖前者"))
+                self.add("E005", "error", n.lineno,
+                         "%r 重复定义（首次在第 %d 行）" % (n.name, seen[n.name]),
+                         "后者静默覆盖前者")
             seen[n.name] = n.lineno
 
-    # 模块级重量级导入
-    for n in tree.body:
-        mods: list[str] = []
-        if isinstance(n, ast.Import):
-            mods = [a.name.split(".")[0] for a in n.names]
-        elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
-            mods = [n.module.split(".")[0]]
-        for m in mods:
-            if m in HEAVY_MODULES:
-                issues.append(Issue("W107", "warning", rel, n.lineno,
-                                    "模块级导入重量级依赖 %r" % m,
-                                    "移到函数内惰性导入，保持零依赖可安装"))
+    def check_heavy_imports(self, tree: ast.AST) -> None:
+        for n in tree.body:
+            if isinstance(n, ast.Import):
+                mods = [a.name.split(".")[0] for a in n.names]
+            elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
+                mods = [n.module.split(".")[0]]
+            else:
+                continue
+            for m in mods:
+                if m in HEAVY_MODULES:
+                    self.add("W107", "warning", n.lineno,
+                             "模块级导入重量级依赖 %r" % m,
+                             "移到函数内惰性导入，保持零依赖可安装")
 
-    # 函数级检查
-    for n in ast.walk(tree):
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            stats.funcs += 1
-            end = getattr(n, "end_lineno", n.lineno) or n.lineno
-            flen = end - n.lineno + 1
-            stats.max_func_lines = max(stats.max_func_lines, flen)
-            br = _branches(n)
-            stats.max_branches = max(stats.max_branches, br)
-            if flen > MAX_FUNC_LINES:
-                issues.append(Issue("W104", "warning", rel, n.lineno,
-                                    "函数 %s 过长（%d 行 > %d）" % (n.name, flen, MAX_FUNC_LINES),
-                                    "按「取数/计算/输出」拆开"))
-            if br > MAX_BRANCHES:
-                issues.append(Issue("W105", "warning", rel, n.lineno,
-                                    "函数 %s 分支过多（%d > %d）" % (n.name, br, MAX_BRANCHES),
-                                    "抽小函数或查表"))
-            args = n.args.posonlyargs + n.args.args + n.args.kwonlyargs
-            for a, default in zip(args[len(args) - len(n.args.defaults):],
-                                  n.args.defaults):
-                if isinstance(default, (ast.List, ast.Dict, ast.Set)):
-                    issues.append(Issue("W101", "warning", rel, n.lineno,
-                                        "%s 的参数 %r 用了可变默认值" % (n.name, a.arg),
-                                        "改 None + 函数内初始化"))
-        elif isinstance(n, ast.ClassDef):
-            stats.classes += 1
-        elif isinstance(n, ast.ExceptHandler):
-            if n.type is None:
-                issues.append(Issue("W102", "warning", rel, n.lineno, "裸 except",
-                                    "写明异常类型，别吞 KeyboardInterrupt"))
-            if n.type is not None and len(n.body) == 1 and isinstance(n.body[0], ast.Pass):
-                line_no = n.body[0].lineno
-                pass_text = src_lines[line_no - 1] if 0 < line_no <= len(src_lines) else ""
-                head_text = src_lines[n.lineno - 1] if 0 < n.lineno <= len(src_lines) else ""
-                if "刻意忽略" in pass_text or "刻意忽略" in head_text:
-                    issues.append(Issue("I202", "info", rel, n.lineno,
-                                        "已注明理由的静默忽略", "保持注释与理由同步"))
-                else:
-                    issues.append(Issue("W103", "warning", rel, n.lineno,
-                                        "except 后直接 pass（错误被静默吞掉）",
-                                        "至少记日志、返回兜底值，或注明「刻意忽略：原因」"))
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) \
-                and n.func.id in ("eval", "exec"):
-            issues.append(Issue("W108", "warning", rel, n.lineno,
-                                "直接调用 %s()（注入风险）" % n.func.id,
-                                "改 ast.literal_eval 或沙箱"))
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) \
-                and n.func.id == "print" and path.name not in PRINT_ALLOWED \
-                and not rel.startswith("tools/"):
-            issues.append(Issue("I201", "info", rel, n.lineno,
-                                "库模块里 print 到 stdout", "改用返回报告对象"))
+    # ---- 节点级 --------------------------------------------------------
+    def check_function(self, n: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        self.stats.funcs += 1
+        end = getattr(n, "end_lineno", n.lineno) or n.lineno
+        flen = end - n.lineno + 1
+        br = _branches(n)
+        self.stats.max_func_lines = max(self.stats.max_func_lines, flen)
+        self.stats.max_branches = max(self.stats.max_branches, br)
+        if flen > MAX_FUNC_LINES:
+            self.add("W104", "warning", n.lineno,
+                     "函数 %s 过长（%d 行 > %d）" % (n.name, flen, MAX_FUNC_LINES),
+                     "按「取数/计算/输出」拆开")
+        if br > MAX_BRANCHES:
+            self.add("W105", "warning", n.lineno,
+                     "函数 %s 分支过多（%d > %d）" % (n.name, br, MAX_BRANCHES),
+                     "抽小函数或查表")
+        self.check_mutable_defaults(n)
 
-    return stats, issues
+    def check_mutable_defaults(self, n: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        args = n.args.posonlyargs + n.args.args + n.args.kwonlyargs
+        for a, default in zip(args[len(args) - len(n.args.defaults):],
+                              n.args.defaults):
+            if isinstance(default, (ast.List, ast.Dict, ast.Set)):
+                self.add("W101", "warning", n.lineno,
+                         "%s 的参数 %r 用了可变默认值" % (n.name, a.arg),
+                         "改 None + 函数内初始化")
+
+    def check_except(self, n: ast.ExceptHandler) -> None:
+        if n.type is None:
+            self.add("W102", "warning", n.lineno, "裸 except",
+                     "写明异常类型，别吞 KeyboardInterrupt")
+            return
+        if not (len(n.body) == 1 and isinstance(n.body[0], ast.Pass)):
+            return
+        line_no = n.body[0].lineno
+        pass_text = self._line(line_no)
+        if "刻意忽略" in pass_text or "刻意忽略" in self._line(n.lineno):
+            self.add("I202", "info", n.lineno, "已注明理由的静默忽略",
+                     "保持注释与理由同步")
+        else:
+            self.add("W103", "warning", n.lineno,
+                     "except 后直接 pass（错误被静默吞掉）",
+                     "至少记日志、返回兜底值，或注明「刻意忽略：原因」")
+
+    def _line(self, no: int) -> str:
+        return self.src_lines[no - 1] if 0 < no <= len(self.src_lines) else ""
+
+    def check_call(self, n: ast.Call) -> None:
+        if not isinstance(n.func, ast.Name):
+            return
+        if n.func.id in ("eval", "exec"):
+            self.add("W108", "warning", n.lineno,
+                     "直接调用 %s()（注入风险）" % n.func.id,
+                     "改 ast.literal_eval 或沙箱")
+        elif n.func.id == "print" and self.path.name not in PRINT_ALLOWED \
+                and not self.rel.startswith("tools/"):
+            self.add("I201", "info", n.lineno, "库模块里 print 到 stdout",
+                     "改用返回报告对象")
+
+    def check_nodes(self, tree: ast.AST) -> None:
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.check_function(n)
+            elif isinstance(n, ast.ClassDef):
+                self.stats.classes += 1
+            elif isinstance(n, ast.ExceptHandler):
+                self.check_except(n)
+            elif isinstance(n, ast.Call):
+                self.check_call(n)
+
+    # ---- 入口 ----------------------------------------------------------
+    def run(self) -> tuple[FileStats, list[Issue]]:
+        self.check_lines()
+        tree = self.parse()
+        if tree is None:
+            return self.stats, self.issues
+        self.check_module_doc(tree)
+        exported = self.check_dunder_all(tree, _defined_names(tree))
+        self.check_unused_imports(tree, exported)
+        self.check_duplicates(tree)
+        self.check_heavy_imports(tree)
+        self.check_nodes(tree)
+        return self.stats, self.issues
+
+
+def check_file(path: Path, rel: str) -> tuple[FileStats, list[Issue]]:
+    """体检单个文件：行级 → 模块级 → 节点级，返回统计与问题清单。"""
+    return _FileCheck(path, rel).run()
 
 
 def scan(paths: list[Path], base: Path) -> Report:

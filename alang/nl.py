@@ -337,6 +337,68 @@ def _resolve_agents(targets: list[str]) -> list[Any]:
     return out
 
 
+def _act_compare(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .compare import compare
+    agents = _resolve_agents(it.targets)
+    labels = params.pop("labels", None) or it.targets
+    if "questions" not in params and "suite" not in params:
+        params["questions"] = _COMPARE_DEFAULT_QUESTIONS
+    return compare(*agents, labels=labels, **params)
+
+
+def _act_press(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .press import press
+    agents = _resolve_agents(it.targets or ["mock"])
+    questions = params.pop("questions", None) or ["默认问题"] * 10
+    # 自然语言未显式指定 QPS 时用合理默认（否则 qps=1 × 10 题要等 10 秒）
+    params.setdefault("qps", 100.0)
+    return press(agents[0], questions, **params)
+
+
+def _act_chunk(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .rag import chunk
+    text_arg = params.pop("text", None)
+    if text_arg is None and it.targets:
+        text_arg = it.targets[0]
+    return chunk(text_arg or "", params.pop("strategy", "fixed"), **params)
+
+
+def _act_kb_eval(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .rag import eval_knowledge_base
+    docs = params.pop("docs", None) or (it.targets or ["无内容"])
+    return eval_knowledge_base(docs, **params)
+
+
+def _act_eval(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .eval import eval_suite
+    suite_name = params.pop("suite", None) or (it.targets[0] if it.targets else None)
+    if not suite_name:
+        raise ValueError("eval 需要指定 suite（targets 或 params['suite']）")
+    return eval_suite(None, suite_name, **params)
+
+
+def _act_diagnose(it: Any, params: dict[str, Any], cloud: bool | None) -> Any:
+    from .diagnose import diagnose
+    return diagnose(use_cloud=cloud, **params)
+
+
+def _act_list(it: Any, _params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .eval import list_agents, list_suites
+    return {"suites": list_suites(), "agents": list_agents()}
+
+
+# 动作名 → 执行函数。新增动作只需加一行，不必再往 run() 里塞 if。
+_ACTIONS = {
+    "compare": _act_compare,
+    "press": _act_press,
+    "chunk": _act_chunk,
+    "kb_eval": _act_kb_eval,
+    "eval": _act_eval,
+    "diagnose": _act_diagnose,
+    "list": _act_list,
+}
+
+
 def run(utterance: str, *, base_url: str | None = None, api_key: str | None = None,
         model: str | None = None, provider: str | None = None,
         timeout: float = 8.0, local_model: str | None = None,
@@ -357,41 +419,7 @@ def run(utterance: str, *, base_url: str | None = None, api_key: str | None = No
                       local_device=local_device, use_cloud=use_cloud)
     params = dict(it.params)
     params.update(overrides)
-
-    if it.action == "compare":
-        from .compare import compare
-        agents = _resolve_agents(it.targets)
-        labels = params.pop("labels", None) or it.targets
-        if "questions" not in params and "suite" not in params:
-            params["questions"] = _COMPARE_DEFAULT_QUESTIONS
-        return compare(*agents, labels=labels, **params)
-    if it.action == "press":
-        from .press import press
-        agents = _resolve_agents(it.targets or ["mock"])
-        questions = params.pop("questions", None) or ["默认问题"] * 10
-        # 自然语言未显式指定 QPS 时用合理默认（否则 qps=1 × 10 题要等 10 秒）
-        params.setdefault("qps", 100.0)
-        return press(agents[0], questions, **params)
-    if it.action == "chunk":
-        from .rag import chunk
-        text_arg = params.pop("text", None)
-        if text_arg is None and it.targets:
-            text_arg = it.targets[0]
-        return chunk(text_arg or "", params.pop("strategy", "fixed"), **params)
-    if it.action == "kb_eval":
-        from .rag import eval_knowledge_base
-        docs = params.pop("docs", None) or (it.targets or ["无内容"])
-        return eval_knowledge_base(docs, **params)
-    if it.action == "eval":
-        from .eval import eval_suite
-        suite_name = params.pop("suite", None) or (it.targets[0] if it.targets else None)
-        if not suite_name:
-            raise ValueError("eval 需要指定 suite（targets 或 params['suite']）")
-        return eval_suite(None, suite_name, **params)
-    if it.action == "diagnose":
-        from .diagnose import diagnose
-        return diagnose(use_cloud=use_cloud, **params)
-    if it.action == "list":
-        from .eval import list_suites, list_agents
-        return {"suites": list_suites(), "agents": list_agents()}
-    raise ValueError("未知动作 %r" % it.action)
+    handler = _ACTIONS.get(it.action)
+    if handler is None:
+        raise ValueError("未知动作 %r" % it.action)
+    return handler(it, params, use_cloud)

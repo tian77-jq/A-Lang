@@ -106,6 +106,27 @@ def save_user_config(diagnose: dict[str, Any]) -> Path:
 # --------------------------------------------------------------------------
 # 排错配置解析
 # --------------------------------------------------------------------------
+def _pick(candidates: list[tuple[Any, str]]) -> tuple[Any, str]:
+    """按优先级取第一个「有值」的候选，同时返回它的来源标签。
+
+    候选按 param → env → config → builtin 的顺序排好，这里只做「谁先有值」，
+    避免每个字段写一段 if 链（这正是原来 31 个分支的来源）。
+    """
+    for value, source in candidates:
+        if value:
+            return value, source
+    return None, "builtin"
+
+
+def _provider_env_key(base_url: str | None) -> tuple[str | None, str]:
+    """base_url 命中内置 provider 时，复用该 provider 的通用 key 环境变量。"""
+    for info in BUILTIN_ENDPOINTS.values():
+        if base_url and base_url.rstrip("/") == info["base_url"].rstrip("/"):
+            key = os.environ.get(info["key_env"])
+            return (key, "env") if key else (None, "builtin")
+    return None, "builtin"
+
+
 def resolve_diagnose(base_url: str | None = None, api_key: str | None = None,
                      model: str | None = None,
                      provider: str | None = None) -> tuple[str | None, str | None, str, str]:
@@ -113,58 +134,37 @@ def resolve_diagnose(base_url: str | None = None, api_key: str | None = None,
 
     source 标注实际生效来源：param / env / project-config / user-config / builtin，
     用于 Diagnosis.raw 溯源，不虚报。
+
+    优先级（逐字段独立判断）：函数参数 → ALANG_DIAGNOSE_* → 配置文件 →
+    provider 内置端点 → 默认端点；api_key 在 session key 缺失时会复用 base_url
+    对应 provider 的通用 key 环境变量。
     """
-    src_base = src_key = src_model = "builtin"
-
-    # 1. 函数参数
-    if base_url:
-        src_base = "param"
-    if api_key:
-        src_key = "param"
-    if model:
-        src_model = "param"
-
-    # 2. 环境变量 ALANG_DIAGNOSE_*
-    if not base_url and os.environ.get("ALANG_DIAGNOSE_BASE_URL"):
-        base_url, src_base = os.environ["ALANG_DIAGNOSE_BASE_URL"], "env"
-    if not api_key and os.environ.get("ALANG_DIAGNOSE_API_KEY"):
-        api_key, src_key = os.environ["ALANG_DIAGNOSE_API_KEY"], "env"
-    if not model and os.environ.get("ALANG_DIAGNOSE_MODEL"):
-        model, src_model = os.environ["ALANG_DIAGNOSE_MODEL"], "env"
-
-    # 3. 配置文件（项目 .alangrc 覆盖用户 ~/.alang/config.json）
-    if not (base_url and api_key and model):
-        diag = load_config().get("diagnose") or {}
-        if not base_url and diag.get("base_url"):
-            base_url, src_base = str(diag["base_url"]), "config"
-        if not api_key and diag.get("api_key"):
-            api_key, src_key = str(diag["api_key"]), "config"
-        if not model and diag.get("model"):
-            model, src_model = str(diag["model"]), "config"
-
-    # 4. provider 快捷名 → 内置端点（只补 base_url / model）
+    diag = load_config().get("diagnose") or {}
+    env = os.environ
     ep = BUILTIN_ENDPOINTS.get((provider or "").lower()) if provider else None
-    if ep:
-        if not base_url:
-            base_url, src_base = ep["base_url"], "builtin"
-        if not model:
-            model, src_model = ep["model"], "builtin"
+    default = BUILTIN_ENDPOINTS[DEFAULT_PROVIDER]
 
-    # 5. 内置默认端点（base_url / model 兜底；api_key 无默认）
-    if not base_url:
-        base_url, src_base = BUILTIN_ENDPOINTS[DEFAULT_PROVIDER]["base_url"], "builtin"
-    if not model:
-        model, src_model = BUILTIN_ENDPOINTS[DEFAULT_PROVIDER]["model"], "builtin"
-
-    # 6. 通用 key 环境变量（base_url 命中内置 provider 时自动复用）
-    #    必须在 base_url 兜底之后：否则默认端点场景下 base_url 仍为 None，永远匹配不上。
+    base_url, src_base = _pick([
+        (base_url, "param"),
+        (env.get("ALANG_DIAGNOSE_BASE_URL"), "env"),
+        (diag.get("base_url") and str(diag["base_url"]), "config"),
+        ((ep or {}).get("base_url"), "builtin"),
+        (default["base_url"], "builtin"),
+    ])
+    model, src_model = _pick([
+        (model, "param"),
+        (env.get("ALANG_DIAGNOSE_MODEL"), "env"),
+        (diag.get("model") and str(diag["model"]), "config"),
+        ((ep or {}).get("model"), "builtin"),
+        (default["model"], "builtin"),
+    ])
+    api_key, src_key = _pick([
+        (api_key, "param"),
+        (env.get("ALANG_DIAGNOSE_API_KEY"), "env"),
+        (diag.get("api_key") and str(diag["api_key"]), "config"),
+    ])
     if not api_key:
-        for info in BUILTIN_ENDPOINTS.values():
-            if base_url and base_url.rstrip("/") == info["base_url"].rstrip("/"):
-                env_key = os.environ.get(info["key_env"])
-                if env_key:
-                    api_key, src_key = env_key, "env"
-                break
+        api_key, src_key = _provider_env_key(base_url)
 
     source = "+".join(sorted({src_base, src_key, src_model}))
     return base_url, api_key, model or "deepseek-v4-pro", source

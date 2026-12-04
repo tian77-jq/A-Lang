@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.18.3-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.18.4-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.3-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.4-success" alt="release"></a>
 </p>
 
 ---
@@ -103,6 +103,37 @@ routing to the ALP client; MCP servers replying `202 + empty body` to notificati
 HTTP transport; and MCP tool arguments were hard-coded to `question`, so `query`/`expression`
 tools failed with missing-argument errors (now inferred from each tool's `inputSchema`).
 
+### New in v0.18.4 — the checker turned on itself
+
+`alang quality` scored this repo **67.40 (D)** before this release: 31 warnings, all technical debt
+(long functions, too many branches, over-long lines) sitting in the exact modules users depend on.
+This release pays that debt down with behaviour-preserving refactors, not suppressions:
+
+| Module | Before | After |
+|---|---|---|
+| `alang/quality.py` | `check_file()` 173 lines / 76 branches | `_FileCheck` class: line → module → node rule groups |
+| `alang/checkpoint.py` | `checkpointed_press()` 105 / 26 | plan → restore → one-record → aggregate helpers |
+| `alang/compare.py` | `compare()` 101 / 26, `to_markdown()` 22 | `_build_qset` / `_press_one` / `_serial_one`, `_md_press` / `_md_serial` |
+| `alang/config.py` | `resolve_diagnose()` 31 branches | `_pick()` priority list + `_provider_env_key()` |
+| `alang/nl.py` | `run()` 20 branches | `_ACTIONS` dispatch table, one handler per action |
+| `alang/suite.py` | `_compare()` 19 branches | `_COMPARATORS` registry of single-purpose predicates |
+| `alang/report.py` | `compare_html()` 21 branches | headers / cells / winner / p95 helpers |
+| `alang/webui.py` | 14 long lines, table HTML duplicated | `renderTable()` handles `_win`, one table builder |
+
+```text
+$ python -m alang quality
+代码质量体检：39 个文件 / 12600 行代码
+  评分 95.40（A+）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=34
+```
+
+Behaviour was held fixed on purpose: the daily report and the leaderboard markdown were snapshotted
+before/after and compared byte-for-byte (ranking shuffles aside, since latency is measured live).
+One real bug fell out of the refactor: `lte` / `gte` checks raised `TypeError` when the threshold was
+not numeric; they now return `False` and record the miss instead of crashing the run.
+
+Regression: `smoke_v22` 6 + `smoke_v23` 7 + `smoke_v24` 4 + `smoke_v25` 9 groups, all green;
+the zoo's own `alang quality --path alang-agent-zoo` stays at 99.10 (A+).
+
 ### New in v0.18.3 — counted evidence no longer buys a quality claim
 
 v0.18.1's tiers left one gap, and the zoo walked straight into it: `citations_gte=1` **counts**
@@ -173,7 +204,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 
 ---
 
-## ✨ Core features (v0.18.3)
+## ✨ Core features (v0.18.4)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`

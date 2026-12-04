@@ -192,63 +192,78 @@ def press_html(rep: Any, title: str | None = None) -> str:
                  footer_note="延迟为端到端实测；QPS 由令牌桶限速器控制，实际值受调度抖动影响。")
 
 
+def _cmp_headers(is_press: bool) -> tuple[list[str], set[int]]:
+    """对比表表头：压测模式多「请求数 / 实际 QPS」两列。"""
+    headers = ["后端", "版本", "通过率"]
+    if is_press:
+        headers += ["请求数", "实际 QPS"]
+    headers += ["平均 / P50 / P95（ms）", "错误率", "Token", "成本(¥)"]
+    return headers, {i for i, _ in enumerate(headers) if i >= 2}
+
+
+def _cmp_cells(r: Any, is_press: bool) -> list[str]:
+    """一个后端的整行单元格。"""
+    asserted = getattr(r, "asserted", True)
+    pr = getattr(r, "pass_rate", 0.0) if asserted else None
+    pct = ("%.1f%%" % (pr * 100)) if pr is not None else "-"
+    cells = [esc(getattr(r, "name", "")), esc(getattr(r, "version", "")),
+             _bar(pr or 0.0, pct, tone=_tone(pr))]
+    if is_press:
+        cells += [esc(getattr(r, "total", 0)),
+                  _num(getattr(r, "actual_qps", None), 2)]
+    cells += ["%s / %s / %s" % (_num(getattr(r, "mean_ms", None), 1),
+                                _num(getattr(r, "p50_ms", None), 1),
+                                _num(getattr(r, "p95_ms", None), 1)),
+              _num((getattr(r, "error_rate", 0.0) or 0.0) * 100, 1) + " %",
+              esc(getattr(r, "total_tokens", 0) or 0),
+              _num(getattr(r, "cost", None), 4)]
+    return cells
+
+
+def _cmp_winner(rep: Any, is_press: bool) -> str:
+    winner = getattr(rep, "winner", None)
+    if winner is None:
+        return ""
+    name = esc(getattr(winner, "name", ""))
+    if is_press:
+        txt = ("🏆 胜出：<b>%s</b>（实际 QPS %.2f，平均延迟 %.1f ms）"
+               % (name, getattr(winner, "actual_qps", 0.0),
+                  getattr(winner, "mean_ms", 0.0)))
+    else:
+        txt = ("🏆 胜出：<b>%s</b>（通过率 %.1f%%，平均延迟 %.1f ms）"
+               % (name, (getattr(winner, "pass_rate", 0.0) or 0.0) * 100,
+                  getattr(winner, "mean_ms", 0.0)))
+    return '<div class="winner">%s</div>' % txt
+
+
+def _cmp_p95_bars(rows_obj: list[Any], max_p95: float) -> str:
+    """P95 延迟条形对照（越慢条越长，标出最慢者）。"""
+    bars = []
+    for r in rows_obj:
+        p95 = float(getattr(r, "p95_ms", 0.0) or 0.0)
+        bars.append('<div style="margin:6px 0"><span class="tag">%s</span>%.1f ms%s</div>'
+                    % (esc(getattr(r, "name", "")), p95,
+                       "" if p95 < max_p95 else ' <span class="bad">(最慢)</span>'))
+    return "<h2>P95 延迟对照</h2>" + "".join(bars)
+
+
 def compare_html(rep: Any, title: str | None = None) -> str:
     """框架对比报告（CompareReport）。"""
     rows_obj = list(getattr(rep, "rows", []) or [])
     is_press = getattr(rep, "mode", "serial") == "press"
     max_p95 = max([float(getattr(r, "p95_ms", 0.0) or 0.0) for r in rows_obj] or [0.0]) or 1.0
-
-    headers = ["后端", "版本", "通过率"]
-    if is_press:
-        headers += ["请求数", "实际 QPS"]
-    headers += ["平均 / P50 / P95（ms）", "错误率", "Token", "成本(¥)"]
-    num_idx = {i for i, _ in enumerate(headers) if i >= 2}
-
-    body = []
-    for r in rows_obj:
-        asserted = getattr(r, "asserted", True)
-        pr = getattr(r, "pass_rate", 0.0) if asserted else None
-        cells = [esc(getattr(r, "name", "")), esc(getattr(r, "version", "")),
-                 _bar(pr or 0.0, ("%.1f%%" % (pr * 100)) if pr is not None else "-", tone=_tone(pr))]
-        if is_press:
-            cells += [esc(getattr(r, "total", 0)), _num(getattr(r, "actual_qps", None), 2)]
-        cells += ["%s / %s / %s" % (_num(getattr(r, "mean_ms", None), 1),
-                                    _num(getattr(r, "p50_ms", None), 1),
-                                    _num(getattr(r, "p95_ms", None), 1)),
-                  _num((getattr(r, "error_rate", 0.0) or 0.0) * 100, 1) + " %",
-                  esc(getattr(r, "total_tokens", 0) or 0),
-                  _num(getattr(r, "cost", None), 4)]
-        body.append(cells)
-
-    sections = [_table(headers, body, num_cols=num_idx)]
-
-    winner = getattr(rep, "winner", None)
-    if winner is not None:
-        if is_press:
-            txt = ("🏆 胜出：<b>%s</b>（实际 QPS %.2f，平均延迟 %.1f ms）"
-                   % (esc(getattr(winner, "name", "")), getattr(winner, "actual_qps", 0.0),
-                      getattr(winner, "mean_ms", 0.0)))
-        else:
-            txt = ("🏆 胜出：<b>%s</b>（通过率 %.1f%%，平均延迟 %.1f ms）"
-                   % (esc(getattr(winner, "name", "")),
-                      (getattr(winner, "pass_rate", 0.0) or 0.0) * 100,
-                      getattr(winner, "mean_ms", 0.0)))
-        sections.append('<div class="winner">%s</div>' % txt)
+    headers, num_idx = _cmp_headers(is_press)
+    sections = [_table(headers, [_cmp_cells(r, is_press) for r in rows_obj],
+                       num_cols=num_idx), _cmp_winner(rep, is_press)]
 
     if max_p95 > 0:
-        bars = []
-        for r in rows_obj:
-            p95 = float(getattr(r, "p95_ms", 0.0) or 0.0)
-            # 越慢条越长，红色提示；用 p95/max 归一化
-            bars.append('<div style="margin:6px 0"><span class="tag">%s</span>%.1f ms%s</div>'
-                        % (esc(getattr(r, "name", "")), p95,
-                           "" if p95 < max_p95 else ' <span class="bad">(最慢)</span>'))
-        sections.insert(0, _cards([
+        cards = _cards([
             ("后端数", esc(len(rows_obj))),
             ("题数", esc(getattr(rep, "n_questions", 0))),
             ("模式", "并发压测" if is_press else "串行"),
-        ]))
-        sections.append("<h2>P95 延迟对照</h2>" + "".join(bars))
+        ])
+        sections.insert(0, cards)
+        sections.append(_cmp_p95_bars(rows_obj, max_p95))
 
     return _page(title or "框架对比报告",
                  "%d 个后端 × %d 道题" % (len(rows_obj), getattr(rep, "n_questions", 0)),
