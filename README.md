@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.18.1-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.18.2-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.1-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.2-success" alt="release"></a>
 </p>
 
 ---
@@ -103,6 +103,37 @@ routing to the ALP client; MCP servers replying `202 + empty body` to notificati
 HTTP transport; and MCP tool arguments were hard-coded to `question`, so `query`/`expression`
 tools failed with missing-argument errors (now inferred from each tool's `inputSchema`).
 
+### New in v0.18.2 — a zoo that proves the board can tell behaviours apart
+
+Twenty agents, each doing exactly one thing, run over **real ALP HTTP** with the same questions
+and only the assertion set changed. Numbers below come from `run_eval.py --findings`, not from prose.
+
+```bash
+cd alang-agent-zoo
+python launcher.py start          # 20 ALP services, ports 8801–8820
+python run_eval.py --all --findings
+```
+
+| Assertion set | Tier / cap | The fabricating agent ("编造型") |
+|---|---|---|
+| `structure` (answered? errored?) | weak / 72 | **100% pass, rank #1** |
+| `qa_grounded` (`citations_gte=1`) | strong / 100 | 0% pass, rank #14, 0.00 |
+| `qa_citation` (+ `citation_contains="doc#xixia"`) | strong / 100 | 0% pass, rank #12, 0.00 |
+
+Two scoring fixes came out of running it:
+
+- **`citation_contains` was documented but not implemented.** It sat in `GROUNDED_CHECKS` while
+  `agent.py` had no such assertion, so following the advice produced "unknown assertion" and a
+  zero board. It now verifies citation *content*: a faked `doc#ghost-1998` fails where
+  `citations_gte=1` happily passed it (99.67, first place).
+- **A 0-pass agent kept ~50 points.** `0.2` base + latency credit meant a fast fabricator scored
+  49.8 against 70 for a correct-but-slow agent. Rule: **asserted board + 0 passes ⇒ 0 points**,
+  with `score_raw` kept for explanation.
+
+Full write-up: [`alang-agent-zoo/README.md`](alang-agent-zoo/README.md) ·
+[`alang-agent-zoo/EVAL-FINDINGS.md`](alang-agent-zoo/EVAL-FINDINGS.md) ·
+[`docs/RELEASE_NOTES_v0.18.2.md`](docs/RELEASE_NOTES_v0.18.2.md)
+
 ### What "no big-model gamble" means
 
 A-Lang never requires a specific LLM. A backend is one of:
@@ -116,7 +147,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 
 ---
 
-## ✨ Core features (v0.18.1)
+## ✨ Core features (v0.18.2)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`

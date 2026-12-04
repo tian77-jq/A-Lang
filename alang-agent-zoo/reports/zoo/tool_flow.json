@@ -1,0 +1,168 @@
+{
+  "protocol": "alp/1",
+  "questions": [
+    "查一下西夏陵的申遗年份",
+    "检索 A-Lang 的许可证",
+    "查 A-Lang 的版本号",
+    "检索排行榜的计分公式",
+    "查断言强度封顶规则",
+    "检索 ALP 的自描述接口",
+    "查 qa_grounded 预设的要求",
+    "检索全链路命令"
+  ],
+  "qps": 200.0,
+  "duration": null,
+  "concurrency": 1,
+  "warmup": 0,
+  "expect": {
+    "no_error": true,
+    "tool_count": 1
+  },
+  "assertions": {
+    "tier": "strong",
+    "label": "强断言（证据）",
+    "cap": 100.0,
+    "verdict": "质量榜：答案带引用或工具轨迹，可反查，能压低幻觉得分",
+    "quality_claimed": true,
+    "checks": [
+      "no_error",
+      "tool_count"
+    ],
+    "structural": [
+      "no_error"
+    ],
+    "content": [],
+    "grounded": [
+      "tool_count"
+    ],
+    "unknown": [],
+    "advice": "断言含可核验证据，可用于质量结论。"
+  },
+  "started_at": "2026-12-04 10:15:23",
+  "finished_at": "2026-12-04 10:15:24",
+  "scoring": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=strong，得分封顶 100",
+  "rows": [
+    {
+      "rank": 1,
+      "name": "工具参数错",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "bad_args"
+      ],
+      "score": 94.74,
+      "score_raw": 94.74,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "actual_qps": 45.33,
+      "mean_ms": 11.48,
+      "p50_ms": 11.45,
+      "p95_ms": 11.7,
+      "total": 8,
+      "passed": 8,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+      ]
+    },
+    {
+      "rank": 2,
+      "name": "工具型",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "citation"
+      ],
+      "score": 91.99,
+      "score_raw": 91.99,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "actual_qps": 48.82,
+      "mean_ms": 12.51,
+      "p50_ms": 12.53,
+      "p95_ms": 12.71,
+      "total": 8,
+      "passed": 8,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+      ]
+    },
+    {
+      "rank": 3,
+      "name": "嘴上说查了",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "no_trace"
+      ],
+      "score": 0.0,
+      "score_raw": 50.0,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 60.8,
+      "mean_ms": 9.57,
+      "p50_ms": 9.56,
+      "p95_ms": 9.77,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "过度调用",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "overspend"
+      ],
+      "score": 0.0,
+      "score_raw": 20.0,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 32.63,
+      "mean_ms": 20.49,
+      "p50_ms": 20.45,
+      "p95_ms": 20.78,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    }
+  ]
+}

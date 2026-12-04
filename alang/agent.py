@@ -207,6 +207,20 @@ def _chk_tool_chain(ans: "Answer", expected: Any) -> tuple[bool, str]:
     return names == seq, "期望链=%s 实际=%s" % (seq, names)
 
 
+def _chk_citation_contains(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    """引用内容核验：至少有一条引用包含给定子串。
+
+    `assertions.py` 早就把 `citation_contains` 归进强断言，但这里一直没实现——
+    用户照建议写上去，反而每一条都判「未知断言名」而全错（v0.18.1 真 bug）。
+    只数引用条数挡不住伪造编号，所以这条必须有。
+    """
+    cites = list(getattr(ans, "citations", None) or [])
+    for c in cites:
+        if str(expected) in str(c):
+            return True, ""
+    return False, "未找到含 %r 的引用（引用=%s）" % (expected, cites)
+
+
 _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     "tool_called": _chk_tool_called,
     "tool_not_called": _chk_tool_not_called,
@@ -214,9 +228,11 @@ _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     "tool_arg": _chk_tool_arg,
     "tool_error": _chk_tool_error,
     "tool_chain": _chk_tool_chain,
+    # 引用内容核验（不是数条数）：与 tool_* 同属「可反查证据」类断言
+    "citation_contains": _chk_citation_contains,
 }
 
-# 全部可用的断言名（普通 + 工具），供 compare()/suite 校验复用
+# 全部可用的断言名（普通 + 工具 + 引用核验），供 compare()/suite 校验复用
 ASSERT_NAMES: frozenset[str] = frozenset(_ALIASES) | frozenset(_TOOL_CHECKS)
 
 
@@ -249,8 +265,10 @@ def verify_answer(ans: Answer, expects: dict[str, Any]) -> dict[str, Any]:
     for name, expected in expects.items():
         if name in _TOOL_CHECKS:
             passed, detail = _TOOL_CHECKS[name](ans, expected)
+            actual = (list(getattr(ans, "citations", None) or []) if name == "citation_contains"
+                      else _tool_names(ans))
             checks.append({"name": name, "passed": passed, "expected": expected,
-                           "actual": _tool_names(ans), "detail": detail})
+                           "actual": actual, "detail": detail})
             continue
         if name not in _ALIASES:
             checks.append({

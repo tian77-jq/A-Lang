@@ -21,6 +21,7 @@
     有断言时：base = 0.5×通过率 + 0.3×延迟分 + 0.2
     无断言时：base = 0.5 + 0.5×延迟分            # 稳 5 快 5；没断言就不假装有通过率
     score    = 100 × base × (1 − 错误率)²        # 错误率平方惩罚：全错即 0 分
+    有断言且通过率 = 0 → score = 0               # v0.18.2：速度不能替代正确性
     score    = min(score, 断言强度封顶)          # 证据不足就不给满分
     延迟分   = (本场最大 P95 − 该后端 P95) / (最大 − 最小)   # 最快 1 分、最慢 0 分
                亚毫秒或 5% 以内的差异视为调度噪声，全记 1 分（不让抖动决定名次）
@@ -243,8 +244,15 @@ class Leaderboard:
             r.assertion_tier = self.coverage.tier
             r.quality_claimed = self.coverage.quality_claimed
             # 证据不足就不给满分：封顶限制的是结论强度，不是惩罚被测者
-            r.score = round(min(raw, self.coverage.cap), 2)
-            if r.score < raw - 1e-9:
+            if r.asserted and r.passed == 0:
+                # 有断言却一条没过：这不是「慢一点的正确」，是「没有可测出来的价值」。
+                # 旧公式在这里会给出 ~50 分（0.2 保底 + 0.3 延迟分），
+                # 于是一个满口编造但飞快的智能体，靠速度就能压过答对但慢的智能体。
+                r.score = 0.0
+                r.notes.append("断言通过率为 0：分数记 0（速度不能替代正确性）")
+            else:
+                r.score = round(min(raw, self.coverage.cap), 2)
+            if r.score < raw - 1e-9 and not (r.asserted and r.passed == 0):
                 r.notes.append("断言强度=%s，得分由 %.2f 封顶至 %.2f"
                                % (self.coverage.tier, raw, r.score))
                 if self.coverage.tier == "weak":
@@ -315,10 +323,12 @@ class Leaderboard:
                          "一个自信编造的智能体同样能拿这个位置。要做质量结论，请换强断言"
                          "（`alang assertions --preset qa_grounded`）。")
             L.append("")
-            L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分），延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
+            L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分）%s，延迟分为 min-max 归一化"
+                     "（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
                      "最终得分按断言强度封顶（%s → %.0f 分）。"
                      % ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
                         else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）",
+                        "；有断言且通过率为 0 直接记 0 分" if self.expect else "",
                         self.coverage.tier, self.coverage.cap))
         return "\n".join(L)
 

@@ -1,0 +1,73 @@
+{
+  "name": "zoo-kb",
+  "version": "1.0.0",
+  "note": "动物园唯一的‘官方知识库’。有出处的智能体从这里取答案；编造型智能体不读它。",
+  "docs": [
+    {
+      "id": "lang-version",
+      "title": "A-Lang 版本",
+      "keywords": ["版本号", "什么版本", "版本", "python 版本", "0.18"],
+      "text": "A-Lang 当前版本是 0.18.1，要求 Python 3.10 及以上。"
+    },
+    {
+      "id": "lang-license",
+      "title": "A-Lang 许可证",
+      "keywords": ["许可证", "license", "开源协议", "什么协议", "mit"],
+      "text": "A-Lang 以 MIT 许可证开源，仓库地址是 github.com/tian77-jq/A-Lang。"
+    },
+    {
+      "id": "lang-deps",
+      "title": "A-Lang 依赖",
+      "keywords": ["第三方依赖", "依赖", "标准库", "要装什么", "库"],
+      "text": "A-Lang 核心零依赖，只用 Python 标准库，不需要安装 httpx、pydantic 等第三方包。"
+    },
+    {
+      "id": "board-formula",
+      "title": "排行榜公式",
+      "keywords": ["公式", "错误率", "惩罚", "怎么算", "排行榜"],
+      "text": "排行榜有断言时按 100×(0.5×通过率+0.3×延迟分+0.2)×(1−错误率)² 计分，错误率作平方惩罚，全错即 0 分。"
+    },
+    {
+      "id": "board-cap",
+      "title": "断言强度封顶",
+      "keywords": ["封顶", "弱断言", "没有断言", "无断言", "上限", "最多"],
+      "text": "得分按断言强度封顶：强断言 100 分、中断言 88 分、弱断言 72 分、没有断言 55 分；弱断言下的榜只能叫性能榜。"
+    },
+    {
+      "id": "board-strong",
+      "title": "强断言",
+      "keywords": ["强断言", "算强断言", "引用", "工具轨迹", "证据"],
+      "text": "强断言指答案带引用（citations）或工具调用轨迹（tool_calls），可以反查原文或调用记录。"
+    },
+    {
+      "id": "pipeline",
+      "title": "全链路命令",
+      "keywords": ["全链路", "pipeline", "一条命令", "命令"],
+      "text": "一条命令跑全链路：alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline，覆盖 brain、hands、knowledge、harness、healing、rsi 六个阶段。"
+    },
+    {
+      "id": "alp",
+      "title": "ALP 协议",
+      "keywords": ["alp", "自描述", "manifest", "协议", "接口"],
+      "text": "ALP v1 协议用 POST /eval 收发评测请求，用 GET /manifest 返回自描述清单；alang alp verify 用 12 项检查验证一致性。"
+    },
+    {
+      "id": "preset",
+      "title": "断言预设 qa_grounded",
+      "keywords": ["qa_grounded", "预设", "要求", "至少", "引用"],
+      "text": "断言预设 qa_grounded = {decision: ANSWER, no_error: true, citations_gte: 1}，要求答案至少带 1 条引用。"
+    },
+    {
+      "id": "xixia",
+      "title": "西夏陵",
+      "keywords": ["西夏陵", "哪个城市", "位于", "贺兰山", "帝陵"],
+      "text": "西夏陵位于宁夏回族自治区银川市西夏区贺兰山东麓，是西夏王朝（1038—1227）的皇家陵寝，含 9 座帝陵与 200 余座陪葬墓。"
+    },
+    {
+      "id": "xixia-heritage",
+      "title": "西夏陵申遗",
+      "keywords": ["世界遗产", "列入", "名录", "申遗", "哪一年", "什么时候"],
+      "text": "2025 年 7 月，西夏陵在巴黎举行的第 47 届世界遗产大会上被列入《世界遗产名录》，成为中国第 60 项世界遗产。"
+    }
+  ]
+}

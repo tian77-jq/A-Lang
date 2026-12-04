@@ -1,0 +1,22 @@
+{
+  "rule_cs": 11668,
+  "kb_bigram": 9772,
+  "strict_abstain": 35832,
+  "cite_everything": 34616,
+  "token_hog": 24352,
+  "hallucinator": 9020,
+  "confident_guesser": 32080,
+  "cite_faker": 33872,
+  "echo": 34764,
+  "empty_answer": 40752,
+  "refuse_all": 16460,
+  "clarify_all": 10096,
+  "tiny_model": 5700,
+  "slow_but_right": 32908,
+  "flaky": 11936,
+  "crasher": 2692,
+  "tool_trace": 40688,
+  "tool_noop": 19968,
+  "tool_wrong_arg": 40404,
+  "tool_overcall": 37560
+}
