@@ -1,6 +1,6 @@
 # A-Lang v0.18.2 发布说明
 
-**主题：把「榜上的差别」变成可复现的事实——内置动物园 + 两处评分修复。**
+**主题：把「榜上的差别」变成可复现的事实——随仓库附带的动物园 + 两处评分修复。**
 
 ---
 
@@ -19,6 +19,8 @@ python run_eval.py --all --findings
 - 八套口径：`qa_grounded` / `qa_citation` / `qa_content` / `tool_flow` /
   `tool_args` / `abstain` / `structure` / `perf`
 - 产出 `reports/zoo/*.{md,json,html}` 与 `EVAL-FINDINGS.md`，**所有数字来自真实运行**
+- 边界说明：动物园是仓库子项目，**没有打进 wheel**。`pip install alang-dsl` 的用户取不到它，
+  需从源码仓库（`git clone`）运行；库本体不依赖动物园。
 
 同一批智能体、同一批题，只换断言：
 

@@ -118,7 +118,7 @@ def test_abstain_is_measurable():
     assert by["严谨拒答"].pass_rate == 1.0
     assert by["编造型"].pass_rate == 0.0
     assert by["规则客服"].pass_rate == 0.0, "检索型会把「没收录」答成「有答案」"
-    print("[PASS] 拒答可测：严谨拒答 100%%，编造型 0%%，检索型硬答 0%%")
+    print("[PASS] 拒答可测：严谨拒答 100%、编造型 0%、检索型硬答 0%")
 
 
 def test_tool_assertions():

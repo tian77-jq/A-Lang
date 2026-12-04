@@ -1,7 +1,11 @@
 # 动物园评测发现（v0.18.2 实测）
 
 > 本文所有数字由 `run_eval.py --all` 从真实运行导出，没有手写分数。
-> 复跑：`cd alang-agent-zoo && python launcher.py start && python run_eval.py --all --findings`
+> 复跑：`cd alang-agent-zoo && python launcher.py start && python run_eval.py --all --findings && python launcher.py stop`
+>
+> 读表须知：通过率与断言档位是稳定量，**名次与分值会随延迟归一化小幅漂移**
+> （同机跨次复跑一般差 1–2 个名次、0.1 分以内）。原因是最快/最慢是当日绝对值，
+> 换机器或换负载后归一化基准跟着变。对外引用请以「档位 + 通过率」为准，名次作参考。
 
 ## 一、八套口径的结论档位
 
