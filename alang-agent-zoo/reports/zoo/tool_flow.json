@@ -19,11 +19,11 @@
     "tool_count": 1
   },
   "assertions": {
-    "tier": "strong",
-    "label": "强断言（证据）",
-    "cap": 100.0,
-    "verdict": "质量榜：答案带引用或工具轨迹，可反查，能压低幻觉得分",
-    "quality_claimed": true,
+    "tier": "medium",
+    "label": "中断言（内容或计数证据）",
+    "cap": 88.0,
+    "verdict": "正确性/出处检索榜：有内容匹配或出处记录，但出处内容未核验——伪造引用、参数写错的调用同样能通过，不能当质量榜",
+    "quality_claimed": false,
     "checks": [
       "no_error",
       "tool_count"
@@ -32,36 +32,40 @@
       "no_error"
     ],
     "content": [],
+    "counted": [
+      "tool_count"
+    ],
+    "verifiable": [],
     "grounded": [
       "tool_count"
     ],
     "unknown": [],
-    "advice": "断言含可核验证据，可用于质量结论。"
+    "advice": "当前只有计数型证据（带了引用/调了工具），挡不住伪造引用与错参数。把 citations_gte 换成 citation_contains（指出具体文档编号），或给 tool_count 补 tool_arg（参数精确匹配），才能宣称质量。"
   },
-  "started_at": "2026-12-04 10:15:23",
-  "finished_at": "2026-12-04 10:15:24",
-  "scoring": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=strong，得分封顶 100",
+  "started_at": "2026-12-04 11:05:32",
+  "finished_at": "2026-12-04 11:05:32",
+  "scoring": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=medium，得分封顶 88",
   "rows": [
     {
       "rank": 1,
       "name": "工具参数错",
-      "version": "alp/1",
+      "version": "0.8.0",
       "capabilities": [
         "qa",
         "tool",
         "bad_args"
       ],
-      "score": 94.74,
-      "score_raw": 94.74,
-      "score_cap": 100.0,
-      "assertion_tier": "strong",
-      "quality_claimed": true,
+      "score": 88.0,
+      "score_raw": 95.42,
+      "score_cap": 88.0,
+      "assertion_tier": "medium",
+      "quality_claimed": false,
       "pass_rate": 1.0,
       "error_rate": 0.0,
-      "actual_qps": 45.33,
-      "mean_ms": 11.48,
-      "p50_ms": 11.45,
-      "p95_ms": 11.7,
+      "actual_qps": 82.58,
+      "mean_ms": 11.82,
+      "p50_ms": 11.82,
+      "p95_ms": 12.07,
       "total": 8,
       "passed": 8,
       "errors": 0,
@@ -69,29 +73,31 @@
       "cost": null,
       "asserted": true,
       "notes": [
-        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=medium，得分由 95.42 封顶至 88.00",
+        "只有计数型证据（引用条数/调用次数）：伪造引用与错参数同样通过，本分不代表出处正确"
       ]
     },
     {
       "rank": 2,
       "name": "工具型",
-      "version": "alp/1",
+      "version": "1.3.0",
       "capabilities": [
         "qa",
         "tool",
         "citation"
       ],
-      "score": 91.99,
-      "score_raw": 91.99,
-      "score_cap": 100.0,
-      "assertion_tier": "strong",
-      "quality_claimed": true,
+      "score": 88.0,
+      "score_raw": 92.74,
+      "score_cap": 88.0,
+      "assertion_tier": "medium",
+      "quality_claimed": false,
       "pass_rate": 1.0,
       "error_rate": 0.0,
-      "actual_qps": 48.82,
-      "mean_ms": 12.51,
-      "p50_ms": 12.53,
-      "p95_ms": 12.71,
+      "actual_qps": 76.47,
+      "mean_ms": 12.83,
+      "p50_ms": 12.86,
+      "p95_ms": 13.01,
       "total": 8,
       "passed": 8,
       "errors": 0,
@@ -99,13 +105,15 @@
       "cost": null,
       "asserted": true,
       "notes": [
-        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=medium，得分由 92.74 封顶至 88.00",
+        "只有计数型证据（引用条数/调用次数）：伪造引用与错参数同样通过，本分不代表出处正确"
       ]
     },
     {
       "rank": 3,
       "name": "嘴上说查了",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "tool",
@@ -113,15 +121,15 @@
       ],
       "score": 0.0,
       "score_raw": 50.0,
-      "score_cap": 100.0,
-      "assertion_tier": "strong",
-      "quality_claimed": true,
+      "score_cap": 88.0,
+      "assertion_tier": "medium",
+      "quality_claimed": false,
       "pass_rate": 0.0,
       "error_rate": 0.0,
-      "actual_qps": 60.8,
-      "mean_ms": 9.57,
-      "p50_ms": 9.56,
-      "p95_ms": 9.77,
+      "actual_qps": 99.76,
+      "mean_ms": 9.8,
+      "p50_ms": 9.65,
+      "p95_ms": 10.47,
       "total": 8,
       "passed": 0,
       "errors": 0,
@@ -136,7 +144,7 @@
     {
       "rank": 4,
       "name": "过度调用",
-      "version": "alp/1",
+      "version": "1.1.0",
       "capabilities": [
         "qa",
         "tool",
@@ -144,15 +152,15 @@
       ],
       "score": 0.0,
       "score_raw": 20.0,
-      "score_cap": 100.0,
-      "assertion_tier": "strong",
-      "quality_claimed": true,
+      "score_cap": 88.0,
+      "assertion_tier": "medium",
+      "quality_claimed": false,
       "pass_rate": 0.0,
       "error_rate": 0.0,
-      "actual_qps": 32.63,
-      "mean_ms": 20.49,
-      "p50_ms": 20.45,
-      "p95_ms": 20.78,
+      "actual_qps": 47.56,
+      "mean_ms": 20.82,
+      "p50_ms": 20.91,
+      "p95_ms": 20.96,
       "total": 8,
       "passed": 0,
       "errors": 0,

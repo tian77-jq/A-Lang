@@ -192,11 +192,18 @@ def _sec_limits() -> list[str]:
 
 
 def _findings(results: dict[str, Leaderboard], out: Path) -> Path:
-    L = ["# 动物园评测发现（v0.18.2 实测）", "",
+    from alang import __version__ as alang_version
+    L = ["# 动物园评测发现（v%s 实测）" % alang_version, "",
          "> 本文所有数字由 `run_eval.py --all` 从真实运行导出，没有手写分数。",
-         "> 复跑：`cd alang-agent-zoo && python launcher.py start && python run_eval.py --all --findings`",
+         "> 复跑：`cd alang-agent-zoo && python launcher.py start && "
+         "python run_eval.py --all --findings && python launcher.py stop`",
+         "> 读表须知：档位与通过率稳定；名次与分值随延迟归一化小幅漂移"
+         "（同机跨次一般差 1–2 名、0.1 分内）。对外引用以「档位 + 通过率」为准。",
          ""]
     L += _sec_table(results)
+    L += ["> 口径说明（v0.18.3）：`qa_grounded`、`tool_flow` 只数引用条数/调用次数，属**计数型证据**，"
+          "已降为 medium（封顶 88）且不宣称质量——本表证明它们会被伪造引用与错参数骗过。"
+          "要宣称质量，把 `citations_gte` 换成 `citation_contains`、给 `tool_count` 补 `tool_arg`。", ""]
     L += ["## 二、五条当场验证过的结论", ""]
     for sec in (_sec_inversion, _sec_citation, _sec_abstain, _sec_tool, _sec_zero):
         L += sec(results)

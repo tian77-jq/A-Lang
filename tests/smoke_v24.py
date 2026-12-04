@@ -59,7 +59,21 @@ def test_hallucination_not_champion():
     # 封顶不能让「全错」混进来：错误率惩罚仍然生效
     assert "断言强度=weak" in weak.to_dict()["scoring"]
 
-    strong = Leaderboard(QUESTIONS, expect=ASSERTION_PRESETS["qa_grounded"],
+    # v0.18.3：qa_grounded 只数引用条数 → medium（88），不再宣称质量
+    counted = Leaderboard(QUESTIONS, expect=ASSERTION_PRESETS["qa_grounded"],
+                          qps=1000, duration=None)
+    counted.add(mock_agent(handler=_hallucinated, name="幻觉型"), name="幻觉型")
+    counted.add(mock_agent(handler=_grounded, name="有引用"), name="有引用")
+    counted.run()
+    cov = counted.to_dict()["assertions"]
+    assert cov["tier"] == "medium" and cov["cap"] == 88.0, cov["tier"]
+    assert cov["quality_claimed"] is False
+    assert cov["counted"] == ["citations_gte"] and not cov["verifiable"]
+
+    # 可核验口径：引用必须指到具体文档，这时才允许宣称质量
+    strong = Leaderboard(QUESTIONS,
+                         expect={"decision": "ANSWER", "no_error": True,
+                                 "citations_gte": 1, "citation_contains": "contract#3"},
                          qps=1000, duration=None)
     strong.add(mock_agent(handler=_hallucinated, name="幻觉型"), name="幻觉型")
     strong.add(mock_agent(handler=_grounded, name="有引用"), name="有引用")
@@ -70,19 +84,23 @@ def test_hallucination_not_champion():
     assert by_name["幻觉型"].pass_rate == 0.0, by_name["幻觉型"].pass_rate
     assert by_name["有引用"].pass_rate == 1.0
     assert strong.to_dict()["assertions"]["quality_claimed"] is True
-    print("[PASS] 幻觉防线：弱断言封顶 72 且标性能榜；强断言下有引用 100 / 幻觉 0 通过")
+    print("[PASS] 幻觉防线：弱断言封顶 72 标性能榜；只数引用降到 88 不称质量；"
+          "引用指到具体文档才允许称质量")
 
 
 def test_assertion_tiers():
     assert classify_assertions(None).tier == "none"
     assert classify_assertions({"no_error": True}).tier == "weak"
     assert classify_assertions({"contains": "账期 30 天"}).tier == "medium"
-    assert classify_assertions({"citations_gte": 2}).tier == "strong"
-    assert classify_assertions({"tool_called": "ask"}).tier == "strong"
+    assert classify_assertions({"citations_gte": 2}).tier == "medium"
+    assert classify_assertions({"tool_called": "ask"}).tier == "medium"
+    # 能核验到具体内容的才算 strong（v0.18.3）
+    assert classify_assertions({"citation_contains": "doc#1"}).tier == "strong"
+    assert classify_assertions({"tool_arg": {"mode": "exact"}}).tier == "strong"
     # 未知断言不夸大：按 medium 处理，并留痕
     cov = classify_assertions({"my_custom_check": 1})
     assert cov.tier == "medium" and cov.unknown == ["my_custom_check"]
-    print("[PASS] 断言分级：none/weak/medium/strong 四档，未知按 medium 不夸大")
+    print("[PASS] 断言分级：none/weak/medium/strong 四档；计数证据归 medium、可核验证据才归 strong")
 
 
 def test_load_http_endpoint():

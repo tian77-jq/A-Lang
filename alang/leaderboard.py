@@ -257,6 +257,10 @@ class Leaderboard:
                                % (self.coverage.tier, raw, r.score))
                 if self.coverage.tier == "weak":
                     r.notes.append("弱断言不检查内容出处：幻觉型同样可通过，本分不代表答案正确")
+                elif (self.coverage.tier == "medium" and self.coverage.counted
+                      and not self.coverage.verifiable):
+                    r.notes.append("只有计数型证据（引用条数/调用次数）：伪造引用与错参数同样"
+                                   "通过，本分不代表出处正确")
 
         rows.sort(key=lambda r: (-r.score, r.p95_ms, r.name))
         for i, r in enumerate(rows, 1):
@@ -309,6 +313,15 @@ class Leaderboard:
             L.append(line)
         w = self.winner
         if w:
+            tied_rows = [r for r in self.rows if abs(r.score - w.score) < 1e-9]
+            if len(tied_rows) > 1 and w.score >= self.coverage.cap - 1e-9:
+                shown = "、".join(r.name for r in tied_rows[:6])
+                if len(tied_rows) > 6:
+                    shown += " 等 %d 人" % len(tied_rows)
+                L.append("")
+                L.append("> 并列说明：%d 名参赛者同时触及封顶 %.0f 分（%s）。封顶抹平了原始分差异，"
+                         "**名次仅由延迟决定，不代表这些智能体质量相同**。"
+                         % (len(tied_rows), w.score, shown))
             L.append("")
             L.append("%s：**%s**（得分 %.2f，P95 %.1f ms%s）"
                      % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
@@ -319,9 +332,14 @@ class Leaderboard:
                 L.append("> 全员都没有通过断言：榜首只是相对最优，不代表达标。")
             if not self.coverage.quality_claimed:
                 L.append("")
-                L.append("> 注意：这是**性能榜首，不是质量榜首**。当前断言不检查答案是否有出处，"
-                         "一个自信编造的智能体同样能拿这个位置。要做质量结论，请换强断言"
-                         "（`alang assertions --preset qa_grounded`）。")
+                if self.coverage.tier in ("weak", "none"):
+                    L.append("> 注意：这是**性能榜首，不是质量榜首**。当前断言只看「答了没、错没错」，"
+                             "一个自信编造的智能体同样能拿这个位置。要做质量结论，请加可核验证据："
+                             "`citation_contains`（引用指到具体文档）或 `tool_arg`（参数精确匹配）。")
+                else:
+                    L.append("> 注意：这是**性能榜首，不是质量榜首**。当前只有计数型证据"
+                             "（带了引用/调了工具），伪造引用与错参数同样能通过。"
+                             "要做质量结论，请补 `citation_contains` 或 `tool_arg`。")
             L.append("")
             L.append("> 打分：%s；错误率作平方惩罚（全错即 0 分）%s，延迟分为 min-max 归一化"
                      "（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
@@ -365,10 +383,18 @@ class Leaderboard:
                        _report.esc(self.coverage.advice), self.coverage.cap))
         win = ""
         if w:
-            win = ('<div class="winner">%s：<b>%s</b>（得分 %.2f，P95 %.1f ms%s）</div>'
-                   % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
-                      _report.esc(w.name), w.score, w.p95_ms,
-                      "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
+            tie = ""
+            tied_rows = [r for r in self.rows if abs(r.score - w.score) < 1e-9]
+            if len(tied_rows) > 1 and w.score >= self.coverage.cap - 1e-9:
+                tie = ('<div class="warn" style="margin:12px 0;padding:10px 14px;'
+                       'border-left:4px solid #d97706;background:#fffbeb;color:#7c2d12;'
+                       'border-radius:6px;font-size:13px">%d 名参赛者并列 %.0f 分（封顶所致），'
+                       '名次仅由延迟决定，<b>不代表质量相同</b>。</div>'
+                       % (len(tied_rows), w.score))
+            win = tie + ('<div class="winner">%s：<b>%s</b>（得分 %.2f，P95 %.1f ms%s）</div>'
+                         % ("🏆 质量榜首" if self.coverage.quality_claimed else "🏆 性能榜首",
+                            _report.esc(w.name), w.score, w.p95_ms,
+                            "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
         caps = [s for s in (head, warn, table, win) if s]
         note = ("打分：100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
                 else "打分：100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）")

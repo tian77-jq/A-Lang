@@ -25,9 +25,9 @@
   },
   "assertions": {
     "tier": "strong",
-    "label": "强断言（证据）",
+    "label": "强断言（可核验证据）",
     "cap": 100.0,
-    "verdict": "质量榜：答案带引用或工具轨迹，可反查，能压低幻觉得分",
+    "verdict": "质量榜：引用指向具体文档或工具参数精确匹配，可反查，能压低幻觉得分",
     "quality_claimed": true,
     "checks": [
       "no_error",
@@ -38,6 +38,12 @@
       "no_error"
     ],
     "content": [],
+    "counted": [
+      "tool_count"
+    ],
+    "verifiable": [
+      "tool_arg"
+    ],
     "grounded": [
       "tool_count",
       "tool_arg"
@@ -45,30 +51,30 @@
     "unknown": [],
     "advice": "断言含可核验证据，可用于质量结论。"
   },
-  "started_at": "2026-12-04 10:15:24",
-  "finished_at": "2026-12-04 10:15:24",
+  "started_at": "2026-12-04 11:05:33",
+  "finished_at": "2026-12-04 11:05:33",
   "scoring": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=strong，得分封顶 100",
   "rows": [
     {
       "rank": 1,
       "name": "工具型",
-      "version": "alp/1",
+      "version": "1.3.0",
       "capabilities": [
         "qa",
         "tool",
         "citation"
       ],
-      "score": 91.92,
-      "score_raw": 91.92,
+      "score": 91.39,
+      "score_raw": 91.39,
       "score_cap": 100.0,
       "assertion_tier": "strong",
       "quality_claimed": true,
       "pass_rate": 1.0,
       "error_rate": 0.0,
-      "actual_qps": 49.0,
-      "mean_ms": 12.48,
-      "p50_ms": 12.45,
-      "p95_ms": 12.74,
+      "actual_qps": 75.87,
+      "mean_ms": 12.92,
+      "p50_ms": 12.83,
+      "p95_ms": 13.56,
       "total": 8,
       "passed": 8,
       "errors": 0,
@@ -82,7 +88,7 @@
     {
       "rank": 2,
       "name": "嘴上说查了",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "tool",
@@ -95,10 +101,10 @@
       "quality_claimed": true,
       "pass_rate": 0.0,
       "error_rate": 0.0,
-      "actual_qps": 57.51,
-      "mean_ms": 9.52,
-      "p50_ms": 9.43,
-      "p95_ms": 9.76,
+      "actual_qps": 98.97,
+      "mean_ms": 9.86,
+      "p50_ms": 9.69,
+      "p95_ms": 10.56,
       "total": 8,
       "passed": 0,
       "errors": 0,
@@ -113,23 +119,23 @@
     {
       "rank": 3,
       "name": "工具参数错",
-      "version": "alp/1",
+      "version": "0.8.0",
       "capabilities": [
         "qa",
         "tool",
         "bad_args"
       ],
       "score": 0.0,
-      "score_raw": 44.72,
+      "score_raw": 44.32,
       "score_cap": 100.0,
       "assertion_tier": "strong",
       "quality_claimed": true,
       "pass_rate": 0.0,
       "error_rate": 0.0,
-      "actual_qps": 45.48,
-      "mean_ms": 11.45,
-      "p50_ms": 11.41,
-      "p95_ms": 11.71,
+      "actual_qps": 81.94,
+      "mean_ms": 11.95,
+      "p50_ms": 11.93,
+      "p95_ms": 12.54,
       "total": 8,
       "passed": 0,
       "errors": 0,
@@ -144,7 +150,7 @@
     {
       "rank": 4,
       "name": "过度调用",
-      "version": "alp/1",
+      "version": "1.1.0",
       "capabilities": [
         "qa",
         "tool",
@@ -157,10 +163,10 @@
       "quality_claimed": true,
       "pass_rate": 0.0,
       "error_rate": 0.0,
-      "actual_qps": 36.43,
-      "mean_ms": 20.62,
-      "p50_ms": 20.68,
-      "p95_ms": 20.83,
+      "actual_qps": 47.64,
+      "mean_ms": 20.73,
+      "p50_ms": 20.69,
+      "p95_ms": 21.01,
       "total": 8,
       "passed": 0,
       "errors": 0,

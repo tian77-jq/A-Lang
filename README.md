@@ -12,11 +12,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.18.2-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.18.3-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.2-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.3-success" alt="release"></a>
 </p>
 
 ---
@@ -87,8 +87,8 @@ Scores are now capped by assertion strength, and the board says which question i
 
 | Assertion tier | Evidence | Cap | Board verdict |
 |---|---|---|---|
-| **strong** | citations (`has_citation`, `citations_gte`) or tool trace (`tool_called`, `tool_arg`) | 100 | quality board |
-| **medium** | content (`contains`, `text`, `regex`) | 88 | correctness board, no provenance |
+| **strong** | verifiable evidence: `citation_contains` (citation points at a named doc), `tool_arg`, `tool_chain` | 100 | quality board |
+| **medium** | content (`contains`, `text`, `regex`) **or counted evidence** (`has_citation`, `citations_gte`, `tool_called`, `tool_count`) | 88 | correctness / provenance board — fake citations still pass |
 | **weak** | structure only (`decision`, `no_error`, `latency_lt`) | 72 | performance board — hallucination passes too |
 | **none** | no assertions | 55 | performance board |
 
@@ -102,6 +102,32 @@ so CI can gate on it. Also fixed in this release: `load("http://host:port")` cra
 routing to the ALP client; MCP servers replying `202 + empty body` to notifications broke the
 HTTP transport; and MCP tool arguments were hard-coded to `question`, so `query`/`expression`
 tools failed with missing-argument errors (now inferred from each tool's `inputSchema`).
+
+### New in v0.18.3 — counted evidence no longer buys a quality claim
+
+v0.18.1's tiers left one gap, and the zoo walked straight into it: `citations_gte=1` **counts**
+citations but never **checks** them, so a fabricated `doc#ghost-1998` passed with 100% and ranked
+first (99.64) on the default `qa_grounded` board. The same held for `tool_count` — under `tool_flow`
+the "called the tool with wrong arguments" agent passed 100%, because only the call count was asserted.
+
+Evidence is now split in two:
+
+| Evidence kind | Checks | Tier |
+|---|---|---|
+| **counted** (proof that a citation/call exists) | `has_citation`, `citations_gte`, `tool_called`, `tool_not_called`, `tool_count` | medium (88), `quality_claimed=false` |
+| **verifiable** (proof that the citation/call is *right*) | `citation_contains`, `tool_arg`, `tool_chain`, `tool_error` | strong (100) |
+
+Consequences on the board: the headline reads *performance leader*, not *quality leader*, whenever
+only counted evidence is present; the per-row note states that fabricated citations and
+wrong-argument calls pass too; `alang assertions` prints the evidence composition.
+
+```bash
+alang assertions --expect '{"citations_gte":1}'      # exit 1: counted evidence, no quality claim
+alang assertions --expect '{"citation_contains":"doc#xixia"}'   # exit 0
+```
+
+Migration note: a board that passed `expect={"citations_gte": 1}` and claimed quality now caps at
+88. Add `citation_contains="doc#<id>"` (or `tool_arg`) to keep the 100 cap.
 
 ### New in v0.18.2 — a zoo that proves the board can tell behaviours apart
 
@@ -117,7 +143,7 @@ python run_eval.py --all --findings
 | Assertion set | Tier / cap | The fabricating agent ("编造型") |
 |---|---|---|
 | `structure` (answered? errored?) | weak / 72 | **100% pass, rank #1** |
-| `qa_grounded` (`citations_gte=1`) | strong / 100 | 0% pass, rank #14, 0.00 |
+| `qa_grounded` (`citations_gte=1`) | strong / 100 → **medium / 88** since v0.18.3 | 0% pass, rank #14, 0.00 |
 | `qa_citation` (+ `citation_contains="doc#xixia"`) | strong / 100 | 0% pass, rank #12, 0.00 |
 
 Two scoring fixes came out of running it:
@@ -147,7 +173,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 
 ---
 
-## ✨ Core features (v0.18.2)
+## ✨ Core features (v0.18.3)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`

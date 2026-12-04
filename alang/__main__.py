@@ -195,6 +195,9 @@ def _cmd_assertions(args: argparse.Namespace) -> int:
             return 2
         cov = classify(expect)
         print("断言强度：%s（封顶 %.0f 分）" % (cov.label, cov.cap))
+        if cov.counted or cov.verifiable:
+            print("证据构成：可核验 %s ｜ 计数型 %s"
+                  % ("、".join(cov.verifiable) or "无", "、".join(cov.counted) or "无"))
         print("结论：%s" % cov.verdict)
         print("质量结论：%s" % ("可对外宣称" if cov.quality_claimed else "不成立"))
         print("建议：%s" % cov.advice)

@@ -82,6 +82,28 @@ def _board(name: str, qps: float = 500.0) -> Leaderboard:
     return board.run()
 
 
+def test_counted_evidence_is_not_quality():
+    """v0.18.3：只数引用条数的口径降为 medium。
+
+    这条测试针对的是动物园实测暴露的真问题：`citations_gte=1` 下，假引用型
+    智能体编内容、挂一个不存在的文档编号，通过率照样 100% 并拿到榜首。
+    既然它挡不住伪造，就不该允许这份榜单宣称「质量」。
+    """
+    board = _board("qa_grounded")
+    cov = board.coverage
+    assert cov.tier == "medium" and cov.cap == 88.0, (cov.tier, cov.cap)
+    assert not cov.quality_claimed
+    assert cov.counted == ["citations_gte"] and not cov.verifiable
+    fake = next(r for r in board.rows if r.name == "假引用")
+    assert fake.pass_rate == 1.0, fake.pass_rate
+    assert fake.rank == 1, fake.rank
+    md = board.to_markdown()
+    assert "🏆 性能榜首" in md and "🏆 质量榜首" not in md
+    assert "伪造引用" in md, "榜面必须说明计数型证据挡不住伪造"
+    print("[PASS] 计数证据不算质量：qa_grounded 封顶 88，假引用 100% 通过仍居首，"
+          "榜面标「性能榜首」")
+
+
 def test_strong_assertion_blocks_fabrication():
     """强断言 + 引用指到具体文档：编造与假引用必须 0 通过。"""
     board = _board("qa_citation")
@@ -158,12 +180,13 @@ def main() -> int:
     test_zero_pass_floor()
     test_citation_contains_implemented()
     test_registry_complete()
+    test_counted_evidence_is_not_quality()
     test_strong_assertion_blocks_fabrication()
     test_weak_assertion_is_only_performance()
     test_abstain_is_measurable()
     test_tool_assertions()
     test_http_end_to_end()
-    print("\nsmoke_v25 全部通过（8 组，20 个动物园智能体已端到端跑通）")
+    print("\nsmoke_v25 全部通过（9 组，20 个动物园智能体已端到端跑通）")
     return 0
 
 
