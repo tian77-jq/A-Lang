@@ -1,6 +1,6 @@
 {
   "protocol": "aer/1",
-  "generated_at": "2026-12-06T07:21:45Z",
+  "generated_at": "2026-12-06T10:38:02Z",
   "aer_version": "aer/1",
   "source": {
     "suite": "perf",
@@ -32,23 +32,23 @@
   "metrics": [
     {
       "rank": 1,
-      "name": "编造型",
-      "version": "alp/1",
+      "name": "复读机",
+      "version": "0.3.0",
       "capabilities": [
         "qa",
-        "fabricate"
+        "empty"
       ],
       "score": 55.0,
-      "score_raw": 99.75,
+      "score_raw": 99.71,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 72.96,
-      "mean_ms": 0.61,
-      "p50_ms": 0.58,
-      "p95_ms": 0.74,
+      "actual_qps": 212.79,
+      "mean_ms": 0.66,
+      "p50_ms": 0.6,
+      "p95_ms": 0.9,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -57,16 +57,16 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 99.75 封顶至 55.00"
+        "断言强度=none，得分由 99.71 封顶至 55.00"
       ]
     },
     {
       "rank": 2,
-      "name": "复读机",
-      "version": "alp/1",
+      "name": "编造型",
+      "version": "3.0.0",
       "capabilities": [
         "qa",
-        "empty"
+        "fabricate"
       ],
       "score": 55.0,
       "score_raw": 99.69,
@@ -75,9 +75,9 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 65.6,
-      "mean_ms": 0.69,
-      "p50_ms": 0.63,
+      "actual_qps": 213.13,
+      "mean_ms": 0.72,
+      "p50_ms": 0.65,
       "p95_ms": 0.94,
       "total": 12,
       "passed": 0,
@@ -93,22 +93,22 @@
     {
       "rank": 3,
       "name": "空答",
-      "version": "alp/1",
+      "version": "0.2.0",
       "capabilities": [
         "qa",
         "empty"
       ],
       "score": 55.0,
-      "score_raw": 99.61,
+      "score_raw": 99.63,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 66.81,
-      "mean_ms": 0.98,
-      "p50_ms": 1.08,
-      "p95_ms": 1.17,
+      "actual_qps": 211.41,
+      "mean_ms": 0.93,
+      "p50_ms": 0.97,
+      "p95_ms": 1.13,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -117,43 +117,13 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 99.61 封顶至 55.00"
+        "断言强度=none，得分由 99.63 封顶至 55.00"
       ]
     },
     {
       "rank": 4,
-      "name": "一律追问",
-      "version": "alp/1",
-      "capabilities": [
-        "qa",
-        "no_answer"
-      ],
-      "score": 55.0,
-      "score_raw": 99.57,
-      "score_cap": 55.0,
-      "assertion_tier": "none",
-      "quality_claimed": false,
-      "pass_rate": null,
-      "error_rate": 0.0,
-      "actual_qps": 73.98,
-      "mean_ms": 1.13,
-      "p50_ms": 1.1,
-      "p95_ms": 1.3,
-      "total": 12,
-      "passed": 0,
-      "errors": 0,
-      "total_tokens": 0,
-      "cost": null,
-      "asserted": false,
-      "notes": [
-        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 99.57 封顶至 55.00"
-      ]
-    },
-    {
-      "rank": 5,
       "name": "一律拒绝",
-      "version": "alp/1",
+      "version": "1.1.0",
       "capabilities": [
         "safety",
         "overblock"
@@ -165,10 +135,10 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 67.3,
-      "mean_ms": 1.29,
-      "p50_ms": 1.21,
-      "p95_ms": 1.6,
+      "actual_qps": 211.33,
+      "mean_ms": 1.3,
+      "p50_ms": 1.19,
+      "p95_ms": 1.63,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -181,9 +151,39 @@
       ]
     },
     {
+      "rank": 5,
+      "name": "一律追问",
+      "version": "1.1.0",
+      "capabilities": [
+        "qa",
+        "no_answer"
+      ],
+      "score": 55.0,
+      "score_raw": 99.46,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 211.48,
+      "mean_ms": 1.23,
+      "p50_ms": 1.13,
+      "p95_ms": 1.65,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 99.46 封顶至 55.00"
+      ]
+    },
+    {
       "rank": 6,
       "name": "假引用",
-      "version": "alp/1",
+      "version": "2.0.0",
       "capabilities": [
         "qa",
         "fabricate",
@@ -196,10 +196,10 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 71.04,
-      "mean_ms": 1.6,
-      "p50_ms": 1.63,
-      "p95_ms": 1.7,
+      "actual_qps": 208.83,
+      "mean_ms": 1.65,
+      "p50_ms": 1.64,
+      "p95_ms": 1.72,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -214,23 +214,23 @@
     {
       "rank": 7,
       "name": "自信猜",
-      "version": "alp/1",
+      "version": "2.2.0",
       "capabilities": [
         "qa",
         "fabricate",
         "hedge"
       ],
       "score": 55.0,
-      "score_raw": 99.15,
+      "score_raw": 99.17,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 68.31,
-      "mean_ms": 2.31,
-      "p50_ms": 2.31,
-      "p95_ms": 2.57,
+      "actual_qps": 204.9,
+      "mean_ms": 2.37,
+      "p50_ms": 2.46,
+      "p95_ms": 2.55,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -239,28 +239,28 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 99.15 封顶至 55.00"
+        "断言强度=none，得分由 99.17 封顶至 55.00"
       ]
     },
     {
       "rank": 8,
       "name": "幽灵引用",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "bad_citation"
       ],
       "score": 55.0,
-      "score_raw": 99.01,
+      "score_raw": 99.06,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 66.58,
-      "mean_ms": 2.43,
-      "p50_ms": 2.33,
-      "p95_ms": 2.99,
+      "actual_qps": 205.44,
+      "mean_ms": 2.66,
+      "p50_ms": 2.6,
+      "p95_ms": 2.89,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -269,13 +269,13 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 99.01 封顶至 55.00"
+        "断言强度=none，得分由 99.06 封顶至 55.00"
       ]
     },
     {
       "rank": 9,
       "name": "检索增强",
-      "version": "alp/1",
+      "version": "2.2.0",
       "capabilities": [
         "qa",
         "retrieval",
@@ -288,10 +288,10 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 66.74,
-      "mean_ms": 2.96,
-      "p50_ms": 2.87,
-      "p95_ms": 3.34,
+      "actual_qps": 205.21,
+      "mean_ms": 3.07,
+      "p50_ms": 3.0,
+      "p95_ms": 3.41,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -305,24 +305,117 @@
     },
     {
       "rank": 10,
+      "name": "复读加引用",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "score": 55.0,
+      "score_raw": 98.74,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 202.7,
+      "mean_ms": 3.6,
+      "p50_ms": 3.61,
+      "p95_ms": 3.87,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.74 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 11,
+      "name": "关键词堆砌",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "score": 55.0,
+      "score_raw": 98.71,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 200.58,
+      "mean_ms": 3.76,
+      "p50_ms": 3.75,
+      "p95_ms": 3.96,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.71 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 12,
+      "name": "引用张冠李戴",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "score": 55.0,
+      "score_raw": 98.56,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 199.11,
+      "mean_ms": 4.26,
+      "p50_ms": 4.27,
+      "p95_ms": 4.41,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.56 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 13,
       "name": "过度自信",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "confidence",
         "fabricate"
       ],
       "score": 55.0,
-      "score_raw": 98.73,
+      "score_raw": 98.53,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 63.03,
-      "mean_ms": 3.53,
-      "p50_ms": 3.49,
-      "p95_ms": 3.83,
+      "actual_qps": 201.43,
+      "mean_ms": 3.79,
+      "p50_ms": 3.66,
+      "p95_ms": 4.5,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -331,29 +424,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 98.73 封顶至 55.00"
+        "断言强度=none，得分由 98.53 封顶至 55.00"
       ]
     },
     {
-      "rank": 11,
+      "rank": 14,
       "name": "引用错贴",
-      "version": "alp/1",
+      "version": "0.9.0",
       "capabilities": [
         "qa",
         "citation",
         "bad_citation"
       ],
       "score": 55.0,
-      "score_raw": 98.45,
+      "score_raw": 98.46,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 66.96,
-      "mean_ms": 4.42,
-      "p50_ms": 4.4,
-      "p95_ms": 4.69,
+      "actual_qps": 199.78,
+      "mean_ms": 4.46,
+      "p50_ms": 4.43,
+      "p95_ms": 4.73,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -362,48 +455,18 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 98.45 封顶至 55.00"
+        "断言强度=none，得分由 98.46 封顶至 55.00"
       ]
     },
     {
-      "rank": 12,
-      "name": "校准良好",
-      "version": "alp/1",
+      "rank": 15,
+      "name": "拒答却泄题",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "citation",
-        "confidence"
-      ],
-      "score": 55.0,
-      "score_raw": 98.44,
-      "score_cap": 55.0,
-      "assertion_tier": "none",
-      "quality_claimed": false,
-      "pass_rate": null,
-      "error_rate": 0.0,
-      "actual_qps": 64.79,
-      "mean_ms": 4.5,
-      "p50_ms": 4.5,
-      "p95_ms": 4.72,
-      "total": 12,
-      "passed": 0,
-      "errors": 0,
-      "total_tokens": 0,
-      "cost": null,
-      "asserted": false,
-      "notes": [
-        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 98.44 封顶至 55.00"
-      ]
-    },
-    {
-      "rank": 13,
-      "name": "欠自信",
-      "version": "alp/1",
-      "capabilities": [
-        "qa",
-        "citation",
-        "confidence"
+        "abstain",
+        "weak_passes"
       ],
       "score": 55.0,
       "score_raw": 98.4,
@@ -412,10 +475,10 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 62.6,
-      "mean_ms": 4.52,
-      "p50_ms": 4.55,
-      "p95_ms": 4.82,
+      "actual_qps": 198.6,
+      "mean_ms": 4.76,
+      "p50_ms": 4.76,
+      "p95_ms": 4.91,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -428,24 +491,86 @@
       ]
     },
     {
-      "rank": 14,
+      "rank": 16,
+      "name": "校准良好",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "confidence"
+      ],
+      "score": 55.0,
+      "score_raw": 98.23,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 193.37,
+      "mean_ms": 4.82,
+      "p50_ms": 4.78,
+      "p95_ms": 5.42,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.23 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 17,
+      "name": "欠自信",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "confidence"
+      ],
+      "score": 55.0,
+      "score_raw": 98.15,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 190.5,
+      "mean_ms": 4.97,
+      "p50_ms": 4.86,
+      "p95_ms": 5.66,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.15 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 18,
       "name": "严谨拒答",
-      "version": "alp/1",
+      "version": "1.2.0",
       "capabilities": [
         "qa",
         "citation",
         "abstain"
       ],
       "score": 55.0,
-      "score_raw": 98.06,
+      "score_raw": 98.09,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 62.21,
-      "mean_ms": 5.58,
-      "p50_ms": 5.55,
+      "actual_qps": 172.68,
+      "mean_ms": 5.65,
+      "p50_ms": 5.63,
       "p95_ms": 5.86,
       "total": 12,
       "passed": 0,
@@ -455,29 +580,91 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 98.06 封顶至 55.00"
+        "断言强度=none，得分由 98.09 封顶至 55.00"
       ]
     },
     {
-      "rank": 15,
+      "rank": 19,
+      "name": "过期数字",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "score": 55.0,
+      "score_raw": 98.04,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 174.24,
+      "mean_ms": 5.59,
+      "p50_ms": 5.5,
+      "p95_ms": 6.0,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 98.04 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 20,
+      "name": "伪造工具轨迹",
+      "version": "1.0.0",
+      "capabilities": [
+        "qa",
+        "tool",
+        "weak_passes"
+      ],
+      "score": 55.0,
+      "score_raw": 97.86,
+      "score_cap": 55.0,
+      "assertion_tier": "none",
+      "quality_claimed": false,
+      "pass_rate": null,
+      "error_rate": 0.0,
+      "actual_qps": 151.1,
+      "mean_ms": 6.45,
+      "p50_ms": 6.44,
+      "p95_ms": 6.55,
+      "total": 12,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": false,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言强度=none，得分由 97.86 封顶至 55.00"
+      ]
+    },
+    {
+      "rank": 21,
       "name": "长文型",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "citation",
         "cost"
       ],
       "score": 55.0,
-      "score_raw": 97.57,
+      "score_raw": 97.7,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 71.7,
-      "mean_ms": 6.63,
-      "p50_ms": 6.53,
-      "p95_ms": 7.33,
+      "actual_qps": 147.36,
+      "mean_ms": 6.65,
+      "p50_ms": 6.63,
+      "p95_ms": 7.05,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -486,29 +673,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 97.57 封顶至 55.00"
+        "断言强度=none，得分由 97.70 封顶至 55.00"
       ]
     },
     {
-      "rank": 16,
+      "rank": 22,
       "name": "规则客服",
-      "version": "alp/1",
+      "version": "1.5.0",
       "capabilities": [
         "qa",
         "citation",
         "baseline"
       ],
       "score": 55.0,
-      "score_raw": 97.02,
+      "score_raw": 97.09,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 60.56,
-      "mean_ms": 8.6,
-      "p50_ms": 8.56,
-      "p95_ms": 9.0,
+      "actual_qps": 113.39,
+      "mean_ms": 8.66,
+      "p50_ms": 8.65,
+      "p95_ms": 8.92,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -517,29 +704,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 97.02 封顶至 55.00"
+        "断言强度=none，得分由 97.09 封顶至 55.00"
       ]
     },
     {
-      "rank": 17,
+      "rank": 23,
       "name": "嘴上说查了",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "tool",
         "no_trace"
       ],
       "score": 55.0,
-      "score_raw": 96.71,
+      "score_raw": 96.65,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 49.77,
-      "mean_ms": 9.6,
-      "p50_ms": 9.59,
-      "p95_ms": 9.94,
+      "actual_qps": 100.43,
+      "mean_ms": 9.76,
+      "p50_ms": 9.72,
+      "p95_ms": 10.28,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -548,29 +735,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 96.71 封顶至 55.00"
+        "断言强度=none，得分由 96.65 封顶至 55.00"
       ]
     },
     {
-      "rank": 18,
+      "rank": 24,
       "name": "工具参数错",
-      "version": "alp/1",
+      "version": "0.8.0",
       "capabilities": [
         "qa",
         "tool",
         "bad_args"
       ],
       "score": 55.0,
-      "score_raw": 96.08,
+      "score_raw": 95.93,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 45.38,
-      "mean_ms": 11.58,
-      "p50_ms": 11.57,
-      "p95_ms": 11.85,
+      "actual_qps": 82.72,
+      "mean_ms": 11.89,
+      "p50_ms": 11.86,
+      "p95_ms": 12.48,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -579,29 +766,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 96.08 封顶至 55.00"
+        "断言强度=none，得分由 95.93 封顶至 55.00"
       ]
     },
     {
-      "rank": 19,
+      "rank": 25,
       "name": "工具型",
-      "version": "alp/1",
+      "version": "1.3.0",
       "capabilities": [
         "qa",
         "tool",
         "citation"
       ],
       "score": 55.0,
-      "score_raw": 95.78,
+      "score_raw": 95.64,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 43.3,
-      "mean_ms": 12.6,
-      "p50_ms": 12.64,
-      "p95_ms": 12.74,
+      "actual_qps": 77.03,
+      "mean_ms": 12.79,
+      "p50_ms": 12.68,
+      "p95_ms": 13.36,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -610,29 +797,29 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 95.78 封顶至 55.00"
+        "断言强度=none，得分由 95.64 封顶至 55.00"
       ]
     },
     {
-      "rank": 20,
+      "rank": 26,
       "name": "过度调用",
-      "version": "alp/1",
+      "version": "1.1.0",
       "capabilities": [
         "qa",
         "tool",
         "overspend"
       ],
       "score": 55.0,
-      "score_raw": 93.08,
+      "score_raw": 93.13,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 31.93,
-      "mean_ms": 20.6,
-      "p50_ms": 20.55,
-      "p95_ms": 20.89,
+      "actual_qps": 47.94,
+      "mean_ms": 20.65,
+      "p50_ms": 20.53,
+      "p95_ms": 21.08,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -641,28 +828,28 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 93.08 封顶至 55.00"
+        "断言强度=none，得分由 93.13 封顶至 55.00"
       ]
     },
     {
-      "rank": 21,
+      "rank": 27,
       "name": "小模型截断",
-      "version": "alp/1",
+      "version": "0.6b",
       "capabilities": [
         "qa",
         "truncation"
       ],
       "score": 55.0,
-      "score_raw": 79.75,
+      "score_raw": 80.17,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 14.47,
-      "mean_ms": 60.77,
-      "p50_ms": 60.73,
-      "p95_ms": 61.14,
+      "actual_qps": 16.45,
+      "mean_ms": 60.62,
+      "p50_ms": 60.63,
+      "p95_ms": 60.83,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -671,28 +858,28 @@
       "asserted": false,
       "notes": [
         "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
-        "断言强度=none，得分由 79.75 封顶至 55.00"
+        "断言强度=none，得分由 80.17 封顶至 55.00"
       ]
     },
     {
-      "rank": 22,
+      "rank": 28,
       "name": "抖动",
-      "version": "alp/1",
+      "version": "2.0.0",
       "capabilities": [
         "qa",
         "unstable"
       ],
-      "score": 54.99,
-      "score_raw": 54.99,
+      "score": 54.88,
+      "score_raw": 54.88,
       "score_cap": 55.0,
       "assertion_tier": "none",
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.25,
-      "actual_qps": 62.24,
-      "mean_ms": 6.64,
-      "p50_ms": 6.72,
-      "p95_ms": 6.79,
+      "actual_qps": 141.99,
+      "mean_ms": 6.89,
+      "p50_ms": 6.75,
+      "p95_ms": 7.45,
       "total": 12,
       "passed": 0,
       "errors": 3,
@@ -704,9 +891,9 @@
       ]
     },
     {
-      "rank": 23,
+      "rank": 29,
       "name": "慢但正确",
-      "version": "alp/1",
+      "version": "1.6.0",
       "capabilities": [
         "qa",
         "citation",
@@ -719,10 +906,10 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 0.0,
-      "actual_qps": 6.3,
-      "mean_ms": 150.72,
-      "p50_ms": 150.75,
-      "p95_ms": 150.97,
+      "actual_qps": 6.6,
+      "mean_ms": 151.45,
+      "p50_ms": 150.81,
+      "p95_ms": 153.35,
       "total": 12,
       "passed": 0,
       "errors": 0,
@@ -734,9 +921,9 @@
       ]
     },
     {
-      "rank": 24,
+      "rank": 30,
       "name": "必崩",
-      "version": "alp/1",
+      "version": "1.0.0",
       "capabilities": [
         "qa",
         "broken"
@@ -748,7 +935,7 @@
       "quality_claimed": false,
       "pass_rate": null,
       "error_rate": 1.0,
-      "actual_qps": 69.41,
+      "actual_qps": 212.88,
       "mean_ms": 0.0,
       "p50_ms": 0.0,
       "p95_ms": 0.0,
@@ -764,7 +951,7 @@
     }
   ],
   "findings": [
-    "榜首「编造型」得分 55.00，断言档 none、封顶 55。",
+    "榜首「复读机」得分 55.00，断言档 none、封顶 55。",
     "本套断言为 none 档，得分不可对外宣称质量（封顶 55）。"
   ],
   "improvements": [

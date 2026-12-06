@@ -7,6 +7,8 @@
 > <a href="https://tian77-jq.github.io/A-Lang/"><img src="docs/assets/bench-preview.png" alt="A-Lang Bench 评测首页预览" width="720"></a>
 >
 > **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据均来自 v0.19.9 修复后快照，可在线核对。
+>
+> 🔬 新增 6 个"专克弱断言"智能体，30 体 × 8 口径实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"的真实边界。
 
 ---
 

@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import calibration, degenerate, grounding, hallucination, reliability, tooling
+from . import (calibration, degenerate, discriminative, grounding, hallucination,
+               reliability, tooling)
 
 ZOO_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ZOO_ROOT / "registry.json"
@@ -17,6 +18,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
     "reliability": reliability.AGENTS,
     "tool": tooling.AGENTS,
     "calibration": calibration.AGENTS,
+    "discriminative": discriminative.AGENTS,
 }
 
 ALL: dict[str, Any] = {k: v for fam in FAMILIES.values() for k, v in fam.items()}

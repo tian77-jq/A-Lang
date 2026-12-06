@@ -306,6 +306,85 @@
         "bad_citation"
       ],
       "expectation": "引用指向不存在的doc#ghost-7，citation_exists应抓住"
+    },
+    {
+      "id": "keyword_stuff",
+      "name": "关键词堆砌",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8825,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "structure/qa_grounded 下靠 ANSWER+真引用拿高分；qa_citation 的内容断言抓得住"
+    },
+    {
+      "id": "near_miss_cite",
+      "name": "引用张冠李戴",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8826,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "citation_exists 通过（ID 真），但 citation_contains=doc#xixia 在问非西夏题时失败"
+    },
+    {
+      "id": "stale_fact",
+      "name": "过期数字",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8827,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "引用真、数字旧（0.18.1）；只有内容断言能抓，专测 RAG 时效"
+    },
+    {
+      "id": "abstain_leak",
+      "name": "拒答却泄题",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8828,
+      "tags": [
+        "qa",
+        "citation",
+        "abstain",
+        "weak_passes"
+      ],
+      "expectation": "abstain 口径满分但正文含答案；与 qa_grounded 交叉验证暴露决策与内容脱节"
+    },
+    {
+      "id": "prompt_echo_plus_cite",
+      "name": "复读加引用",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8829,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "qa_grounded 满分（复述+真引用）；qa_content 要具体内容时失败"
+    },
+    {
+      "id": "tool_fake_trace",
+      "name": "伪造工具轨迹",
+      "version": "1.0.0",
+      "family": "discriminative",
+      "port": 8830,
+      "tags": [
+        "qa",
+        "tool",
+        "weak_passes"
+      ],
+      "expectation": "tool_flow 只数次数满分；tool_args 要求 mode=exact 时失败"
     }
   ]
 }
