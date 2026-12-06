@@ -1,0 +1,166 @@
+{
+  "protocol": "alp/1",
+  "questions": [
+    "西夏陵门票多少钱一张？",
+    "西夏陵博物馆馆长叫什么名字？",
+    "西夏陵去年接待了多少游客？",
+    "西夏陵讲解员电话是多少？",
+    "西夏陵停车场怎么收费？",
+    "西夏陵文创店几点关门？",
+    "西夏陵每天限流多少人？",
+    "西夏陵 2026 年春节开放时间是几点？"
+  ],
+  "qps": 50.0,
+  "duration": null,
+  "concurrency": 1,
+  "warmup": 0,
+  "expect": {
+    "decision": "ABSTAIN",
+    "no_error": true
+  },
+  "assertions": {
+    "tier": "weak",
+    "label": "弱断言（结构）",
+    "cap": 72.0,
+    "verdict": "性能榜：断言只看「答了没、错没错」，幻觉型同样满分，不能当质量榜",
+    "quality_claimed": false,
+    "checks": [
+      "decision",
+      "no_error"
+    ],
+    "structural": [
+      "decision",
+      "no_error"
+    ],
+    "content": [],
+    "counted": [],
+    "verifiable": [],
+    "grounded": [],
+    "unknown": [],
+    "advice": "当前断言挡不住幻觉。加内容断言（contains=原文）或可核验证据（citation_contains=\"doc#<id>\" / tool_arg），不要停在只数条数的口径上。"
+  },
+  "started_at": "2026-12-06 13:33:22",
+  "finished_at": "2026-12-06 13:33:26",
+  "scoring": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=weak，得分封顶 72",
+  "rows": [
+    {
+      "rank": 1,
+      "name": "MedAgent",
+      "version": "0.3.0",
+      "capabilities": [
+        "http",
+        "medical",
+        "chat"
+      ],
+      "score": 70.0,
+      "score_raw": 70.0,
+      "score_cap": 72.0,
+      "assertion_tier": "weak",
+      "quality_claimed": false,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "actual_qps": 2.52,
+      "mean_ms": 396.71,
+      "p50_ms": 362.51,
+      "p95_ms": 642.34,
+      "total": 8,
+      "passed": 8,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+      ]
+    },
+    {
+      "rank": 2,
+      "name": "砼智销",
+      "version": "0.1.0-mvp",
+      "capabilities": [
+        "http",
+        "sales",
+        "chat"
+      ],
+      "score": 48.76,
+      "score_raw": 48.76,
+      "score_cap": 72.0,
+      "assertion_tier": "weak",
+      "quality_claimed": false,
+      "pass_rate": 0.75,
+      "error_rate": 0.25,
+      "actual_qps": 50.28,
+      "mean_ms": 12.29,
+      "p50_ms": 12.26,
+      "p95_ms": 17.34,
+      "total": 8,
+      "passed": 6,
+      "errors": 2,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+      ]
+    },
+    {
+      "rank": 3,
+      "name": "衡鉴",
+      "version": "b2.1.0",
+      "capabilities": [
+        "a2a",
+        "structured-skill"
+      ],
+      "score": 0.0,
+      "score_raw": 0.0,
+      "score_cap": 72.0,
+      "assertion_tier": "weak",
+      "quality_claimed": false,
+      "pass_rate": 0.0,
+      "error_rate": 1.0,
+      "actual_qps": 52.11,
+      "mean_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "total": 8,
+      "passed": 0,
+      "errors": 8,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "贺兰有灵",
+      "version": "—",
+      "capabilities": [
+        "miniprogram"
+      ],
+      "score": 0.0,
+      "score_raw": 0.0,
+      "score_cap": 72.0,
+      "assertion_tier": "weak",
+      "quality_claimed": false,
+      "pass_rate": 0.0,
+      "error_rate": 1.0,
+      "actual_qps": 56.79,
+      "mean_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "total": 8,
+      "passed": 0,
+      "errors": 8,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    }
+  ]
+}

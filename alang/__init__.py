@@ -23,6 +23,9 @@ from .compare import CompareReport, compare
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
+from .eval_record import (AER_VERSION, EvalRecord, build_improvements,
+                          check_contract, from_board as eval_record_from_board,
+                          load as load_eval_record)
 from .diagnose import Diagnosis, TAXONOMY, diagnose
 from .faults import FAULT_TYPES, FaultInjector, inject_faults
 from .graph import GraphReport, canonical_entity, eval_graph, extract_negations
@@ -41,20 +44,22 @@ from .pipeline import (INTENT_GOLD, KB_DOCS, KB_QUERIES, PipelineReport, StageRe
                        demo_tool_agent, retrieval_utility, run_pipeline, rsi_search,
                        stage_brain, stage_hands, stage_harness, stage_healing,
                        stage_knowledge)
+from .diff import DiffReport, diff_runs, load_result
 from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
                        build_manifest, conformance, conformance_markdown,
                        load_agent)
-from .report import (compare_html, exec_html, intent_html, press_html,
-                     report_html, trust_html, write_html)
+from .report import (compare_html, eval_html, exec_html, intent_html, junit_leaderboard,
+                     junit_pipeline, junit_xml, press_html, report_html, trust_html,
+                     write_html)
 from .rw_split import (BacklogStats, PathStats, RwReport, split_press)
 from .rag import (Chunk, ChunkStrategy, ChunkingReport, FixedSizeChunker, KBReport,
                   OntologyChunker, ParentChildChunker, RecursiveChunker,
                   SemanticChunker, SentenceChunker, STRATEGIES, chunk,
                   eval_chunking, eval_knowledge_base, extract_triples, retrieve,
                   fast_retriever)
-from .suite import (ANSWER_CHECKS, Case, CheckSpec, RunResult, Suite, judge,
-                    load_suite, render_run_md, resolve_path, run_suite,
-                    save_suite)
+from .suite import (ANSWER_CHECKS, Case, CheckSpec, RunResult, Suite,
+                    SuiteConfigError, judge, load_suite, render_run_md,
+                    resolve_path, run_suite, save_suite, validate_suite)
 from .suitedsl import (CaseBuilder, SuiteBuilder, suite, suite_from_json,
                        verify_roundtrip)
 from .swarm import (AgentNode, ConsistencyReport, Mesh, MeshReport, Router,
@@ -65,7 +70,11 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.18.4"
+__version__ = "0.19.9"
+
+#: 构建标识（git 短 SHA），由 tools/release_gate.py 打包前写入 alang/_buildmeta.py。
+#: 同版本号可能对应不同内容，版本号本身不足以说明「这是哪份代码」。
+from ._buildmeta import BUILD_SHA as __build__  # noqa: E402
 
 __all__ = [
     "Agent", "Answer", "MockAgent", "load", "mock_agent", "wrap", "api_agent",
@@ -107,12 +116,15 @@ __all__ = [
     "Dataset", "label_intents", "evaluate_intent", "IntentEvalReport",
     "trust_report", "verify_code", "verify_across_environments", "ExecReport",
     "latency_stats",
-    # 自创评测协议（ALP）
+    # 自创评测协议（ALP：接入评测 / AER：评测单结果）
     "ALP_VERSION", "build_manifest", "alp_serve", "AlpServer", "load_agent",
     "answer_to_dict", "conformance", "conformance_markdown",
+    "AER_VERSION", "EvalRecord", "build_improvements", "check_contract",
+    "eval_record_from_board", "load_eval_record",
     # 一体化评测引擎（原生套件）
     "Case", "CheckSpec", "Suite", "RunResult", "load_suite", "save_suite",
     "run_suite", "judge", "resolve_path", "render_run_md", "ANSWER_CHECKS",
+    "SuiteConfigError", "validate_suite",
     # 全流程编排
     "run_pipeline", "PipelineReport", "StageResult", "stage_brain", "stage_hands",
     "stage_knowledge", "stage_harness", "stage_healing", "rsi_search",
@@ -122,10 +134,15 @@ __all__ = [
     "RetrievalBenchmark", "RetrievalRow", "STAGE_OF_CATEGORY",
     # 报告导出（HTML）
     "report_html", "write_html", "press_html", "compare_html", "intent_html",
-    "trust_html", "exec_html",
+    "eval_html", "trust_html", "exec_html", "junit_xml",
+    "junit_leaderboard", "junit_pipeline",
+    # 回归对比（CI 门禁：这次比上次差了吗）
+    "DiffReport", "diff_runs", "load_result",
     # 排行榜（多服务同题跑分）
     "Leaderboard", "LeaderRow", "leaderboard", "DEFAULT_QUESTIONS",
     # 断言强度分级（防止弱断言把幻觉型送成冠军）
     "Coverage", "classify_assertions", "ASSERTION_PRESETS", "assertion_preset", "TIER_CAP",
     "__version__",
+    "__build__",
 ]
+

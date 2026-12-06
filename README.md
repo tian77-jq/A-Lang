@@ -1,5 +1,32 @@
 # 🚀 A-Lang — One internal DSL for Agent Dev, Eval, Chaos & Diagnosis
 
+## 三句话：这是给谁的、解决什么、拿到什么
+
+1. **给谁**：已经把问答 / Agent 跑起来，却说不清"换模型、改提示词之后到底好了多少"的人——
+   做毕设、大创、课设的学生，和要交付的小团队。
+2. **什么问题**：没有同一套题、同一套判据、能进 CI 的结论。于是"感觉好多了"当成结论，
+   改完不知道有没有退步，排行榜还能被一个自信编造的答案骗到第一。
+3. **拿到什么**：`pip install alang-dsl`，把任意 Agent 包成 ALP 服务，一条命令跑同一套题，
+   出**分数 + 95% 区间 + JUnit + 两次运行的回归对比**；口径不够硬时它**拒绝给"质量"结论**
+   （只数引用条数封顶 88，只看结构封顶 72，没有断言封顶 55），而不是给你一个好看的分。
+
+> **接口自 0.19.9 起冻结**（[`docs/API_FREEZE_v1.md`](docs/API_FREEZE_v1.md)）：198 个公开导出、
+> 21 个核心签名、17 个 CLI 子命令有机器门禁 [`tests/smoke_v32.py`](tests/smoke_v32.py)，
+> 删一个就红。只想先跑起来？直接看 [`docs/FIRST_USER.md`](docs/FIRST_USER.md)（30 分钟，不改你现有系统）。
+
+## In three sentences: who it is for, what it solves, what you get
+
+1. **For whom**: people who already have a QA / agent system running but cannot say how much
+   better it got after switching models or rewriting prompts — students doing a thesis or a
+   competition project, and small teams that have to ship.
+2. **What problem**: no shared question set, no shared judgement, no CI-consumable verdict.
+   "It feels much better" becomes the conclusion, regressions go unnoticed, and a confidently
+   fabricated answer can top the board.
+3. **What you get**: `pip install alang-dsl`, wrap any agent as an ALP service, run one question
+   set with one command, and get **scores + 95% intervals + JUnit + a run-to-run regression diff**;
+   when the assertions are too weak it **refuses to claim "quality"** (counted evidence caps at 88,
+   structure-only at 72, no assertions at 55) instead of handing you a flattering number.
+
 > **"Write agents like Python. Test them like a production system."**
 >
 > A-Lang is a **Python-embedded Domain-Specific Language (Internal DSL)** that collapses
@@ -12,11 +39,11 @@
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.18.4-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.19.9-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.18.4-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.9-success" alt="release"></a>
 </p>
 
 ---
@@ -63,7 +90,43 @@ alang alp verify --endpoint http://127.0.0.1:8800   # 12-point conformance check
 alang pipeline --agent http://127.0.0.1:8800 --qps 50 --duration 5
 ```
 
-### New in v0.18
+### New in v0.19 — evidence a CI can actually gate on
+
+Ten releases (0.19.0 → 0.19.9) with one theme: **the number on the board has to survive review, and a
+pipeline has to be able to fail because of it.** Every item below was driven by a measured defect,
+not by a feature list.
+
+| Capability | Command / API | Why it matters |
+|---|---|---|
+| **Evidence classes** | `classify_assertions`, `alang assertions` | *counted* evidence (`citations_gte`, `tool_count`) caps at 88 and never claims quality; only *verifiable* evidence (`citation_contains`, `tool_arg`) reaches 100 |
+| **Confidence interval** | `metrics.pass_rate_ci` | Wilson 95% interval + standard error — 5/5 and 50/50 stop looking equally certain |
+| **Run fingerprint** | `RunMeta.suite_fingerprint / python / platform / alang_version` | two runs are only comparable when it is the same suite on the same stack |
+| **Regression gate** | `alang diff A B`, `alang eval --diff BASE` | exit `4` = not comparable, `5` = regression; the report states both "intervals overlap" and the per-case regressions |
+| **JUnit for CI** | `alang eval --junit`, `leaderboard --junit`, `pipeline --junit` | one `testcase` per suite case / contestant / stage; `<error>` (crashed) stays apart from `<failure>` (asserted wrong) |
+| **HTML run report** | `report.eval_html()` | metric cards, pass-rate bar and a per-case table (including the input) in one self-contained file |
+| **Honest thresholds** | `meets_thresholds` | no thresholds + any failed case ⇒ exit 1 (it used to exit 0 and print "met") |
+| **Crash-safe checkpoint** | `Checkpoint.update()`, `_FileLock` | cross-process concurrent updates: 90/90, no lost writes, no `PermissionError` |
+| **ALP status codes** | `_STATUS_BY_KIND`, `max_body_bytes` | 400 / 413 / 502 finally match the semantics, and clients read back the structured error body |
+| **CLI error discipline** | — | a wrong `--questions` path prints one line and exits 2 — no traceback, and it can no longer masquerade as "the agent failed" |
+
+Exit codes are part of the contract now (CI branches on them, not on log parsing):
+
+| Command | Codes |
+|---|---|
+| `eval` | `0` met · `1` not met (no thresholds: any failed case) · `2` degraded measurement · `3` invalid measurement |
+| `diff`, `eval --diff` | `0` no regression · `4` not comparable · `5` regression |
+| `diff` / `leaderboard` / `pipeline` | `2` unreadable input or unwritable export path |
+| `pipeline` | `0` overall ≥ 0.6 · `1` below |
+
+```bash
+alang eval --suite agent_baseline --agent mock --junit junit.xml
+alang diff runs/<base>/result.json runs/<cand>/result.json      # exit 5 on regression
+alang leaderboard --target http://a --target http://b --preset qa_cited --junit board.xml
+```
+
+Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
+
+### New in v0.18 — the pipeline, in one command
 
 | Capability | Command / API | Why it matters |
 |---|---|---|
@@ -204,7 +267,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 
 ---
 
-## ✨ Core features (v0.18.4)
+## ✨ Core features (v0.19.9)
 
 - **Self-owned eval protocol (ALP)** — `alp_serve()` wraps any third-party agent into a zero-dep
   HTTP service (`/manifest` + `/eval`); `load_agent()` loads any ALP service back into an `Agent`
@@ -217,6 +280,13 @@ The evaluation layer is identical for all four, which is what makes cross-backen
   (`PressReport` / `CompareReport` / `IntentEvalReport` / `trust_report` / `ExecReport`) into a
   single self-contained HTML page: metric cards, tables, pure-CSS bars, print-friendly, no CDN and
   no JS. Ready to hand to a non-technical stakeholder.
+- **Native suite runs → HTML + JUnit** — `run_suite()` writes `result.json` / `report.md` /
+  `report.html` / `junit.xml` in one run; `report.eval_html()` renders metric cards with the Wilson
+  interval and a per-case table, `report.junit_xml()` feeds any CI that speaks JUnit.
+- **Regression gate (diff)** — `diff_runs(base, cand)` / `alang diff A B` compare two runs of the
+  same suite: fingerprints decide comparability first (exit `4` if not), then per-case regressions
+  and interval overlap are both reported (exit `5` on regression). `alang eval --diff BASE` does it
+  right after a run.
 - **Leaderboard (multi-agent scoring)** — `Leaderboard` plugs in N ALP services (or Agent/callable),
   runs the identical question set under the identical rate limit, and ranks them with a published
   formula: `100 × (0.5×pass + 0.3×latency + 0.2) × (1−error)²` (no assertions →
@@ -297,9 +367,13 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ```bash
 # 方式一：PyPI（推荐）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
+# 注意：PyPI 上当前是 0.18.4；仓库内的 0.19.x 已构建并本地验证，发布状态见 CHANGELOG.md 顶部
 
 # 方式二：GitHub Release 直装（离线 / 内网 / 不想走镜像时用这个）
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3-py3-none-any.whl
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.18.4/alang_dsl-0.18.4-py3-none-any.whl
+
+# 方式二·补充：从本仓库自己构建当前版本（0.19.9 就是这样产出的）
+python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.9-py3-none-any.whl
 
 # 一条命令跑完全流程（离线可跑，出 Markdown + JSON 报告）
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
@@ -307,8 +381,15 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 # 跑一个套件（不需要外置评测中心）
 alang eval --suite agent_baseline --agent mock --repeat 2
 
+# 元评测：从套件自动生成断言强度评估（不用手抄 expect）
+alang assertions --suite alang/suites/agent_baseline/suite.json
+
+# 独立门禁：复核一次 run 是否「判了才说通过」（可接 CI）
+python tools/suite_gate.py --result runs/<run_id>/result.json \
+                           --suite alang/suites/agent_baseline/suite.json
+
 # 方式三：源码包安装
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.17.3/alang_dsl-0.17.3.tar.gz
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.18.4/alang_dsl-0.18.4.tar.gz
 ```
 
 > 不需要 pip 也能跑：下载源码包解压后直接 `python -m alang serve`（纯标准库，无第三方依赖）。
@@ -422,6 +503,8 @@ with virtual_env(agent, "prod-like") as env:
 | Algorithms | `reduce_dims`, `random_projection`, `pca_reduce`, `fit_reducer`, `kmeans`, `build_index`, `FlatIndex`, `IVFIndex`, `PQIndex`, `benchmark_search`, `describe_algorithm`, `list_algorithms` |
 | Retrieval algos | `BM25Index`, `rrf_fuse`, `tokenize`, `UCB1Selector`, `compare_retrieval`, `RetrievalBenchmark` |
 | Native eval engine | `Suite`, `Case`, `CheckSpec`, `load_suite`, `save_suite`, `run_suite`, `judge`, `render_run_md` |
+| Run reports | `eval_html`, `junit_xml`, `junit_leaderboard`, `junit_pipeline`, `metrics.pass_rate_ci` |
+| Regression gate | `diff_runs`, `DiffReport`, `load_result` |
 | Full-chain pipeline | `run_pipeline`, `PipelineReport`, `stage_brain` / `stage_hands` / `stage_knowledge` / `stage_harness` / `stage_healing`, `rsi_search`, `retrieval_utility` |
 | ALP conformance | `conformance`, `conformance_markdown` |
 | Assertion strength | `classify_assertions`, `Coverage`, `ASSERTION_PRESETS`, `assertion_preset`, `TIER_CAP` |
@@ -429,7 +512,8 @@ with virtual_env(agent, "prod-like") as env:
 | Workbench | `python -m alang serve` (or `from alang.server import serve`) |
 
 CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents` · `serve`
-· `eval` · `pipeline` · `alp serve|verify|spec` · `algos [--bench]` · `quality`
+· `eval [--junit|--diff]` · `diff` · `pipeline [--junit]` · `leaderboard [--junit]` ·
+`alp serve|verify|spec` · `algos [--bench]` · `evalcard` · `assertions` · `quality`
 
 ---
 
@@ -478,6 +562,29 @@ CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites
 - [x] **v0.18.1** — assertion-strength tiers with score caps (weak assertions can no longer
   crown a hallucination) · `alang assertions` · `--preset` · `load(url)` routing ·
   MCP `202` empty-body notifications · MCP tool args inferred from `inputSchema`
+- [x] **v0.18.2** — the zoo (`alang-agent-zoo/`, 20 agents over real ALP HTTP) as a regression bed ·
+  `citation_contains` actually implemented · asserted board + 0 passes ⇒ 0 points
+- [x] **v0.18.3** — counted vs verifiable evidence split (`citations_gte` / `tool_count` cap at 88);
+  weak assertions can no longer buy a quality claim
+- [x] **v0.18.4** — `alang quality` 67.40(D) → 95.40(A+) by paying down technical debt, not by
+  suppressing rules
+- [x] **v0.19.0** — calibration (per-answer `confidence`, ECE-based `trust`), zoo grown to 24 agents,
+  AER eval cards (`alang evalcard`)
+- [x] **v0.19.1** — "judged before claiming pass": unknown assertions rejected at load, cases with no
+  checks fail, duplicate ids rejected, assertion value types validated
+- [x] **v0.19.2** — tool reliability: bounded trace spans, recursive-slice offset fixed, sdist builds,
+  error taxonomy (`error_kind`), `press(qps=None)`
+- [x] **v0.19.3** — crash-safe checkpoint (`_FileLock`, atomic `update()`), ALP status codes
+  (400/413/502) with `max_body_bytes`
+- [x] **v0.19.4** — `alang --version`, `py.typed`
+- [x] **v0.19.5** — `eval_html()` run report, auto-written `report.html`, case `input` in the table
+- [x] **v0.19.6** — Wilson 95% interval, run fingerprint, `junit_xml` + `eval --junit`, and the
+  "no thresholds + failures ⇒ exit 1" fix
+- [x] **v0.19.7** — `diff` regression gate (exit 4/5), deep-copied `to_dict()` (no more alias mutation)
+- [x] **v0.19.8** — `junit_leaderboard()` / `junit_pipeline()`; `leaderboard --junit`,
+  `pipeline --junit`; one shared JUnit document builder
+- [x] **v0.19.9** — CLI error discipline: unreadable input / bad `--expect` / unwritable export print
+  one line and exit 2 instead of dumping tracebacks
 - [ ] **v1.0** — cloud workbench (multi-tenant stress testing) + enterprise/personal tiers
 
 ---
@@ -499,12 +606,16 @@ scripts/    build_intent_dataset.py (7-action data builder) · emit_intent_model
 data/intent/   alang_intent_{train,dev,test}__v1.jsonl (rule-built, template-isolated)
 examples/   hello · real_adapter · mcp_echo_server · alp_third_party (zero-dep ALP service) ·
             alp_quickstart (alp_serve → load_agent → press/compare) · leaderboard_demo (HTML 榜单)
-tests/      21 smoke suites (v02–v22) + acceptance.py. 18 pass out of the box;
+tests/      30 smoke suites (v02–v31) + acceptance.py. Most pass out of the box;
             v04–v06 need the optional external eval center via ALANG_EVALCENTER.
             Tests run deterministic & offline via ALANG_LOCAL_ONLY=1.
 docs/       A_LANG.md (design) · A_LANG_COMPETITIVE.md (competitive survey) · A_LANG_VISION.md ·
             ALP_QUICKSTART.md (5-minute third-party onboarding) ·
-            INTENT_MODEL_CARD.md (intent model card, generated from real eval)
+            INTENT_MODEL_CARD.md (intent model card, generated from real eval) ·
+            API_FREEZE_v1.md + api_freeze_v1.json (what is frozen, enforced by tests/smoke_v32.py) ·
+            FIRST_USER.md (30-minute path for your first real user) ·
+            RELEASE_NOTES_v0.19.{0..9}.md (per-version notes)
+CHANGELOG.md  per-version changes 0.18.4 → current, plus the exit-code contract
 ```
 
 ---

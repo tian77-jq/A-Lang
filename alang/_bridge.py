@@ -28,10 +28,36 @@ def _ensure_path() -> Path:
     return root
 
 
+def evalcenter_available() -> bool:
+    """评测中心是否可接入：core 包能被找到（只探测，不真正导入，无副作用）。
+
+    0.19.1 起 load() 先问这一句，避免把「适配器名写错」拖成
+    ModuleNotFoundError: No module named 'core' —— 那个报错对用户毫无指向性。
+    """
+    import importlib.util
+
+    root = _root()
+    if not root.is_dir():
+        return False
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    importlib.invalidate_caches()
+    try:
+        return importlib.util.find_spec("core") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def adapter_agent(spec: str) -> Agent:
     root = _ensure_path()
-    from core.contracts import Case, RunContext, Usage  # noqa: F401
-    from core.runner import load_adapter
+    try:
+        from core.contracts import Case, RunContext, Usage  # noqa: F401
+        from core.runner import load_adapter
+    except ModuleNotFoundError as exc:
+        # core 缺失或缺子模块：转成可操作的 ValueError，CLI 会打印「执行失败：…」而非栈
+        raise ValueError(
+            "评测中心适配器不可用（%s）：请设置 ALANG_EVALCENTER 指向含 core 包的目录，"
+            "或改用 mock / http(s):// / mcp:// / 适配器 .py 文件" % exc) from exc
 
     cls = load_adapter(spec)
     inst = cls()

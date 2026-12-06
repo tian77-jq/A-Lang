@@ -1,14 +1,18 @@
 [build-system]
-requires = ["setuptools>=68"]
+# PEP 639 的 `license = "MIT"`（SPDX 表达式）需要 setuptools>=77 才认；
+# 旧声明写 setuptools>=68，于是 `pip install git+https://...`/sdist 构建会
+# 直接报 "project.license must be valid exactly by one definition"。
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "alang-dsl"
-version = "0.18.4"
+version = "0.19.9"
 description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Tiandesheng (田德盛)", email = "tiandesheng475@gmail.com" },
 ]
@@ -63,4 +67,7 @@ alang-studio = "alang.launcher:main"
 packages = ["alang"]
 
 [tool.setuptools.package-data]
-alang = ["suites/*/suite.json"]
+alang = ["py.typed", "suites/*/suite.json", "specs/*.md"]
+
+
+

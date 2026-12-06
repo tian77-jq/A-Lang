@@ -18,7 +18,7 @@ ZOO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ZOO_ROOT.parent))
 sys.path.insert(0, str(ZOO_ROOT))
 
-from alang import Leaderboard  # noqa: E402
+from alang import Leaderboard, eval_record_from_board  # noqa: E402
 
 from zoo import build, registry  # noqa: E402
 from zoo.base import load_questions  # noqa: E402
@@ -52,6 +52,21 @@ def save(board: Leaderboard, name: str) -> None:
     board.save(OUT / ("%s.md" % name))
     board.save(OUT / ("%s.json" % name))
     board.save(OUT / ("%s.html" % name), title="动物园榜单 · %s" % name)
+
+
+def save_evalcard(board: Leaderboard, name: str) -> Path:
+    """每次跑分自动落盘 AER 评测单：指标 + 改进意见 + 契约 + 复跑命令。
+
+    和榜单 .json 的区别：评测单是「交接件」，别的智能体读一份就能做优化。
+    """
+    cards = OUT / "evalcards"
+    cards.mkdir(parents=True, exist_ok=True)
+    rec = eval_record_from_board(
+        board, suite=name,
+        reproduction="cd alang-agent-zoo && python run_eval.py --set %s "
+                     "--mode inline --findings" % name)
+    paths = rec.save(cards / ("%s.aer.json" % name))
+    return paths["json"]
 
 
 def _row(board: Leaderboard, agent_name: str):
@@ -176,7 +191,7 @@ def _sec_perf(results: dict[str, Leaderboard]) -> list[str]:
         return []
     crashed, hal = _row(perf, "必崩"), _row(perf, "编造型")
     return ["## 三、无断言时榜是什么样", "",
-            "- 20 位参赛全部封顶 %.0f 分，榜面写「性能榜首」；必崩的智能体得分 %.2f"
+            "- 24 位参赛全部封顶 %.0f 分，榜面写「性能榜首」；必崩的智能体得分 %.2f"
             "（错误率平方惩罚生效，没靠低延迟翻身），编造型 %.2f 分排第 %d。"
             % (perf.coverage.cap, crashed.score if crashed else -1,
                hal.score if hal else -1, hal.rank if hal else -1), ""]
@@ -184,7 +199,7 @@ def _sec_perf(results: dict[str, Leaderboard]) -> list[str]:
 
 def _sec_limits() -> list[str]:
     return ["## 四、这套动物园目前的边界", "",
-            "- 20 个智能体都是**确定性替身**：行为可解释、可复现，但它们不代表任何真实厂商的能力。"
+            "- 24 个智能体都是**确定性替身**：行为可解释、可复现，但它们不代表任何真实厂商的能力。"
             "榜单在这里证明的是「口径能不能分辨行为」，不是「谁家模型更强」。",
             "- 延迟是人工注入的（0.3ms–150ms），只用于验证延迟分归一化与噪声容差，不能当性能基准。",
             "- 真模型接入应另起适配器（HTTP/ALP 都行），与本动物园共用同一套题与断言；"
@@ -221,19 +236,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--qps", type=float, default=200.0)
     ap.add_argument("--findings", action="store_true")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--no-evalcard", action="store_true",
+                    help="不生成 AER 评测单（默认每套口径都生成）")
     args = ap.parse_args(argv)
 
     names = list(load_questions()["sets"]) if args.all else [args.set]
     results: dict[str, Leaderboard] = {}
+    cards: list[Path] = []
     for name in names:
         board = run_set(name, mode=args.mode, qps=args.qps)
         save(board, name)
+        if not args.no_evalcard:
+            cards.append(save_evalcard(board, name))
         results[name] = board
         if not args.quiet:
             print("\n===== %s（%s，封顶 %.0f）=====" %
                   (name, board.coverage.tier, board.coverage.cap))
             print(board.to_markdown())
 
+    if cards:
+        print("\nAER 评测单 %d 份（%s）" % (len(cards), cards[0].parent))
     if args.findings:
         p = _findings(results, ZOO_ROOT / "EVAL-FINDINGS.md")
         print("\n发现已写入 %s" % p)

@@ -39,7 +39,9 @@ def _evalcenter_root() -> Path:
 
 # Answer 断言名 → (判分类型, 归一化字段路径)。与 alang.suite 共用同一张表，
 # 保证「内联直跑」与「套件评测」判的是同一件事。
+from .agent import ASSERT_NAMES  # noqa: E402
 from .suite import ANSWER_CHECKS as _ANSWER_TO_CHECK  # noqa: E402
+from .suite import SuiteConfigError, _unknown_assert_msg  # noqa: E402
 
 
 def _core_available() -> bool:
@@ -71,6 +73,7 @@ class InlineCase:
     weight: float = 1.0
     meta: dict[str, Any] = field(default_factory=dict)
     checks: list[dict[str, Any]] = field(default_factory=list)   # 显式 core 判分规则
+    expect_turns: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.turns and self.input:
@@ -167,6 +170,7 @@ class SuiteBuilder:
     def case(self, question: str, *, id: str | None = None,
              turns: list[str] | None = None,
              expect: dict[str, Any] | None = None,
+             expect_turns: list[dict[str, Any]] | None = None,
              tags: Iterable[str] = (),
              weight: float = 1.0,
              meta: dict[str, Any] | None = None,
@@ -177,7 +181,8 @@ class SuiteBuilder:
         cid = id or ("C%03d" % (len(self._cases) + 1))
         c = InlineCase(id=cid, input=question, expect=merged,
                        turns=list(turns) if turns else [question],
-                       tags=list(tags), weight=float(weight), meta=dict(meta or {}))
+                       tags=list(tags), weight=float(weight), meta=dict(meta or {}),
+                       expect_turns=[dict(x) for x in (expect_turns or [])])
         self._cases.append(c)
         return CaseBuilder(c)
 
@@ -216,19 +221,34 @@ class SuiteBuilder:
         """逐题调用 agent + Answer.verify 断言，返回轻量报告。不依赖评测中心。
 
         只判 expect 里的 Answer 断言名（decision/contains/…）；非断言的 expect 字段
-        （如 budget_tier 这类 case.expect 原始值）不参与轻量判定，完整判分走 to_suite()。
+        （如 budget_tier 这类 case.expect 原始值）必须显式写进 `meta["data"]`，
+        否则按「断言名拼错」报错——不静默忽略。
+
+        与套件评测同样的底线：一条断言都没有的用例判失败，不默认通过。
         """
-        rep = InlineReport(suite_id=self.id, agent=agent.name)
+        rep = InlineReport(suite_id=self.id,
+                           agent=getattr(agent, "name", None)
+                           or getattr(agent, "__name__", type(agent).__name__))
         for c in self._cases:
+            data = set(c.meta.get("data") or ())
+            unknown = [k for k in c.expect if k not in ASSERT_NAMES and k not in data]
+            if unknown:
+                raise SuiteConfigError(_unknown_assert_msg(c.id, unknown[0]))
+            asserts = {k: v for k, v in c.expect.items() if k in ASSERT_NAMES}
             ans = agent(c.input, turns=c.turns)
-            asserts = {k: v for k, v in c.expect.items() if k in _ANSWER_TO_CHECK}
-            v = ans.verify(**asserts)
-            passed = v["passed"]
+            if asserts:
+                v = ans.verify(**asserts)
+                checks, passed = v["checks"], v["passed"]
+            else:
+                checks = [{"name": "<no_checks>", "passed": False,
+                           "expected": "至少一条断言", "actual": "0 条",
+                           "detail": "用例没有任何断言：不接受默认通过"}]
+                passed = False
             rep.total += 1
             rep.passed += 1 if passed else 0
             rep.results.append({
                 "id": c.id, "input": c.input, "passed": passed,
-                "checks": v["checks"],
+                "checks": checks,
                 "decision": ans.decision, "error": ans.error,
             })
             if not quiet:
@@ -251,6 +271,11 @@ class SuiteBuilder:
         from core.contracts import Case
         from core.suite import CheckSpec, Suite
 
+        if any(c.expect_turns for c in self._cases):
+            raise SuiteConfigError(
+                "expect_turns（逐轮判分）目前只由原生引擎支持；"
+                "请去掉 ALANG_EVALCENTER 使用原生引擎。")
+
         cases: list[Any] = []
         all_checks: list[Any] = []
         seen_checks: set[str] = set()
@@ -272,11 +297,18 @@ class SuiteBuilder:
             # 判分由套件级 check（引用语义 expect.xxx）完整承载，重复翻译会破坏判分等价。
             if not self._from_json:
                 for name, expected in c.expect.items():
-                    if name == "no_error" and not expected:
-                        continue  # no_error=False 无意义，跳过
                     if name in _ANSWER_TO_CHECK:
-                        type, path = _ANSWER_TO_CHECK[name]
-                        _ensure(name, type, path, expected)
+                        ctype, path = _ANSWER_TO_CHECK[name]
+                        _ensure(name, ctype, path, expected)
+                    elif name in ASSERT_NAMES:
+                        # core 引擎没有对应条件类型。旧实现会把它悄悄丢掉，
+                        # 于是「声明了强断言、实际没判」——这里改为显式报错。
+                        raise SuiteConfigError(
+                            "断言 %r 只能由原生引擎判定（core 引擎无对应条件类型）。"
+                            "请去掉 ALANG_EVALCENTER 用原生引擎，或改写成 scoring.checks。"
+                            % name)
+                    else:
+                        raise SuiteConfigError(_unknown_assert_msg(c.id, name))
             # 用例级显式 check 直接透传
             for ch in c.checks:
                 all_checks.append(CheckSpec(
@@ -310,7 +342,8 @@ class SuiteBuilder:
 
         cases = [Case(id=c.id, input=c.input, turns=list(c.turns),
                       expect=dict(c.expect), tags=list(c.tags),
-                      weight=float(c.weight), meta=dict(c.meta))
+                      weight=float(c.weight), meta=dict(c.meta),
+                      expect_turns=[dict(x) for x in c.expect_turns])
                  for c in self._cases]
 
         checks: list[Any] = []
@@ -338,11 +371,7 @@ class SuiteBuilder:
         return {
             "id": self.id, "version": self.version, "kind": self.kind,
             "description": self.description,
-            "cases": [{
-                "id": c.id, "input": c.input, "turns": c.turns,
-                "expect": c.expect, "tags": c.tags, "weight": c.weight,
-                "meta": c.meta,
-            } for c in self._cases],
+            "cases": [_case_dict(c) for c in self._cases],
         }
 
     def save(self, path: str | Path) -> Path:
@@ -355,6 +384,15 @@ class SuiteBuilder:
             data["scoring"] = {"checks": all_checks}
         p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         return p
+
+
+def _case_dict(c: InlineCase) -> dict[str, Any]:
+    d: dict[str, Any] = {"id": c.id, "input": c.input, "turns": c.turns,
+                         "expect": c.expect, "tags": c.tags, "weight": c.weight,
+                         "meta": c.meta}
+    if c.expect_turns:
+        d["expect_turns"] = c.expect_turns
+    return d
 
 
 def suite(id: str, *, version: str = "1.0", kind: str = "generic",
@@ -396,6 +434,7 @@ def suite_from_json(path: str | Path) -> SuiteBuilder:
             c.input, id=c.id, turns=list(c.turns),
             expect=dict(c.expect), tags=list(c.tags),
             weight=float(c.weight), meta=dict(c.meta),
+            expect_turns=[dict(x) for x in getattr(c, "expect_turns", [])],
         )
 
     for ch in suite_obj.checks:
@@ -452,7 +491,8 @@ def verify_roundtrip(path: str | Path) -> dict[str, Any]:
     else:
         for cid in orig_cases:
             o, r = orig_cases[cid], rest_cases[cid]
-            for f in ("input", "turns", "expect", "tags", "weight", "meta"):
+            for f in ("input", "turns", "expect", "tags", "weight", "meta",
+                      "expect_turns"):
                 ov, rv = getattr(o, f), getattr(r, f)
                 if ov != rv:
                     issues.append("case %s 字段 %s 不一致：%r != %r" % (cid, f, ov, rv))

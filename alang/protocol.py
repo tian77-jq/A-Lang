@@ -26,13 +26,38 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
-from wsgiref.simple_server import WSGIRequestHandler, make_server
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 ALP_VERSION = "alp/1"
 
+#: 错误分类（写进响应的 error_kind，供压测/CI 区分「请求坏了」与「后端答错了」）。
+#: 没有这个字段时，连不上、请求写错、模型答错在指标上长得一模一样，
+#: CI 只能看到「0% 通过」，无法判断该修客户端还是修被测对象。
+ERR_BAD_REQUEST = "bad_request"      # 请求本身不合法（缺字段/非 JSON）
+ERR_BACKEND = "backend_error"        # 后端抛异常
+ERR_MISSING_FIELD = "missing_field"  # 必填字段缺失
+ERR_TOO_LARGE = "payload_too_large"  # 请求体超过服务端上限
+
+#: 错误分类 → HTTP 状态码。语义修了、传输层没修，等于没修：
+#: 0.19.2 已经能回 error_kind，但状态码仍是 200，HTTP 客户端、网关、CI 的重试
+#: 与熔断全按「成功」处理，`curl -f` 也不会失败。
+_STATUS_BY_KIND = {
+    ERR_BAD_REQUEST: 400,
+    ERR_MISSING_FIELD: 400,
+    ERR_TOO_LARGE: 413,
+    ERR_BACKEND: 502,        # 我们自己是网关，失败发生在上游智能体
+}
+
 # Answer → JSON 的字段白名单（协议响应只透传这些，避免泄漏后端内部 raw）
 _ANSWER_FIELDS = ("text", "decision", "intent", "blocked", "citations",
-                  "tool_calls", "latency_ms", "usage", "error")
+                  "tool_calls", "latency_ms", "usage", "error", "error_kind")
+
+
+def error_response(kind: str, message: str) -> dict[str, Any]:
+    """协议层的结构化失败：一律 decision=ERROR，绝不伪装成 ANSWER。"""
+    return {"text": "", "decision": "ERROR", "error": message,
+            "error_kind": kind}
 
 
 # --------------------------------------------------------------------------
@@ -81,6 +106,17 @@ class _QuietHandler(WSGIRequestHandler):
         pass
 
 
+class _ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    """并发 WSGIServer。
+
+    标准库 make_server 默认是串行 server：一个请求处理完才接下一个。实测 50 并发
+    墙钟 2.3s、P95 1.5s，而文档却让用户 `--qps 50` 打它——量出来的「服务端慢」
+    其实是被评测工具自己的服务端串行化造出来的假象。这里改成每连接一线程。
+    """
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def alp_serve(agent: Callable[..., Any], *, host: str = "127.0.0.1", port: int = 0,
               name: str | None = None, version: str | None = None,
               capabilities: list[str] | None = None,
@@ -108,6 +144,7 @@ class AlpServer:
     version: str | None = None
     capabilities: list[str] = field(default_factory=list)
     quiet: bool = True
+    max_body_bytes: int = 8 * 1024 * 1024
     _httpd: Any = None
     _thread: threading.Thread | None = None
 
@@ -135,42 +172,57 @@ class AlpServer:
 
         if method == "POST" and path == "/eval":
             length = int(environ.get("CONTENT_LENGTH") or 0)
-            raw = environ["wsgi.input"].read(length) if length else b"{}"
+            if length > self.max_body_bytes:
+                # 不读 body 直接拒：读下去只是让发送方白占服务端内存
+                return self._reply(start_response, error_response(
+                    ERR_TOO_LARGE, "payload too large: %d > %d bytes"
+                    % (length, self.max_body_bytes)))
+            raw = environ["wsgi.input"].read(length) if length else b""
             try:
                 req = json.loads(raw.decode("utf-8") or "{}")
             except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-                # 坏请求不能抛 500：协议约定一律回 200 + decision=ERROR，
-                # 这样压测/评测侧能拿到结构化失败而不是连接错误。
-                body = json.dumps({"text": "", "decision": "ERROR",
-                                   "error": "bad request: %s" % exc},
-                                  ensure_ascii=False).encode("utf-8")
-                start_response("200 OK", [("Content-Type", "application/json")])
-                return [body]
+                # 坏请求不抛 500，而是 400 + decision=ERROR + error_kind：
+                # 结构化的失败比「连接被重置」更好排查，但状态码也必须合规，
+                # 否则网关/重试策略/`curl -f` 都把它当成功。
+                return self._reply(start_response, error_response(
+                    ERR_BAD_REQUEST, "bad request: %s" % exc))
             if not isinstance(req, dict):
-                body = json.dumps({"text": "", "decision": "ERROR",
-                                   "error": "bad request: body must be an object"},
-                                  ensure_ascii=False).encode("utf-8")
-                start_response("200 OK", [("Content-Type", "application/json")])
-                return [body]
-            question = req.get("question") or ""
+                return self._reply(start_response, error_response(
+                    ERR_BAD_REQUEST, "bad request: body must be an object"))
+            question = req.get("question")
+            if not isinstance(question, str) or not question.strip():
+                # 旧实现 `req.get("question") or ""` 会让空 body / 缺 question 的请求
+                # 带着空串调用后端，直接回 200 + ANSWER —— 空请求被算成一次成功。
+                # 0.19.2 只补了类型判断，`{"question": ""}` 仍然照调后端，
+                # 这里把「空串/纯空白」也算缺失。
+                return self._reply(start_response, error_response(
+                    ERR_MISSING_FIELD,
+                    "missing or invalid field: question (must be a non-empty string)"))
             turns = req.get("turns") or [question]
             session = req.get("session")
             try:
                 ans = self.agent(question, turns=turns, session=session)
             except Exception as exc:  # noqa: BLE001
-                ans = {"text": "", "decision": "ERROR",
-                       "error": "%s: %s" % (type(exc).__name__, exc)}
-            body = json.dumps(answer_to_dict(ans), ensure_ascii=False).encode("utf-8")
-            start_response("200 OK", [("Content-Type", "application/json")])
-            return [body]
+                ans = error_response(ERR_BACKEND,
+                                     "%s: %s" % (type(exc).__name__, exc))
+            return self._reply(start_response, answer_to_dict(ans))
 
         start_response("404 Not Found", [("Content-Type", "application/json")])
         return [json.dumps({"error": "not found"}).encode("utf-8")]
+
+    def _reply(self, start_response: Any, payload: dict[str, Any]) -> list[bytes]:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        status = _STATUS_BY_KIND.get(payload.get("error_kind") or "", 200)
+        reason = {400: "400 Bad Request", 413: "413 Payload Too Large",
+                  502: "502 Bad Gateway"}.get(status, "200 OK")
+        start_response(reason, [("Content-Type", "application/json")])
+        return [body]
 
     def start(self) -> "AlpServer":
         if self._thread is not None:
             return self
         self._httpd = make_server(self.host, self.port, self._handle,
+                                  server_class=_ThreadingWSGIServer,
                                   handler_class=_QuietHandler if self.quiet
                                   else WSGIRequestHandler)
         self.port = self._httpd.server_address[1]
@@ -211,8 +263,19 @@ def load_agent(endpoint: str, *, name: str | None = None, timeout: float = 30.0)
         }).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers={
             "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # 服务端已改为 4xx/502 + 结构化错误体。urlopen 会把非 2xx 抛成
+            # HTTPError，这里必须把响应体读回来，否则调用方只看到「HTTP 400」，
+            # 反而比修复前更难判断是缺字段还是后端挂了。
+            try:
+                data = json.loads(exc.read().decode("utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                raise
+            if not isinstance(data, dict):
+                raise
         return dict_to_answer(data)
 
     resolved_name = name or _manifest_name(base, timeout)
@@ -317,8 +380,12 @@ def conformance(endpoint: str, *, timeout: float = 10.0) -> dict[str, Any]:
 
     # 5) 坏请求：空 body / 非 JSON
     status, resp3 = _http(base + "/eval", data=b"{bad json", timeout=timeout)
-    add("坏 JSON 不崩（返回 JSON）", status == 200 and isinstance(resp3, dict),
-        "status=%s type=%s" % (status, type(resp3).__name__))
+    # 判据是「不 5xx + 结构化 ERROR」，不锁定具体状态码：本库自己回 400，
+    # 但第三方实现回 200/422 + decision=ERROR 也满足「不崩、能分类」的意图。
+    add("坏 JSON 不崩（结构化 ERROR）",
+        status < 500 and isinstance(resp3, dict) and resp3.get("decision") == "ERROR",
+        "status=%s type=%s decision=%r" % (status, type(resp3).__name__,
+                                           resp3.get("decision")))
 
     passed = sum(1 for c in checks if c["ok"])
     return {"endpoint": base, "protocol": ALP_VERSION,

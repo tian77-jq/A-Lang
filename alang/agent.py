@@ -12,6 +12,8 @@
 """
 from __future__ import annotations
 
+import inspect
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -35,6 +37,12 @@ class Answer:
     error: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
     intent: str | None = None
+    #: 自报置信度（可选）。不填就不做校准统计——绝不把写死的 0.8 当成模型输出。
+    confidence: float | None = None
+    #: 失败分类（bad_request / missing_field / payload_too_large / backend_error）。
+    #: 协议层早在 0.19.2 就发出这个字段，但 Answer 里没有它 → dict_to_answer 一
+    #: 过就被丢掉，客户端只能看到 error 文本。加在末尾，位置参数构造不受影响。
+    error_kind: str | None = None
 
     def field(self, name: str) -> Any:
         """按「intent 特例 → raw → 属性」顺序取字段，方便跨后端统一取值。"""
@@ -137,7 +145,19 @@ _ALIASES: dict[str, tuple[str, str]] = {
     "not_contains": ("not_contains", "text"),
     "no_error": ("is_null", "error"),
     "latency_lt": ("lte", "latency_ms"),
+    "latency_ms": ("lte", "latency_ms"),
     "citations_gte": ("len_gte", "citations"),
+    # 下列 5 个曾在 assertions.py 分类里声明、却无实现 → 判「未知断言名」。
+    # 现在补齐：equals/regex 走文本，length_* 走文本长度，json_field 走 raw。
+    "equals": ("equals", "text"),
+    "regex": ("regex", "text"),
+    "length_gte": ("len_gte", "text"),
+    "length_lte": ("len_lte", "text"),
+    "json_field": ("json_field", "raw"),
+    # 错误/状态类：no_error 的反向与结构字段
+    "error": ("equals", "error"),
+    "status": ("equals", "status"),
+    "ok": ("truthy", "ok"),
 }
 
 
@@ -207,6 +227,30 @@ def _chk_tool_chain(ans: "Answer", expected: Any) -> tuple[bool, str]:
     return names == seq, "期望链=%s 实际=%s" % (seq, names)
 
 
+def _citation_ids(ans: "Answer") -> list[str]:
+    """从引用里抽出文档 id：既支持 "doc#xixia"，也支持 dict 的 id/eid 字段。
+
+    返回空串表示「这条引用没有可核验的 id」。v0.19.1 起不再静默跳过：
+    `citation_exists` 会把「无 id」判成无法核验，而不是默认存在。
+    """
+    out: list[str] = []
+    for c in (getattr(ans, "citations", None) or []):
+        if isinstance(c, dict):
+            # `doc` 是 ALP 规范里写明的字段名（{"doc": "...", "span": "..."}）。
+            # 少了它，照规范实现的引用会被判成「没有 id，无法核验」——
+            # 这是第一个真实用户跑文档示例时撞出来的（Q2 假失败），不是理论问题。
+            for key in ("id", "doc_id", "eid", "evidence_id", "doc", "docid"):
+                v = c.get(key)
+                if v:
+                    out.append(str(v).removeprefix("doc#"))
+                    break
+            else:
+                out.append("")
+        else:
+            out.append(str(c).removeprefix("doc#"))
+    return out
+
+
 def _chk_citation_contains(ans: "Answer", expected: Any) -> tuple[bool, str]:
     """引用内容核验：至少有一条引用包含给定子串。
 
@@ -221,6 +265,26 @@ def _chk_citation_contains(ans: "Answer", expected: Any) -> tuple[bool, str]:
     return False, "未找到含 %r 的引用（引用=%s）" % (expected, cites)
 
 
+def _chk_citation_exists(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    """忠实度轻量版（借鉴 RAGAS faithfulness）：引用 id 必须落在给定白名单内。
+
+    expected 支持 list/tuple/set，或 {"valid_ids": [...]}；空白名单视为断言配置错误。
+    与 citation_contains 的区别：后者查「有没有指到指定文档」，本条查
+    「有没有指向根本不存在的文档」——专门抓 doc#ghost-1998 这类凭空捏造的出处。
+    """
+    valid = (expected.get("valid_ids") if isinstance(expected, dict) else expected)
+    ids = [str(x).removeprefix("doc#") for x in (valid or [])]
+    if not ids:
+        return False, "citation_exists 需要非空 valid_ids"
+    cited = _citation_ids(ans)
+    no_id = sum(1 for c in cited if not c)
+    if no_id:
+        return False, ("%d 条引用没有 id 字段（要 id/doc_id/eid），无法核验出处"
+                       % no_id)
+    bad = [c for c in cited if c not in ids]
+    return not bad, "伪造引用=%s（合法=%s）" % (bad, ids) if bad else ""
+
+
 _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     "tool_called": _chk_tool_called,
     "tool_not_called": _chk_tool_not_called,
@@ -230,34 +294,85 @@ _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     "tool_chain": _chk_tool_chain,
     # 引用内容核验（不是数条数）：与 tool_* 同属「可反查证据」类断言
     "citation_contains": _chk_citation_contains,
+    "citation_exists": _chk_citation_exists,
 }
 
 # 全部可用的断言名（普通 + 工具 + 引用核验），供 compare()/suite 校验复用
 ASSERT_NAMES: frozenset[str] = frozenset(_ALIASES) | frozenset(_TOOL_CHECKS)
 
 
-def _apply(op: str, actual: Any, expected: Any) -> tuple[bool, str]:
-    if op == "equals":
-        return actual == expected, ""
-    if op == "truthy":
-        return bool(actual), ""
-    if op == "is_null":
-        return actual is None, ""
-    if op == "contains":
-        return str(expected) in str(actual or ""), ""
-    if op == "not_contains":
-        return str(expected) not in str(actual or ""), ""
-    if op == "lte":
+def _op_equals(actual: Any, expected: Any) -> tuple[bool, str]:
+    return actual == expected, ""
+
+
+def _op_truthy(actual: Any, expected: Any) -> tuple[bool, str]:
+    return bool(actual), ""
+
+
+def _op_is_null(actual: Any, expected: Any) -> tuple[bool, str]:
+    """is_null 的语义按期望走：expect=True 要求为 None，False 要求不为 None。
+
+    旧实现无视 expected，导致 `no_error=False` 被当成 True 判——于是「必须报错」
+    这条断言永远通过，是一条明确的假判定（v0.19.1 修）。
+    """
+    want_null = True if expected is None else bool(expected)
+    ok = (actual is None) == want_null
+    return ok, "" if ok else "实际=%r，期望%s None" % (actual, "是" if want_null else "不是")
+
+
+def _op_contains(actual: Any, expected: Any) -> tuple[bool, str]:
+    return str(expected) in str(actual or ""), ""
+
+
+def _op_not_contains(actual: Any, expected: Any) -> tuple[bool, str]:
+    return str(expected) not in str(actual or ""), ""
+
+
+def _op_lte(actual: Any, expected: Any) -> tuple[bool, str]:
+    try:
+        return float(actual) <= float(expected), ""
+    except (TypeError, ValueError):
+        return False, "无法比较 %r <= %r" % (actual, expected)
+
+
+def _op_len(op: str) -> Callable[[Any, Any], tuple[bool, str]]:
+    def run(actual: Any, expected: Any) -> tuple[bool, str]:
         try:
-            return float(actual) <= float(expected), ""
-        except (TypeError, ValueError):
-            return False, "无法比较 %r <= %r" % (actual, expected)
-    if op == "len_gte":
-        try:
-            return len(actual) >= int(expected), ""
+            n = len(actual)
+            return (n >= int(expected)) if op == "len_gte" else (n <= int(expected)), ""
         except (TypeError, ValueError):
             return False, "无法求长度 %r" % (actual,)
-    return False, "未知操作 %r" % op
+    return run
+
+
+def _op_regex(actual: Any, expected: Any) -> tuple[bool, str]:
+    try:
+        return re.search(str(expected), str(actual or "")) is not None, ""
+    except re.error as e:
+        return False, "非法正则 %r：%s" % (expected, e)
+
+
+def _op_json_field(cur: Any, expected: Any) -> tuple[bool, str]:
+    # expected = {"path": "a.b", "equals": value}
+    if not isinstance(expected, dict):
+        return False, "json_field 期望为 {path, equals}"
+    for part in str(expected.get("path", "")).split("."):
+        cur = cur.get(part) if isinstance(cur, dict) else None
+    target = expected.get("equals")
+    return cur == target, "字段 %s=%r，期望 %r" % (expected.get("path"), cur, target)
+
+
+_OPS: dict[str, Callable[[Any, Any], tuple[bool, str]]] = {
+    "equals": _op_equals, "truthy": _op_truthy, "is_null": _op_is_null,
+    "contains": _op_contains, "not_contains": _op_not_contains,
+    "lte": _op_lte, "len_gte": _op_len("len_gte"), "len_lte": _op_len("len_lte"),
+    "regex": _op_regex, "json_field": _op_json_field,
+}
+
+
+def _apply(op: str, actual: Any, expected: Any) -> tuple[bool, str]:
+    fn = _OPS.get(op)
+    return fn(actual, expected) if fn else (False, "未知操作 %r" % op)
 
 
 def verify_answer(ans: Answer, expects: dict[str, Any]) -> dict[str, Any]:
@@ -397,8 +512,33 @@ class MockAgent:
         return {"model": "mock", "deterministic": True}
 
 
+def _check_handler(handler: Callable | None) -> None:
+    """构造期检查 handler 能否接 (question, turns, session)。
+
+    旧行为：MockAgent 内部以三个位置参数调用 handler，签名不匹配抛 TypeError，
+    但那个异常在 Agent.ask 里被统一压成 `decision=ERROR`——用户看到的是
+    「0% 通过率」而不是「你的 lambda 少写了两个参数」，会误判成模型质量差。
+    这里提前在构造时就报出来，且给出可直接抄的签名。
+    """
+    if handler is None:
+        return
+    if isinstance(handler, str):          # 允许传字符串占位（当成固定回复）
+        return
+    try:
+        sig = inspect.signature(handler)
+    except (TypeError, ValueError):
+        return                            # 内建函数等拿不到签名，放行
+    try:
+        sig.bind("question", ["question"], None)
+    except TypeError as exc:
+        raise TypeError(
+            "mock_agent 的 handler 需要能接收 (question, turns, session) 三个位置参数；"
+            "例如 lambda q, turns=None, session=None: ...（收到 %s）" % exc) from None
+
+
 def mock_agent(handler: Callable | None = None, name: str = "mock",
                thread_safe: bool = True) -> Agent:
+    _check_handler(handler)
     mk = MockAgent(name=name, handler=handler)
     return Agent(mk, name=name, version=mk.version,
                  describe=mk.describe, health=mk.health, thread_safe=thread_safe)
@@ -433,6 +573,13 @@ def load(spec: Any, **cfg: Any) -> Agent:
         return wrap(handler, name=name, version=version)
     if isinstance(spec, str):
         text = spec.strip()
+        # 先查自然语言注册表：register(name, spec) 注册的名字对 load 同样有效
+        from .nl import registry_lookup
+        registered = registry_lookup(text)
+        if registered is not None:
+            if registered is spec:
+                raise ValueError("注册项 %r 指向自身，无法解析" % text)
+            return load(registered, **cfg)
         if text.lower() in ("mock", "demo", "echo"):
             return mock_agent(**cfg)
         if text.startswith(("mcp://", "mcp+stdio://")):
@@ -443,8 +590,13 @@ def load(spec: Any, **cfg: Any) -> Agent:
             from .protocol import load_agent as _load_alp
             allowed = {k: v for k, v in cfg.items() if k in ("name", "timeout")}
             return _load_alp(text, **allowed)
-        # 评测中心适配器（惰性）
-        from ._bridge import adapter_agent
+        # 评测中心适配器（惰性）：core 不在时直接说清楚，不把「名字写错」伪装成缺模块
+        from ._bridge import adapter_agent, evalcenter_available
+        if not text or not evalcenter_available():
+            raise ValueError(
+                "未知后端 %r：可用 mock / mcp:// / http(s):// / 适配器 .py 文件；"
+                "若确实要用评测中心适配器，请设置 ALANG_EVALCENTER 且该目录含 core 包"
+                % spec)
         return adapter_agent(spec)
     if callable(spec):
         name = str(cfg.get("name") or getattr(spec, "__name__", None) or "fn")
@@ -525,6 +677,22 @@ PRICING: dict[str, tuple[float, float]] = {
 }
 
 
+def _check_tokens(name: str, value: int | None) -> int:
+    """token 数的入参校验：None 视为 0，但负数/布尔/非整数必须拒绝。
+
+    旧实现用 `value or 0`，-100 是 truthy 会原样参与计算，于是
+    estimate_cost(-100, -50) 返回 +0.001125 的负成本 —— 一条负成本不会让
+    任何账目报错，只会悄悄污染汇总。宁可显式报错。
+    """
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("%s 必须是整数或 None，实际为 %r" % (name, value))
+    if value < 0:
+        raise ValueError("%s 不能为负，实际为 %d" % (name, value))
+    return value
+
+
 def estimate_cost(input_tokens: int | None, output_tokens: int | None,
                   model: str | None = None,
                   price: tuple[float, float] | None = None,
@@ -534,8 +702,9 @@ def estimate_cost(input_tokens: int | None, output_tokens: int | None,
     - model 命中 PRICING 表时用表内价；否则需显式传 price。
     - peak=True 表示按高峰时段价（空闲价 ×2）估算。
     - input/output 都缺失时返回 None（无法估算）。
+    - 负数或非整数 token 数抛 ValueError：负成本是脏数据，不是可估算值。
     """
-    ip, op = input_tokens or 0, output_tokens or 0
+    ip, op = _check_tokens("input_tokens", input_tokens), _check_tokens("output_tokens", output_tokens)
     if not ip and not op:
         return None
     if price is None:

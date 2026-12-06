@@ -88,6 +88,10 @@ class LeaderRow:
     quality_claimed: bool = False
     rank: int = 0
     notes: list[str] = field(default_factory=list)
+    #: 一致性：逐题断言结果全稳=1.0；抖动题占比越高越低（需 repeat>1 才有值）
+    consistency: float | None = None
+    #: 校准报告（仅在智能体自报 confidence 时才有）：accuracy/ece/confidence_gap
+    trust: dict[str, Any] | None = None
 
     @property
     def pass_rate(self) -> float:
@@ -124,7 +128,7 @@ class LeaderRow:
         return self._pct(0.95)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"rank": self.rank, "name": self.name, "version": self.version,
+        out = {"rank": self.rank, "name": self.name, "version": self.version,
                 "capabilities": self.capabilities, "score": self.score,
                 "score_raw": self.score_raw, "score_cap": self.score_cap,
                 "assertion_tier": self.assertion_tier,
@@ -135,6 +139,12 @@ class LeaderRow:
                 "total": self.total, "passed": self.passed, "errors": self.errors,
                 "total_tokens": self.total_tokens, "cost": self.cost,
                 "asserted": self.asserted, "notes": self.notes}
+        # 新指标只在真实采集到时出现，旧榜的键集合保持不变
+        if self.consistency is not None:
+            out["consistency"] = self.consistency
+        if self.trust is not None:
+            out["trust"] = self.trust
+        return out
 
 
 def _score(pass_rate: float, lat_score: float, error_rate: float, asserted: bool) -> float:
@@ -160,7 +170,8 @@ class Leaderboard:
     def __init__(self, questions: Iterable[str] | None = None, *,
                  expect: dict[str, Any] | None = None,
                  qps: float = 20.0, duration: float | None = 3.0,
-                 concurrency: int = 1, warmup: int = 1) -> None:
+                 concurrency: int = 1, warmup: int = 1,
+                 repeat: int = 1) -> None:
         # 注意：不能用 `questions or DEFAULT_QUESTIONS`——空列表是 falsy，会被静默换成默认题集
         self.questions = [str(q) for q in
                           (DEFAULT_QUESTIONS if questions is None else questions)]
@@ -175,6 +186,9 @@ class Leaderboard:
         self.duration = duration
         self.concurrency = int(concurrency)
         self.warmup = int(warmup)
+        if repeat < 1:
+            raise ValueError("repeat 必须 >= 1")
+        self.repeat = int(repeat)
 
         self._agents: list[tuple[str, Any, list[str]]] = []
         self.rows: list[LeaderRow] = []
@@ -204,6 +218,32 @@ class Leaderboard:
         agent = load(target, **({"name": name} if name else {}))
         return agent, caps
 
+    def _attach_trust(self, row: LeaderRow, reps: list[Any]) -> None:
+        """挂上一致性与校准两个新指标；取不到真实数据时保持 None。
+
+        一致性口径与 suite._merge_attempts 的 flaky 一致：同一题多次结果
+        （True/False）出现分歧即为不稳定；consistency = 1 - 抖动题占比。
+        校准直接复用 bench.trust_report 的 ECE，不重写公式。
+        """
+        if self.repeat > 1 and self.expect:
+            first = list(reps[0].pass_flags)
+            n = min(len(first), *(len(r.pass_flags) for r in reps))
+            if n:
+                unstable = sum(
+                    1 for i in range(n)
+                    if len({bool(r.pass_flags[i]) for r in reps}) > 1
+                )
+                row.consistency = round(1.0 - unstable / n, 4)
+        confs = [c for r in reps for c in r.confidences]
+        flags = [bool(f) for r in reps for f in r.pass_flags]
+        # 只有「每题都自报置信度」才做校准：把「通过断言」当正类，
+        # 置信度应当预测自己会通过；accuracy 即通过率，ECE 衡量两者落差。
+        if confs and self.expect and len(flags) == len(confs):
+            from .bench import trust_report
+            row.trust = trust_report(
+                predictions=["1" if f else "0" for f in flags],
+                labels=["1"] * len(flags), confidences=confs)
+
     # ---- 跑分 ----
     def run(self, *, quiet: bool = True) -> "Leaderboard":
         """对每个参赛者跑同一套题（同一限速），算分并排名。"""
@@ -214,9 +254,10 @@ class Leaderboard:
         self.started_at = time.strftime("%Y-%m-%d %H:%M:%S")
         rows: list[LeaderRow] = []
         for label, agent, caps in self._agents:
-            rep = press(agent, self.questions, qps=self.qps, duration=self.duration,
-                        concurrency=self.concurrency, expect=self.expect,
-                        warmup=self.warmup)
+            reps = [press(agent, self.questions, qps=self.qps, duration=self.duration,
+                          concurrency=self.concurrency, expect=self.expect,
+                          warmup=self.warmup) for _ in range(self.repeat)]
+            rep = reps[0]  # 分数/延迟仍取首轮，保证 repeat=1 时行为完全一致
             row = LeaderRow(name=label, version=getattr(agent, "version", "0.0.0"),
                             capabilities=caps, total=rep.total, passed=rep.passed,
                             errors=rep.errors, latencies_ms=list(rep.latencies_ms),
@@ -224,6 +265,7 @@ class Leaderboard:
                             input_tokens=rep.total_input_tokens,
                             output_tokens=rep.total_output_tokens,
                             cost=rep.total_cost, notes=list(rep.notes))
+            self._attach_trust(row, reps)
             rows.append(row)
             if not quiet:
                 print("  · %-24s qps=%.2f p95=%.1fms err=%.1f%%"

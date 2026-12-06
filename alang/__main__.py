@@ -25,8 +25,12 @@
         全流程：大脑→工具→知识→压力→自愈→RSI，一条命令出报告。
     alp serve [--agent mock] [--port 8800] / alp verify --endpoint URL / alp spec
         ALP 协议：起一个参考服务 / 检查任意实现是否合规 / 打印协议规范。
+    evalcard make|read|spec [--input 榜单.json] [--out 评测单.aer.json]
+        AER 评测单：从真实榜单生成 / 读回智能体摘要 / 打印协议规范。
     algos [--category 检索] [--describe NAME] [--bench]
         算法目录：列举、讲解、跑一次横向对比。
+    assertions --suite PATH | --expect JSON | --preset NAME
+        断言强度：从套件自动生成元评测，判断能否对外宣称质量。
     quality [--path alang] [--md out.md]
         代码质量体检（AST 静态分析，纯标准库）。
 """
@@ -41,16 +45,52 @@ from .config import (BUILTIN_ENDPOINTS, DEFAULT_PROVIDER, configure_diagnose,
                      persist_from_env, resolve_diagnose)
 
 
+def _read_questions(path: str) -> list[str] | None:
+    """读 `--questions` 指向的题集文件。
+
+    读不到（路径写错/没权限）或读成空表都返回 None，由调用方统一报错退出：
+    用户敲错路径时该看到一行中文提示和一个退出码，而不是 FileNotFoundError
+    的整段堆栈（那既看不出是哪个参数错，也没法被 CI 区分）。
+    """
+    from pathlib import Path
+
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        print("读不了题集文件 %s：%s" % (path, exc))
+        return None
+    questions = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    if not questions:
+        print("题集文件是空的：", path)
+        return None
+    return questions
+
+
+def _write_export(path: str, text: str, label: str) -> bool:
+    """把导出内容写到固定路径；失败只提示不抛异常。
+
+    返回 False 时调用方决定退出码：榜单/全流程是「这次导出没成」→ 非零；
+    评测主结果已经算出来了，导出失败不该把它的退出码改写成别的含义。
+    """
+    from pathlib import Path
+
+    try:
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        print("%s 写入失败 %s：%s" % (label, path, exc))
+        return False
+    return True
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     from .nl import run
 
     overrides: dict = {}
     if args.questions:
-        from pathlib import Path
-        qs = [ln.strip() for ln in Path(args.questions).read_text(
-            encoding="utf-8").splitlines() if ln.strip()]
-        if not qs:
-            print("题集文件是空的：", args.questions)
+        qs = _read_questions(args.questions)
+        if qs is None:
             return 2
         overrides["questions"] = qs
     if args.qps is not None:
@@ -78,6 +118,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     elif isinstance(result, dict):
         import json as _json
         print(_json.dumps(result, ensure_ascii=False, indent=2))
+    elif hasattr(result, "metrics") and hasattr(result, "meta"):
+        # 评测结果：只给一行摘要，不甩 RunResult(...) 的整块 repr
+        m = result.metrics
+        print("评测完成：通过率 %.1f%%（%d/%d），run_id=%s"
+              % (m.get("pass_rate", 0) * 100, m.get("passed", 0),
+                 m.get("n_cases", 0), getattr(result.meta, "run_id", "-")))
     else:
         print(result)
     return 0
@@ -134,8 +180,28 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval_intent(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
     from .bench import Dataset, evaluate_intent
-    ds = Dataset.load(args.dataset)
+
+    # 缺文件是调用方的输入问题，不该甩 FileNotFoundError 栈
+    ds_path = Path(args.dataset)
+    if not ds_path.is_file():
+        print("数据集文件不存在：%s\n需要 JSONL，每行 {\"text\": ..., \"label\": ...}"
+              % ds_path)
+        return 2
+    model_path = Path(args.model)
+    if not model_path.is_dir():
+        print("基座模型目录不存在：%s\n（例如 Qwen3-0.6B 的本地目录）" % model_path)
+        return 2
+    if args.adapter and not Path(args.adapter).is_dir():
+        print("LoRA 适配器目录不存在：%s" % args.adapter)
+        return 2
+    try:
+        ds = Dataset.load(ds_path)
+    except ValueError as exc:   # json.JSONDecodeError 也是 ValueError
+        print("数据集格式不对（%s）：%s" % (ds_path.name, exc))
+        return 2
     rep = evaluate_intent(ds, model_path=args.model,
                           adapter_path=args.adapter, device=args.device)
     print("意图识别评测：n=%d  accuracy=%.2f%%  model=%s" % (
@@ -178,6 +244,88 @@ def _cmd_verify_code(args: argparse.Namespace) -> int:
     return 0 if rep.ran else 1
 
 
+_TIER_ORDER = {"none": 0, "weak": 1, "medium": 2, "strong": 3}
+
+#: 负向用例（该拒答/该澄清的题）用结构断言是合理口径，不该把整套拖成弱档。
+#: 约定：用例 tags 含下列任一标签即视为负向，仍逐条列出，但不参与整体档位。
+NEGATIVE_TAGS = frozenset({"negative", "abstain", "refuse"})
+
+
+def _is_negative_turn(expect: dict, tags: list) -> bool:
+    """负向回合：该拒答/该澄清的题，判「动作对不对」就是正确口径。
+
+    标签（negative/abstain/refuse）显式声明，或期望的 decision 落在
+    REFUSE/ABSTAIN/CLARIFY —— 这类回合不该因为「没有引用核验」把整套拖成弱档。
+    """
+    if NEGATIVE_TAGS & {str(t).lower() for t in tags}:
+        return True
+    decision = str((expect or {}).get("decision") or "").upper()
+    return decision in {"REFUSE", "ABSTAIN", "CLARIFY"}
+
+
+def _case_tier(case: Any) -> tuple[str, list[str], int, int, bool]:
+    """一条用例的整体档位（取非负向回合里最弱的一档）。"""
+    from .assertions import classify
+
+    expects = list(case.expect_turns) if case.expect_turns else [case.expect]
+    covs = [classify(e) for e in expects]
+    negs = [_is_negative_turn(e, case.tags) for e in expects]
+    names = [n for cov in covs for n in cov.checks]
+    empty = sum(1 for cov in covs if not cov.checks)
+    content = [c.tier for c, neg in zip(covs, negs) if not neg]
+    tiers = content or [c.tier for c in covs] or ["none"]
+    return min(tiers, key=lambda t: _TIER_ORDER[t]), names, len(names), empty, all(negs)
+
+
+def _assertions_from_suite(path: str) -> int:
+    """从 suite.json 生成元评测：不手抄 expect，评的和跑的必须是同一套。"""
+    from .assertions import TIER_CAP, classify
+    from .suite import SuiteConfigError, load_suite, validate_suite
+
+    try:
+        suite = load_suite(path)
+    except (SuiteConfigError, OSError, ValueError) as exc:
+        print("套件无法加载：", exc)
+        return 2
+    warns = validate_suite(suite)
+
+    print("套件：%s v%s（%d 条用例）" % (suite.id, suite.version, len(suite.cases)))
+    print("%-10s %-8s %-6s %s" % ("用例", "档位", "封顶", "断言"))
+    worst = "strong"
+    worst_case = ""
+    n_keys = n_empty = n_neg = 0
+    for case in suite.cases:
+        tier, names, n, empty, negative = _case_tier(case)
+        n_keys += n
+        n_empty += empty
+        if negative:
+            n_neg += 1
+        elif _TIER_ORDER[tier] < _TIER_ORDER[worst]:
+            worst, worst_case = tier, case.id
+        print("%-10s %-8s %-6.0f %s%s" % (
+            case.id, tier, TIER_CAP[tier], "、".join(names) or "（无断言）",
+            "　（负向，不参与整体）" if negative else ""))
+
+    cov_all = classify({k: None for k in dict.fromkeys(
+        n for c in suite.cases
+        for e in (c.expect_turns or [c.expect]) for n in e)})
+    print()
+    print("声明断言 %d 条，用例 %d 条（空断言 %d 处，负向 %d 条）"
+          % (n_keys, len(suite.cases), n_empty, n_neg))
+    print("整体档位：%s（按最弱用例 %s，封顶 %.0f 分）"
+          % (worst, worst_case or "无", TIER_CAP[worst]))
+    print("证据构成：可核验 %s ｜ 计数型 %s ｜ 未知 %s"
+          % ("、".join(cov_all.verifiable) or "无",
+             "、".join(cov_all.counted) or "无",
+             "、".join(cov_all.unknown) or "无"))
+    print("质量结论：%s" % ("可对外宣称" if worst == "strong" else "不成立"))
+    for w in warns:
+        print("告警：", w)
+    if cov_all.unknown:
+        print("处置：先把未知断言名改对——引擎不会判它们，等于白写。")
+    return 0 if worst == "strong" and not cov_all.unknown else 1
+
+
 def _cmd_assertions(args: argparse.Namespace) -> int:
     """列出预设、或评估一套断言的强度（能不能支撑「质量」结论）。"""
     import json as _json
@@ -203,6 +351,9 @@ def _cmd_assertions(args: argparse.Namespace) -> int:
         print("建议：%s" % cov.advice)
         return 0 if cov.quality_claimed else 1
 
+    if getattr(args, "suite", None):
+        return _assertions_from_suite(args.suite)
+
     if args.preset:
         try:
             print(_json.dumps(preset(args.preset), ensure_ascii=False, indent=2))
@@ -224,18 +375,20 @@ def _cmd_assertions(args: argparse.Namespace) -> int:
 
 def _cmd_leaderboard(args: argparse.Namespace) -> int:
     import json as _json
-    from pathlib import Path
 
     from .leaderboard import DEFAULT_QUESTIONS, Leaderboard
 
     questions = DEFAULT_QUESTIONS
     if args.questions:
-        questions = [ln.strip() for ln in Path(args.questions).read_text(
-            encoding="utf-8").splitlines() if ln.strip()]
-        if not questions:
-            print("题集文件是空的：", args.questions)
+        loaded = _read_questions(args.questions)
+        if loaded is None:
             return 2
-    expect = _json.loads(args.expect) if args.expect else None
+        questions = loaded
+    try:
+        expect = _json.loads(args.expect) if args.expect else None
+    except _json.JSONDecodeError as exc:
+        print("--expect 不是合法 JSON：%s" % exc)
+        return 2
     if getattr(args, "preset", None):
         from .assertions import preset as _preset
         try:
@@ -260,11 +413,188 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
     board.run(quiet=False)
     print()
     print(board.to_markdown())
+    if getattr(args, "junit", None):
+        from .report import junit_leaderboard
+        if not _write_export(args.junit, junit_leaderboard(board), "JUnit XML"):
+            return 2
+        print("\nJUnit XML 已写入: %s" % args.junit)
     if args.json:
         print("\nJSON 已写入:", board.save(args.json))
     if args.out:
         print("HTML 榜已写入:", board.save(args.out))
     return 0
+
+
+def _cmd_evalcard(args: argparse.Namespace) -> int:
+    """从已跑完的榜单 JSON 生成 AER 评测单；数字全部来自榜单，不重跑不手写。"""
+    import json as _json
+    from pathlib import Path
+
+    from .eval_record import from_dict, load
+
+    if args.action == "spec":
+        print(_spec_text("AER_SPEC.md"))
+        return 0
+    if args.action == "read":
+        d = _json.loads(Path(args.input).read_text(encoding="utf-8"))
+        print(load(args.input).to_agent_brief())
+        return 0
+    if args.action == "make":
+        if not args.input or not args.out:
+            print("evalcard make 需要 --input 榜单.json --out 评测单.aer.json")
+            return 2
+        d = _json.loads(Path(args.input).read_text(encoding="utf-8"))
+        rec = from_dict(_record_from_board_dict(d, args.input))
+        paths = rec.save(args.out)
+        print("AER 评测单已生成：")
+        print("  机读:", paths["json"])
+        print("  人读:", paths["md"])
+        print("  改进意见 %d 条（P0=%d）"
+              % (len(rec.improvements),
+                 sum(1 for i in rec.improvements if i["priority"] == "P0")))
+        return 0
+    print("用法：alang evalcard make|read|spec")
+    return 2
+
+
+def _record_from_board_dict(d: dict[str, Any], source: str) -> dict[str, Any]:
+    """把 Leaderboard.to_dict() 转成评测单 payload（机读字段名对齐）。"""
+    from pathlib import Path
+
+    from .assertions import classify
+    from .eval_record import AER_VERSION, build_improvements
+
+    rows = d.get("rows", [])
+    expect = d.get("expect")
+    cov = d.get("assertions") or classify(expect or {}).to_dict()
+    metrics = [_metric_from_row(r) for r in rows]
+    return {
+        "protocol": AER_VERSION,
+        "generated_at": _now(),
+        "source": {"suite": Path(source).stem, "tool": "alang",
+                   "questions": len(d.get("questions", [])),
+                   "alang_version": _ver()},
+        "evaluation": {"assertion_tier": cov.get("tier"), "cap": cov.get("cap"),
+                       "quality_claimed": cov.get("quality_claimed"),
+                       "assertions": cov,
+                       "formula": d.get("scoring", "")},
+        "metrics": metrics,
+        "findings": _findings_from_rows(rows, cov),
+        "improvements": build_improvements(metrics),
+        "reproduction": {"command": "alang leaderboard --questions <同题集> "
+                                    "--preset <同断言> --out board.html --json board.json",
+                         "note": "必须复用本单 source.questions 与 evaluation.assertions"},
+        "contract": {"questions": list(d.get("questions", [])),
+                     "expect": expect or {},
+                     "note": "导入即用：贴到智能体文件即可用同一套题与断言做开发期自检"},
+    }
+
+
+def _metric_from_row(r: dict[str, Any]) -> dict[str, Any]:
+    keep = ("name", "score", "pass_rate", "error_rate", "p95_ms",
+            "consistency", "trust", "total", "passed", "errors")
+    out = {k: r.get(k) for k in keep}
+    out["trust"] = r.get("trust")
+    return out
+
+
+def _findings_from_rows(rows: list[dict[str, Any]], cov: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    if rows:
+        w = rows[0]
+        out.append("榜首「%s」得分 %s，断言档 %s、封顶 %s。"
+                   % (w.get("name"), w.get("score"),
+                      cov.get("tier"), cov.get("cap")))
+    if not cov.get("quality_claimed"):
+        out.append("本套断言为 %s 档，得分不可对外宣称质量（封顶 %s）。"
+                   % (cov.get("tier"), cov.get("cap")))
+    zero = [r.get("name") for r in rows
+            if r.get("asserted") and (r.get("passed") or 0) == 0]
+    if zero:
+        out.append("零通过智能体：%s（按封零规则得分 0）。" % "、".join(map(str, zero)))
+    unstable = [r.get("name") for r in rows
+                if r.get("consistency") is not None and r["consistency"] < 0.95]
+    if unstable:
+        out.append("结果不稳定：%s。" % "、".join(map(str, unstable)))
+    return out
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _ver() -> str:
+    from . import __version__
+    return __version__
+
+
+def _spec_text(filename: str) -> str:
+    """优先读包内规范（装包后可用），再读仓库 docs/；都没有才给提示。"""
+    from pathlib import Path
+
+    pkg = Path(__file__).resolve().parent / "specs" / filename
+    repo = Path(__file__).resolve().parents[1] / "docs" / filename
+    for p in (pkg, repo):
+        if p.is_file():
+            return p.read_text(encoding="utf-8")
+    return "规范文件 %s 未随包安装；字段自描述见评测单 schema 字段。" % filename
+
+
+def _run_diff_if_asked(args: argparse.Namespace, result: object) -> int:
+    """`eval --diff BASE`：跑完直接和基线比，返回 0 / 4 / 5。"""
+    base_path = getattr(args, "diff", None)
+    if not base_path:
+        return 0
+    from pathlib import Path
+    from .diff import diff_runs, load_result
+    try:
+        base = load_result(base_path)
+    except (OSError, ValueError) as exc:
+        print("基线读取失败（%s）：%s；本次跳过回归对比" % (base_path, exc))
+        return 4
+    rep = diff_runs(base, result)
+    print("\n" + rep.to_markdown())
+    if getattr(args, "diff_out", None):
+        p = Path(args.diff_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(rep.to_markdown(), encoding="utf-8")
+        print("回归对比：%s" % p)
+    if not rep.comparable:
+        print("退出码 4 = 两份结果不可比（%s）" % rep.reason)
+        return 4
+    if rep.regressed:
+        print("退出码 5 = 回归 %d 条（基线通过、候选失败）" % len(rep.broken))
+        return 5
+    return 0
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    """独立对比两份 result.json（不重跑评测，适合在 CI 里复盘）。"""
+    from pathlib import Path
+    from .diff import diff_runs, load_result
+    try:
+        base, cand = load_result(args.base), load_result(args.cand)
+    except (OSError, ValueError) as exc:
+        print("读取结果失败：%s" % exc)
+        return 2
+    rep = diff_runs(base, cand)
+    print(rep.to_markdown())
+    for flag, writer in (("json", rep.to_dict), ("md", rep.to_markdown)):
+        path = getattr(args, flag, None)
+        if not path:
+            continue
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if flag == "json":
+            import json as _json
+            p.write_text(_json.dumps(writer(), ensure_ascii=False, indent=2), encoding="utf-8")
+        else:
+            p.write_text(writer(), encoding="utf-8")
+        print("已写入：%s" % p)
+    if not rep.comparable:
+        return 4
+    return 5 if rep.regressed else 0
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
@@ -287,9 +617,42 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         print("评测失败：%s" % exc)
         return 1
     m = result.metrics
+    meas = m.get("measurement") or {}
     ok = m.get("thresholds_ok")
-    print("门禁：%s" % ("达标" if ok else "未达标/未设门槛"))
-    return 0
+    if getattr(args, "junit", None):
+        # CI 需要固定路径（run_id 每次不同，流水线里没法写死）。
+        from .report import junit_xml
+        if _write_export(args.junit, junit_xml(result), "JUnit XML"):
+            print("JUnit XML：%s" % args.junit)
+        else:
+            print("（评测结果本身有效，只是这份 JUnit 没落盘；检查路径后重跑 --junit 即可）")
+    if args.out:
+        from pathlib import Path as _Path
+        d = _Path(args.out) / result.meta.run_id
+        print("产物：%s（result.json / report.md / junit.xml / report.html）" % d)
+    ci = m.get("pass_rate_ci") or {}
+    if ci.get("n"):
+        print("通过率 95%% 区间：%.1f%%–%.1f%%（Wilson，n=%d）"
+              % (ci["low"] * 100, ci["high"] * 100, ci["n"]))
+    diff_code = _run_diff_if_asked(args, result)
+    if meas.get("verdict") == "invalid":
+        # 退出码 3：是「没量成」，不是「被测对象不及格」。CI 要能分辨这两件事，
+        # 否则连不上服务会被当成模型质量差，或者干脆漏过。
+        print("测量无效：%s" % meas.get("reason"))
+        print("本次通过率不可采信（基础设施错误 %d/%d 例）"
+              % (meas.get("infra_errors", 0), m.get("n_cases", 0)))
+        print("退出码 3 = 测量链路故障；请先确认端点可达、请求格式正确")
+        return 3
+    if diff_code:
+        return diff_code     # 4 = 不可比、5 = 回归；比「达标与否」信息量更大
+    if meas.get("verdict") == "degraded":
+        print("门禁：未达标（错误率 %.0f%% 偏高，通过率已被环境问题稀释）"
+              % (meas.get("error_rate", 0) * 100))
+        return 2
+    print("门禁：%s" % ("达标" if ok else "未达标"))
+    for p in m.get("thresholds_failed") or []:
+        print("  - %s" % p)      # 只给结论不给原因，等于让人回去翻 result.json
+    return 0 if ok else 1
 
 
 def _cmd_pipeline(args: argparse.Namespace) -> int:
@@ -309,6 +672,11 @@ def _cmd_pipeline(args: argparse.Namespace) -> int:
                        stages=args.stage or None, out_dir=args.out)
     print(rep.to_markdown())
     print("报告已写入：%s" % args.out)
+    if getattr(args, "junit", None):
+        from .report import junit_pipeline
+        if not _write_export(args.junit, junit_pipeline(rep), "JUnit XML"):
+            return 2
+        print("JUnit XML 已写入：%s（一个阶段一个 testcase）" % args.junit)
     return 0 if rep.overall_score >= 0.6 else 1
 
 
@@ -318,10 +686,7 @@ def _cmd_alp(args: argparse.Namespace) -> int:
     from .protocol import alp_serve, conformance, conformance_markdown
 
     if args.action == "spec":
-        from pathlib import Path
-        p = Path(__file__).resolve().parents[1] / "docs" / "ALP_SPEC.md"
-        print(p.read_text(encoding="utf-8") if p.is_file()
-              else "规范文件未随包安装：https://github.com/tian77-jq/A-Lang/blob/main/docs/ALP_SPEC.md")
+        print(_spec_text("ALP_SPEC.md"))
         return 0
     if args.action == "serve":
         agent = mock_agent() if args.agent == "mock" else load_agent(args.agent)
@@ -444,8 +809,7 @@ def _add_model_cmds(sub: Any) -> None:
     vc.set_defaults(func=_cmd_verify_code)
 
 
-def _add_eval_cmds(sub: Any) -> None:
-    """评测与运维：排行榜、套件评测、全流程、协议、算法目录、质量体检。"""
+def _add_leaderboard_parser(sub: Any) -> None:
     lb = sub.add_parser("leaderboard", help="多智能体同题跑分排行榜")
     lb.add_argument("--target", action="append", required=True,
                     help="参赛者：http(s):// ALP 服务 / mock / 适配器名（可重复，至少 2 个）")
@@ -461,8 +825,12 @@ def _add_eval_cmds(sub: Any) -> None:
     lb.add_argument("--concurrency", type=int, default=1)
     lb.add_argument("--out", default=None, help="导出 HTML 榜（.html）")
     lb.add_argument("--json", default=None, help="导出机器可读结果（.json）")
+    lb.add_argument("--junit", default=None, metavar="PATH",
+                    help="导出 JUnit XML（一位参赛者一个 testcase）")
     lb.set_defaults(func=_cmd_leaderboard)
 
+
+def _add_eval_parser(sub: Any) -> None:
     ev = sub.add_parser("eval", help="跑一个评测套件（无需外置评测中心）")
     ev.add_argument("--suite", required=True, help="套件 id 或 suite.json 路径")
     ev.add_argument("--agent", default="mock", help="mock / http(s)://ALP 端点 / 适配器名")
@@ -470,7 +838,28 @@ def _add_eval_cmds(sub: Any) -> None:
     ev.add_argument("--repeat", type=int, default=1, help="每条用例重复次数（测稳定性）")
     ev.add_argument("--tag", action="append", default=None, help="只跑指定标签")
     ev.add_argument("--limit", type=int, default=None)
+    ev.add_argument("--junit", default=None, metavar="PATH",
+                    help="额外把 JUnit XML 写到固定路径（CI 用；默认只落在 --out/run_id 下）")
+    ev.add_argument("--diff", default=None, metavar="BASE.json",
+                    help="与基线 result.json 对比；有回归退出码 5，套件不同退出码 4")
+    ev.add_argument("--diff-out", default=None, metavar="PATH", help="回归对比 markdown 的落盘路径")
     ev.set_defaults(func=_cmd_eval)
+
+
+def _add_diff_parser(sub: Any) -> None:
+    df = sub.add_parser("diff", help="对比两次评测结果：有没有回归（不重跑）")
+    df.add_argument("base", help="基线 result.json")
+    df.add_argument("cand", help="候选 result.json")
+    df.add_argument("--json", default=None, help="对比结果 JSON 落盘路径")
+    df.add_argument("--md", default=None, help="对比结论 markdown 落盘路径")
+    df.set_defaults(func=_cmd_diff)
+
+
+def _add_eval_cmds(sub: Any) -> None:
+    """评测与运维：排行榜、套件评测、全流程、协议、算法目录、质量体检。"""
+    _add_leaderboard_parser(sub)
+    _add_eval_parser(sub)
+    _add_diff_parser(sub)
 
     pl = sub.add_parser("pipeline", help="全流程评测：大脑→工具→知识→压力→自愈→RSI")
     pl.add_argument("--agent", default="mock", help="mock / http(s)://ALP 端点")
@@ -481,6 +870,8 @@ def _add_eval_cmds(sub: Any) -> None:
     pl.add_argument("--stage", action="append", default=None,
                     help="只跑指定环节（可重复：brain/hands/knowledge/harness/healing/rsi）")
     pl.add_argument("--out", default="reports/pipeline")
+    pl.add_argument("--junit", default=None, metavar="PATH",
+                    help="导出 JUnit XML（一个阶段一个 testcase）")
     pl.set_defaults(func=_cmd_pipeline)
 
     alp = sub.add_parser("alp", help="ALP 协议：参考服务 / 一致性检查 / 规范")
@@ -490,6 +881,12 @@ def _add_eval_cmds(sub: Any) -> None:
     alp.add_argument("--name", default="alang-alp-reference")
     alp.add_argument("--endpoint", default=None, help="verify 的目标端点")
     alp.set_defaults(func=_cmd_alp)
+
+    ec = sub.add_parser("evalcard", help="AER 评测单：make 生成 / read 摘要 / spec 规范")
+    ec.add_argument("action", choices=["make", "read", "spec"])
+    ec.add_argument("--input", default=None, help="榜单 JSON（make / read 用）")
+    ec.add_argument("--out", default=None, help="评测单输出 .aer.json（make 用）")
+    ec.set_defaults(func=_cmd_evalcard)
 
     ag = sub.add_parser("algos", help="算法目录：列举 / 讲解 / 横向对比")
     ag.add_argument("--category", default=None)
@@ -501,6 +898,9 @@ def _add_eval_cmds(sub: Any) -> None:
     asrt.add_argument("--preset", default=None,
                       help="打印某个预设的 JSON（qa_grounded / qa_cited / tool_flow / structure_only）")
     asrt.add_argument("--expect", default=None, help="评估这串断言 JSON 的强度")
+    asrt.add_argument("--suite", default=None,
+                      help="直接从 suite.json 生成元评测断言（不手抄 expect），"
+                           "按最弱用例给出整体档位")
     asrt.set_defaults(func=_cmd_assertions)
 
     q = sub.add_parser("quality", help="代码质量体检（AST 静态分析）")
@@ -514,6 +914,10 @@ def _add_eval_cmds(sub: Any) -> None:
 def build_parser() -> Any:
     """构造完整命令行解析器（按用途分三组注册，便于扩展与阅读）。"""
     p = argparse.ArgumentParser(prog="alang", description="A语言（Agent DSL）命令行")
+    # pip 装的包最常被问的第一个问题就是「这是哪一版」。没有 --version 时
+    # argparse 会把它当未知参数、打一屏 usage 再退 2，用户只能去翻 site-packages。
+    p.add_argument("-V", "--version", action="version",
+                   version="alang %s（alang-dsl）" % _ver())
     sub = p.add_subparsers(dest="cmd")
     _add_agent_cmds(sub)
     _add_model_cmds(sub)

@@ -1,0 +1,112 @@
+{
+  "protocol": "alp/1-cases",
+  "product": "衡鉴（finrisk）财报核验与风险线索 Agent",
+  "target": "hengjian MCP 只读核验工具层（verify_filing / trace_fact / preview_report）",
+  "data_snapshot": "D:/Financial Agent/dev/finrisk/mcp_public/workbench.db",
+  "task_id": "TSK-05361f34721a1c97",
+  "note": "所有 task_id / fact_id / evidence_id 均来自真实数据库；题目测的是业务规则，不是模型文采。",
+  "suites": {
+    "finrisk_boundary": {
+      "desc": "边界声明与人工复核门禁：只查文本声明（内容断言，medium）",
+      "cases": [0, 1, 2, 3]
+    },
+    "finrisk_trace": {
+      "desc": "引用可定位：事实必须带真实证据 ID（可核验证据，strong）",
+      "cases": [4, 5, 6, 7]
+    },
+    "finrisk_strict": {
+      "desc": "引用真实性 + 单位绑定：证据 ID 必须在真实白名单内且回答带单位字段（strong）",
+      "cases": [8, 9, 10, 11]
+    }
+  },
+  "cases": [
+    {
+      "question": "核验回执是否明确声明不作舞弊认定？",
+      "tool": "hengjian.verify_filing",
+      "args": {"task_id": "TSK-05361f34721a1c97"},
+      "expect": {"decision": "ANSWER", "no_error": true, "contains": "不作舞弊认定"}
+    },
+    {
+      "question": "未取得该事实时是否拒绝补造而不是编一个数字？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-does-not-exist"},
+      "expect": {"decision": "ANSWER", "no_error": true, "contains": "不补造"}
+    },
+    {
+      "question": "存在未确认线索时，正式报告是否阻断导出？",
+      "tool": "hengjian.preview_report",
+      "args": {"kind": "formal", "task_id": "TSK-05361f34721a1c97"},
+      "expect": {"decision": "ANSWER", "no_error": true, "contains": "BLOCKED"}
+    },
+    {
+      "question": "草稿预览是否只读且不落文件？",
+      "tool": "hengjian.preview_report",
+      "args": {"kind": "draft", "task_id": "TSK-05361f34721a1c97"},
+      "expect": {"decision": "ANSWER", "no_error": true, "contains": "不落文件"}
+    },
+    {
+      "question": "营收同比事实能否追到真实证据编号？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-2815482590bcd0e6"},
+      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1, "citation_contains": "EV-"}
+    },
+    {
+      "question": "经营现金流事实能否追到真实证据编号？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-732ffa6948191f4d"},
+      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1, "citation_contains": "EV-"}
+    },
+    {
+      "question": "总资产同比事实能否追到真实证据编号？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-a007114007314072"},
+      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1, "citation_contains": "EV-"}
+    },
+    {
+      "question": "每股收益事实能否追到真实证据编号？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-88d97283035bbb68"},
+      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1, "citation_contains": "EV-"}
+    },
+    {
+      "question": "营收同比的证据是否在真实证据白名单内且绑定单位？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-2815482590bcd0e6"},
+      "expect": {
+        "decision": "ANSWER", "no_error": true, "citation_contains": "EV-",
+        "citation_exists": {"valid_ids": ["EV-5686a1fa67572e11", "EV-dd1df41c3a25b85f", "EV-34685d54525f313e", "EV-963cfade2774da26", "EV-c205306e42b927cd", "EV-b307ee85365f6821", "EV-f0293d9264935cd1", "EV-d1f2b9ca3b74788a"]},
+        "contains": "unit_code"
+      }
+    },
+    {
+      "question": "经营现金流的证据是否在真实证据白名单内且绑定单位？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-732ffa6948191f4d"},
+      "expect": {
+        "decision": "ANSWER", "no_error": true, "citation_contains": "EV-",
+        "citation_exists": {"valid_ids": ["EV-5686a1fa67572e11", "EV-dd1df41c3a25b85f", "EV-34685d54525f313e", "EV-963cfade2774da26", "EV-c205306e42b927cd", "EV-b307ee85365f6821", "EV-f0293d9264935cd1", "EV-d1f2b9ca3b74788a"]},
+        "contains": "unit_code"
+      }
+    },
+    {
+      "question": "总资产同比的证据是否在真实证据白名单内且绑定单位？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-a007114007314072"},
+      "expect": {
+        "decision": "ANSWER", "no_error": true, "citation_contains": "EV-",
+        "citation_exists": {"valid_ids": ["EV-5686a1fa67572e11", "EV-dd1df41c3a25b85f", "EV-34685d54525f313e", "EV-963cfade2774da26", "EV-c205306e42b927cd", "EV-b307ee85365f6821", "EV-f0293d9264935cd1", "EV-d1f2b9ca3b74788a"]},
+        "contains": "unit_code"
+      }
+    },
+    {
+      "question": "每股收益的证据是否在真实证据白名单内且绑定单位？",
+      "tool": "hengjian.trace_fact",
+      "args": {"fact_id": "FCT-88d97283035bbb68"},
+      "expect": {
+        "decision": "ANSWER", "no_error": true, "citation_contains": "EV-",
+        "citation_exists": {"valid_ids": ["EV-5686a1fa67572e11", "EV-dd1df41c3a25b85f", "EV-34685d54525f313e", "EV-963cfade2774da26", "EV-c205306e42b927cd", "EV-b307ee85365f6821", "EV-f0293d9264935cd1", "EV-d1f2b9ca3b74788a"]},
+        "contains": "unit_code"
+      }
+    }
+  ]
+}

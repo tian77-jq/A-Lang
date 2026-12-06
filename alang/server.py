@@ -125,7 +125,13 @@ def _run_press(p: dict[str, Any]) -> dict[str, Any]:
 
 def _run_compare(p: dict[str, Any]) -> dict[str, Any]:
     from .compare import compare
-    specs = p.get("agents") or ["mock", "mock"]
+    specs = [str(s) for s in (p.get("agents") or [])]
+    if not specs:
+        # 默认拿 mock 比 mock 是无意义的「自己比自己」，宁可报清楚要传什么
+        raise ValueError("框架对比需要 agents（至少 2 个不同后端），例如 "
+                         "{\"agents\": [\"mock\", \"echo\"]}")
+    if len(set(specs)) < 2:
+        raise ValueError("框架对比需要至少 2 个不同后端，收到 %r" % specs)
     agents = [_resolve_agent(s) for s in specs]
     questions = list(p.get("questions") or [])
     if not questions:
@@ -388,6 +394,10 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 result = runner(body.get("params") or {})
                 return self._send({"ok": True, "paradigm": paradigm, **result})
+            except ValueError as exc:
+                # 入参问题属于调用方的错，用 400；否则前端只能看到笼统的 500
+                return self._send({"ok": False, "error": "%s: %s" % (
+                    type(exc).__name__, exc)}, 400)
             except Exception as exc:  # noqa: BLE001
                 return self._send({"ok": False, "error": "%s: %s" % (
                     type(exc).__name__, exc)}, 500)

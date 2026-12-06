@@ -85,6 +85,12 @@ def _num(value: Any, digits: int = 2, suffix: str = "") -> str:
     return esc(value)
 
 
+def _clip(text: Any, limit: int) -> str:
+    """截断过长文本（题干可能上千字），保留可辨识的开头。"""
+    s = "" if text is None else str(text)
+    return s if len(s) <= limit else s[:limit - 1] + "…"
+
+
 def _cards(items: list[tuple[str, str]]) -> str:
     body = "".join('<div class="card"><div class="k">%s</div><div class="v">%s</div></div>'
                    % (esc(k), v) for k, v in items)
@@ -137,6 +143,19 @@ def _page(title: str, subtitle: str, sections: list[str], footer_note: str = "")
 # --------------------------------------------------------------------------
 # 五类报告
 # --------------------------------------------------------------------------
+def _failure_block(rep: Any) -> str:
+    """失败样例节：只有聚合通过率时，报告无法回答「哪道题挂了」。"""
+    items = getattr(rep, "failures", None) or []
+    if not items:
+        return ""
+    rows = [[str(i + 1), esc(_clip(f.get("question", ""), 80)),
+             esc(f.get("reason", "")), esc(f.get("error", "") or "-")]
+            for i, f in enumerate(items)]
+    return ("<h2>失败样例</h2>" + _table(["#", "题干", "失败断言", "错误"], rows)
+            + '<div class="note">仅列前 %d 条失败请求；通过率按全部请求统计。</div>'
+            % len(items))
+
+
 def press_html(rep: Any, title: str | None = None) -> str:
     """压测报告（PressReport）。"""
     total = getattr(rep, "total", 0) or 0
@@ -181,7 +200,8 @@ def press_html(rep: Any, title: str | None = None) -> str:
                 "<h2>指标明细</h2>" + _table(["指标", "值"], rows),
                 "<h2>通过率</h2>" + _bar(pass_rate if pass_rate is not None else 0.0,
                                         label=("%.1f%%" % (pass_rate * 100)) if pass_rate is not None else "未设断言",
-                                        tone=_tone(pass_rate))]
+                                        tone=_tone(pass_rate)),
+                _failure_block(rep)]
     notes = getattr(rep, "notes", None) or []
     if notes:
         sections.append('<div class="note">%s</div>' % esc("；".join(str(n) for n in notes)))
@@ -190,6 +210,152 @@ def press_html(rep: Any, title: str | None = None) -> str:
     return _page(title or "压测报告 · %s" % name,
                  "后端：%s" % name, sections,
                  footer_note="延迟为端到端实测；QPS 由令牌桶限速器控制，实际值受调度抖动影响。")
+
+
+def _eval_fields(rep: Any) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """RunResult 或等价 dict 统一成 (meta, metrics, cases)。"""
+    if isinstance(rep, dict):
+        meta = rep.get("meta") or {}
+        metrics = rep.get("metrics") or {}
+        cases = rep.get("cases") or []
+    else:
+        meta = getattr(rep, "meta", None) or {}
+        metrics = getattr(rep, "metrics", None) or {}
+        cases = getattr(rep, "cases", None) or []
+    if hasattr(meta, "to_dict"):
+        meta = meta.to_dict()
+    return meta, metrics, list(cases)
+
+
+def _check_reason(row: dict[str, Any], limit: int = 120) -> str:
+    """把一条用例的失败断言压成一句话；没有失败就回显判定。"""
+    bad = [c for c in (row.get("checks") or []) if not c.get("passed")]
+    if not bad:
+        return '<span class="ok">全部通过</span>' if row.get("passed") else "-"
+    parts = ["%s 期望=%r 实际=%r" % (c.get("name"), c.get("expected"), c.get("actual"))
+             for c in bad]
+    return '<span class="bad">%s</span>' % esc(_clip("；".join(parts), limit))
+
+
+def _eval_cards(metrics: dict[str, Any], cases: list[dict[str, Any]],
+                pass_rate: float | None, ci: dict[str, Any]) -> list[tuple[str, str]]:
+    """首屏指标卡：通过率必须和它的区间并排出现，否则数字看起来比实际确定。"""
+    lat = metrics.get("latency") or {}
+    return [
+        ("通过率", (_num((pass_rate or 0) * 100, 1) + " <small>%</small>")
+         if pass_rate is not None else "未设断言"),
+        ("95% 区间（Wilson）",
+         ("%.0f–%.0f <small>%%</small>" % (ci["low"] * 100, ci["high"] * 100))
+         if ci.get("n") else "-"),
+        ("用例数", esc(metrics.get("n_cases") or len(cases))),
+        ("通过 / 失败", "%s / %s" % (esc(metrics.get("passed", 0) or 0),
+                                   esc(metrics.get("failed", 0) or 0))),
+        ("平均延迟", _num(lat.get("mean_ms"), 1) + " <small>ms</small>"),
+        ("P95 延迟", _num(lat.get("p95_ms"), 1) + " <small>ms</small>"),
+        ("错误率", _num((metrics.get("error_rate") or 0) * 100, 1) + " <small>%</small>"),
+    ]
+
+
+def _env_line(meta: dict[str, Any]) -> str:
+    """alang 版本 / Python / 平台压成一行：同套件分数不同，先看这三项是否一致。"""
+    parts = []
+    for label, key in (("alang", "alang_version"), ("Python", "python")):
+        if meta.get(key):
+            parts.append("%s %s" % (label, esc(meta[key])))
+    if meta.get("platform"):
+        parts.append(esc(meta["platform"]))
+    return "　".join(parts)
+
+
+def _eval_info_rows(meta: dict[str, Any], metrics: dict[str, Any],
+                    suite_id: str, adapter: str) -> list[list[str]]:
+    """运行信息表：谁能复现这次评测，就靠这张表。"""
+    rows = [["套件", "%s v%s" % (esc(suite_id or "-"), esc(meta.get("suite_version") or "-"))],
+            ["被测对象", esc(adapter or "-")],
+            ["开始时间", esc(meta.get("started_at") or "-")],
+            ["耗时", _num(meta.get("duration_s"), 2) + " s"],
+            ["重复次数", esc(meta.get("repeat", 1))],
+            ["判分规则命中数", esc(metrics.get("checks_judged", 0) or 0)]]
+    if meta.get("suite_fingerprint"):
+        rows.append(["套件指纹", "<code>%s</code>（内容哈希前 12 位）"
+                     % esc(meta["suite_fingerprint"])])
+    env = _env_line(meta)
+    if env:
+        rows.append(["运行环境", env])
+    if metrics.get("flaky"):
+        rows.append(["不稳定用例（重复跑结果不一致）", esc(metrics["flaky"])])
+    ok = metrics.get("thresholds_ok")
+    if ok is not None:
+        rows.append(["门槛判定", '<span class="%s">%s</span>' % (
+            "ok" if ok else "bad", "达标" if ok else "未达标")])
+    rows += [["未达标原因", esc(p)] for p in (metrics.get("thresholds_failed") or [])]
+    return rows
+
+
+def _eval_case_rows(cases: list[dict[str, Any]]) -> list[list[str]]:
+    return [[
+        str(i), esc(c.get("id", "")), esc(_clip(c.get("input") or "", 48)),
+        ('<span class="ok">通过</span>' if c.get("passed")
+         else '<span class="bad">失败</span>'),
+        _num(c.get("latency_ms"), 1), _check_reason(c),
+    ] for i, c in enumerate(cases, 1)]
+
+
+def _eval_notes(metrics: dict[str, Any]) -> list[str]:
+    """降级与缺口提示：这些没写进报告，读的人就会误以为测过。"""
+    out = []
+    mt = metrics.get("multi_turn") or {}
+    if mt.get("cases_last_turn_only"):
+        out.append('<div class="note">⚠ %d 条多轮用例只判了末轮（用例未写 expect_turns）。</div>'
+                   % mt["cases_last_turn_only"])
+    for key, fmt in (
+            ("cases_without_checks", "⚠ %d 条用例没有任何判分规则，已按失败计。"),
+            ("contract_violations", "⚠ %d 条用例的后端返回值违反 Answer 契约。")):
+        if metrics.get(key):
+            out.append('<div class="note">%s</div>' % (fmt % metrics[key]))
+    meas = metrics.get("measurement") or {}
+    if meas.get("verdict") and meas["verdict"] != "ok":
+        out.append('<div class="note">测量判定：%s —— %s</div>'
+                   % (esc(meas["verdict"]), esc(meas.get("reason") or "")))
+    out += ['<div class="note">套件告警：%s</div>' % esc(w)
+            for w in (metrics.get("suite_warnings") or [])]
+    return out
+
+
+def eval_html(rep: Any, suite: Any = None, title: str | None = None) -> str:
+    """套件评测报告（RunResult / 等价 dict）。
+
+    与 report.md 的区别不是「更好看」，是**能直接定位**：md 里只有聚合通过率时，
+    复核的人还得回去翻 result.json 才知道哪条挂了。这里逐用例列出题干、判定、
+    实测延迟与失败的断言名，20 条以内一屏即可看完。
+    """
+    meta, metrics, cases = _eval_fields(rep)
+    pass_rate = metrics.get("pass_rate")
+    ci = metrics.get("pass_rate_ci") or {}
+    suite_id = meta.get("suite_id") or (getattr(suite, "id", None) or "")
+    adapter = meta.get("adapter_name") or ""
+
+    label = ("%.1f%%" % (pass_rate * 100)) if pass_rate is not None else "未设断言"
+    pass_bar = _bar(pass_rate if pass_rate is not None else 0.0,
+                    label=label, tone=_tone(pass_rate))
+    if ci.get("n"):
+        pass_bar += ('<div class="note">95%% 置信区间 %.1f%% – %.1f%%（Wilson，n=%d，'
+                     'stderr≈%.3f）。样本少时点估计会剧烈跳动，判断「有没有变好」请先看区间是否重叠。</div>'
+                     % (ci["low"] * 100, ci["high"] * 100, ci["n"], ci.get("stderr") or 0.0))
+    sections = [_cards(_eval_cards(metrics, cases, pass_rate, ci)),
+                "<h2>运行信息</h2>" + _table(["项", "值"],
+                                           _eval_info_rows(meta, metrics, suite_id, adapter)),
+                "<h2>通过率</h2>" + pass_bar]
+    if cases:
+        sections.append("<h2>逐用例结果</h2>"
+                        + _table(["#", "用例", "题干", "判定", "延迟(ms)", "失败断言"],
+                                 _eval_case_rows(cases), num_cols={0, 4}))
+    sections += _eval_notes(metrics)
+
+    return _page(title or ("评测报告 · %s" % (suite_id or "suite")),
+                 "被测对象：%s　运行：%s" % (adapter or "-", meta.get("run_id") or "-"),
+                 sections,
+                 footer_note="延迟为端到端实测（wall clock）；通过率按全部用例统计，非抽样。")
 
 
 def _cmp_headers(is_press: bool) -> tuple[list[str], set[int]]:
@@ -367,6 +533,10 @@ def report_html(obj: Any, title: str | None = None) -> str:
     """按对象类型自动选渲染器（也接受 leaderboard 这种自带 to_html 的对象）。"""
     if isinstance(obj, dict) and "ece" in obj:
         return trust_html(obj, title)
+    # 套件评测结果：有 meta+metrics+cases，且不是压测（没有 latencies_ms）
+    if (hasattr(obj, "cases") and hasattr(obj, "metrics")
+            and not hasattr(obj, "latencies_ms")):
+        return eval_html(obj, title=title)
     if hasattr(obj, "per_class"):
         return intent_html(obj, title)
     if hasattr(obj, "rows") and not hasattr(obj, "latencies_ms"):
@@ -377,7 +547,7 @@ def report_html(obj: Any, title: str | None = None) -> str:
         return exec_html(obj, title)
     if hasattr(obj, "to_html"):
         return obj.to_html()
-    raise TypeError("report_html 不认识 %r：支持 PressReport / CompareReport / "
+    raise TypeError("report_html 不认识 %r：支持 PressReport / RunResult / CompareReport / "
                     "IntentEvalReport / trust_report(dict) / ExecReport / 带 to_html 的对象"
                     % type(obj))
 
@@ -388,3 +558,187 @@ def write_html(obj: Any, path: str | Path, title: str | None = None) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(report_html(obj, title), encoding="utf-8")
     return p
+
+
+# --------------------------------------------------------------------------
+# JUnit XML（CI 闸门）
+# --------------------------------------------------------------------------
+def _x(value: Any) -> str:
+    """XML 转义（属性与文本共用）。"""
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def _junit_case(c: dict[str, Any], full_name: str,
+                no_check_gap: bool) -> tuple[list[str], str]:
+    """一条用例 → (XML 行, 归入哪一类)。分类决定 CI 里显示成红叉还是黄叹号。"""
+    secs = (c.get("latency_ms") or 0) / 1000.0
+    head = '    <testcase classname="%s" name="%s" time="%.3f"' % (
+        _x(full_name), _x(c.get("id") or "case"), secs)
+    if c.get("passed"):
+        return [head + "/>"], "pass"
+    err = c.get("error") or ""
+    if str(c.get("decision") or "") == "ERROR" or err:
+        detail = "%s\nerror: %s" % (_check_reason_text(c), err or "-")
+        return [head + ">",
+                '      <error type="BackendError" message="%s">%s</error>'
+                % (_x(err or "decision=ERROR"), _x(detail)),
+                "    </testcase>"], "error"
+    if not (c.get("checks") or []) and no_check_gap:
+        return [head + ">",
+                '      <skipped message="用例没有判分规则，引擎按失败计"/>',
+                "    </testcase>"], "skip"
+    detail = "输入: %s\n判定: %s" % (_clip(c.get("input") or "", 300),
+                                    _check_reason_text(c, 600))
+    return [head + ">",
+            '      <failure type="AssertionFailure" message="%s">%s</failure>'
+            % (_x(_check_reason_text(c, 200)), _x(detail)),
+            "    </testcase>"], "fail"
+
+
+def _junit_props(meta: dict[str, Any], metrics: dict[str, Any]) -> list[str]:
+    """<properties>：CI 侧脚本按名字取值，比解析 HTML 可靠。"""
+    props = ['      <property name="%s" value="%s"/>' % (k, _x(meta[k]))
+             for k in ("suite_fingerprint", "python", "platform", "alang_version")
+             if meta.get(k)]
+    if metrics.get("pass_rate") is not None:
+        props.append('      <property name="pass_rate" value="%s"/>'
+                     % _x(metrics.get("pass_rate")))
+    ci = metrics.get("pass_rate_ci") or {}
+    if ci.get("n"):
+        props.append('      <property name="pass_rate_ci95" value="%.4f-%.4f"/>'
+                     % (ci["low"], ci["high"]))
+    props.append('      <property name="run_id" value="%s"/>' % _x(meta.get("run_id") or ""))
+    return props
+
+
+def junit_xml(rep: Any, suite: Any = None) -> str:
+    """把套件评测结果导出成 JUnit XML。
+
+    动机来自 promptfoo 的 `--output junit.xml`：评测框架自己写的 HTML/MD 再好看，
+    CI 也不认；JUnit 是 GitHub Actions、GitLab CI、Jenkins、Buildkite 的公共语言，
+    失败用例会直接落在 PR 的 checks 页里，谁都不用去翻报告。
+
+    映射规则（刻意保守，不美化）：
+    - 一条用例 = 一个 <testcase>，classname 用套件 id，便于按套件筛选；
+    - 判分失败 → <failure>；后端/契约出错（decision=ERROR 或 error 字段非空）→ <error>，
+      「他答错了」和「他根本没答」在 CI 里必须是两种颜色；
+    - 没写任何判分规则而被判失败的用例 → <skipped>，并说明原因：这是我们自己的
+      门禁缺口，不该伪装成被测方的失败。
+    """
+    meta, metrics, cases = _eval_fields(rep)
+    suite_id = meta.get("suite_id") or (getattr(suite, "id", None) or "") or "suite"
+    suite_ver = meta.get("suite_version") or (getattr(suite, "version", None) or "")
+    full_name = "%s@%s" % (suite_id, suite_ver) if suite_ver else suite_id
+    gap = bool(metrics.get("cases_without_checks"))
+
+    body: list[str] = []
+    kinds: list[str] = []
+    for c in cases:
+        lines, kind = _junit_case(c, full_name, gap)
+        body += lines
+        kinds.append(kind)
+    total_s = sum((c.get("latency_ms") or 0) / 1000.0 for c in cases)
+    return _junit_doc(full_name, body, kinds, total_s, _junit_props(meta, metrics),
+                      str(meta.get("started_at") or ""))
+
+
+def _check_reason_text(row: dict[str, Any], limit: int = 120) -> str:
+    """纯文本版失败原因（XML 里不能塞 HTML 片段）。"""
+    bad = [c for c in (row.get("checks") or []) if not c.get("passed")]
+    parts = ["%s 期望=%r 实际=%r" % (c.get("name"), c.get("expected"), c.get("actual"))
+             for c in bad]
+    return _clip("；".join(parts) or "未通过（无失败断言明细）", limit)
+
+
+def _junit_doc(suite_name: str, body: list[str], kinds: list[str],
+               total_s: float, props: list[str], timestamp: str = "") -> str:
+    """拼一份 JUnit 文档（评测/榜单/全流程三种出口共用）。"""
+    n_fail, n_err = kinds.count("fail"), kinds.count("error")
+    counts = 'tests="%d" failures="%d" errors="%d"' % (len(kinds), n_fail, n_err)
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<testsuites name="alang" %s time="%.3f">' % (counts, total_s),
+             '  <testsuite name="%s" %s skipped="%d" time="%.3f" timestamp="%s">'
+             % (_x(suite_name), counts, kinds.count("skip"), total_s, _x(timestamp)),
+             "    <properties>", *props, "    </properties>",
+             *body,
+             "  </testsuite>", "</testsuites>"]
+    return "\n".join(lines) + "\n"
+
+
+def _prop(name: str, value: Any) -> str:
+    return '      <property name="%s" value="%s"/>' % (name, _x(value))
+
+
+def junit_leaderboard(rep: Any) -> str:
+    """多后端跑分 → JUnit：一位参赛者一个 testcase。
+
+    榜单本身是「打分」，不是「过/不过」；但 CI 里它要回答一件事：这一批里
+    有没有后端跑不通（errors）或有断言没通过（passed < total）。有就红，
+    没有就绿，分数放进 properties 供对比，不参与判定。
+    """
+    rows = list(getattr(rep, "rows", None) or [])
+    questions = list(getattr(rep, "questions", None) or [])
+    body: list[str] = []
+    kinds: list[str] = []
+    total_s = 0.0
+    for row in rows:
+        name = "%s %s" % (row.name, row.version) if getattr(row, "version", "") else row.name
+        secs = sum(row.latencies_ms or []) / 1000.0
+        total_s += secs
+        body.append('    <testcase classname="leaderboard" name="%s" time="%.3f"'
+                    % (_x(name), secs))
+        if row.total and row.errors:
+            kinds.append("error")
+            body += ['>', '      <error type="BackendError" message="%s">%s</error>'
+                     % (_x("%d/%d 次调用出错" % (row.errors, row.total)),
+                        _x("；".join(row.notes) or "错误率 %.2f" % row.error_rate)),
+                     "    </testcase>"]
+        elif row.total and row.passed < row.total:
+            kinds.append("fail")
+            body += ['>', '      <failure type="AssertionFailure" message="%s">%s</failure>'
+                     % (_x("断言通过 %d/%d" % (row.passed, row.total)),
+                        _x("得分 %.1f（上限 %.0f，档位 %s）" % (
+                            row.score, row.score_cap, row.assertion_tier))),
+                     "    </testcase>"]
+        else:
+            kinds.append("pass")
+            body[-1] += "/>"
+    props = [_prop("questions", len(questions)),
+             _prop("agents", len(rows)),
+             _prop("preset_tier", (rows[0].assertion_tier if rows else ""))]
+    props += [_prop("score.%s" % r.name, r.score) for r in rows]
+    return _junit_doc("leaderboard", body, kinds, total_s, props,
+                      str(getattr(rep, "started_at", "") or ""))
+
+
+def junit_pipeline(rep: Any) -> str:
+    """全流程评测 → JUnit：一个阶段一个 testcase，阶段失败写 failure。
+
+    总分门禁（0.6）留在 CLI 退出码上；这里只表达「哪个阶段挂了」，
+    因为阶段名才是可行动的信息（大脑？工具？知识？压力？）。
+    """
+    stages = list(getattr(rep, "stages", None) or [])
+    body: list[str] = []
+    kinds: list[str] = []
+    total_s = 0.0
+    for st in stages:
+        secs = (getattr(st, "duration_ms", 0) or 0) / 1000.0
+        total_s += secs
+        body.append('    <testcase classname="pipeline" name="%s" time="%.3f"'
+                    % (_x("%s（%s）" % (st.name, st.title)), secs))
+        if st.ok:
+            kinds.append("pass")
+            body[-1] += "/>"
+        else:
+            kinds.append("fail")
+            reason = (st.notes or st.suggestions or ["得分 %.2f" % st.score])[0]
+            body += ['>', '      <failure type="StageFailure" message="%s">%s</failure>'
+                     % (_x(reason), _x("阶段得分 %.2f（0~1）" % st.score)),
+                     "    </testcase>"]
+    props = [_prop("agent", getattr(rep, "agent", "")),
+             _prop("overall_score", getattr(rep, "overall_score", 0.0)),
+             _prop("verdict", getattr(rep, "verdict", "")),
+             _prop("duration_s", getattr(rep, "duration_s", 0.0))]
+    return _junit_doc("pipeline", body, kinds, total_s, props,
+                      str(getattr(rep, "started_at", "") or ""))
+

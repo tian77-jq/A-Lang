@@ -46,6 +46,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .agent import ASSERT_NAMES
+
+
+def unknown_names(expect: dict[str, Any] | None) -> list[str]:
+    """返回 expect 里引擎不认识的断言名（拼错/未实现）。
+
+    v0.19.1 起引擎遇到这些名字会直接报错，但分类器仍需要一个显式入口，
+    让「元评测」（alang assertions --suite）能在跑之前就把它们列出来。
+    """
+    return [str(k) for k in (expect or {}) if str(k) not in ASSERT_NAMES]
+
 # --------------------------------------------------------------------------
 # 断言分类
 # --------------------------------------------------------------------------
@@ -71,7 +82,7 @@ COUNTED_EVIDENCE_CHECKS: frozenset[str] = frozenset({
 #: **可核验证据**：断言能落到具体内容上——引用必须指向指定文档、工具参数必须
 #: 精确匹配、调用链路顺序可查。这是唯一撑得起「质量榜」的口径。
 VERIFIABLE_EVIDENCE_CHECKS: frozenset[str] = frozenset({
-    "citation_contains", "tool_arg", "tool_chain", "tool_error",
+    "citation_contains", "citation_exists", "tool_arg", "tool_chain", "tool_error",
 })
 
 #: 两者的并集（兼容旧代码里的引用）。
@@ -128,6 +139,9 @@ class Coverage:
     @property
     def advice(self) -> str:
         """给用户的可执行建议（不是空话）。"""
+        if self.unknown:
+            return ("这些断言名引擎不认识、不会判分：%s。先对齐拼写，否则等同于没写断言。"
+                    % "、".join(self.unknown))
         if self.tier == "strong":
             return "断言含可核验证据，可用于质量结论。"
         if self.tier == "medium":
@@ -153,10 +167,13 @@ class Coverage:
 
 
 def classify(expect: dict[str, Any] | None) -> Coverage:
-    """按断言名分级。未知名字按 medium 处理（不夸大也不否认），并记入 unknown。
+    """按断言名分级。未知名字归 weak（判不了，就不能支撑结论），并记入 unknown。
 
     分档顺序（取能支撑的最高档）：
-    可核验证据 → strong；内容断言或计数型证据 → medium；仅结构断言 → weak。
+    可核验证据 → strong；内容断言或计数型证据 → medium；仅结构断言或未知断言 → weak。
+
+    注意：v0.19.1 起套件引擎遇到未知断言名会直接报错，不会「照跑给满分」；
+    分类器把未知归 weak 是同一立场的另一半——两边都不替未知断言背书。
     """
     cov = Coverage()
     if not expect:
@@ -178,9 +195,9 @@ def classify(expect: dict[str, Any] | None) -> Coverage:
 
     if cov.verifiable:
         cov.tier = "strong"
-    elif cov.counted or cov.content or cov.unknown:
+    elif cov.counted or cov.content:
         cov.tier = "medium"
-    elif cov.structural:
+    elif cov.structural or cov.unknown:
         cov.tier = "weak"
     cov.cap = TIER_CAP[cov.tier]
     return cov

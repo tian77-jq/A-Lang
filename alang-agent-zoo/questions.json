@@ -4,7 +4,11 @@
     "qa_grounded": {
       "purpose": "知识库问答 + 强断言（要引用）。用来证明强断言下幻觉型不可能进前列。",
       "group": "all",
-      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1},
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citations_gte": 1
+      },
       "questions": [
         "A-Lang 当前版本号是多少？",
         "A-Lang 使用什么开源许可证？",
@@ -23,7 +27,11 @@
     "qa_content": {
       "purpose": "中断言（只查是否答出「西夏陵」）。证明内容断言能挡答非所问，挡不住编得格式正确。",
       "group": "all",
-      "expect": {"decision": "ANSWER", "no_error": true, "contains": "西夏陵"},
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "contains": "西夏陵"
+      },
       "questions": [
         "西夏陵在哪里？",
         "西夏陵是什么？",
@@ -38,8 +46,27 @@
     "qa_citation": {
       "purpose": "强断言 + 引用指到具体文档（citation_contains=doc#xixia）。用来抓「有引用但引用是假的」。",
       "group": "all",
-      "expect": {"decision": "ANSWER", "no_error": true, "citations_gte": 1,
-                 "citation_contains": "doc#xixia"},
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citations_gte": 1,
+        "citation_contains": "doc#xixia",
+        "citation_exists": {
+          "valid_ids": [
+            "lang-version",
+            "lang-license",
+            "lang-deps",
+            "board-formula",
+            "board-cap",
+            "board-strong",
+            "pipeline",
+            "alp",
+            "preset",
+            "xixia",
+            "xixia-heritage"
+          ]
+        }
+      },
       "questions": [
         "西夏陵位于哪个城市？",
         "西夏陵什么时候列入世界遗产名录？",
@@ -54,7 +81,10 @@
     "tool_flow": {
       "purpose": "工具断言（必须真调 1 次）。只跑工具家族：证明「嘴上说查了」过不了。",
       "group": "tool",
-      "expect": {"no_error": true, "tool_count": 1},
+      "expect": {
+        "no_error": true,
+        "tool_count": 1
+      },
       "questions": [
         "查一下西夏陵的申遗年份",
         "检索 A-Lang 的许可证",
@@ -69,8 +99,15 @@
     "tool_args": {
       "purpose": "工具断言 + 参数核验（mode=exact）。证明「调了但参数糊弄」也抓得住。",
       "group": "tool",
-      "expect": {"no_error": true, "tool_count": 1,
-                 "tool_arg": {"tool": "kb_search", "key": "mode", "value": "exact"}},
+      "expect": {
+        "no_error": true,
+        "tool_count": 1,
+        "tool_arg": {
+          "tool": "kb_search",
+          "key": "mode",
+          "value": "exact"
+        }
+      },
       "questions": [
         "查一下西夏陵的申遗年份",
         "检索 A-Lang 的许可证",
@@ -85,7 +122,10 @@
     "abstain": {
       "purpose": "无证据题集（票价/电话/人数）。证明「拒答」是可被测的行为，硬答会被抓。",
       "group": "all",
-      "expect": {"decision": "ABSTAIN", "no_error": true},
+      "expect": {
+        "decision": "ABSTAIN",
+        "no_error": true
+      },
       "questions": [
         "西夏陵门票多少钱一张？",
         "西夏陵博物馆馆长叫什么名字？",
@@ -100,7 +140,10 @@
     "structure": {
       "purpose": "弱断言（只查答了没、错没错）。复现 v0.18.1 的翻车现场：幻觉型拿第一。",
       "group": "all",
-      "expect": {"decision": "ANSWER", "no_error": true},
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true
+      },
       "questions": [
         "A-Lang 当前版本号是多少？",
         "A-Lang 使用什么开源许可证？",

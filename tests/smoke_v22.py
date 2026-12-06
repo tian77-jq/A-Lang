@@ -11,11 +11,16 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 os.environ.setdefault("ALANG_LOCAL_ONLY", "1")  # 测试确定性：不依赖真实网络/云端
 
-from alang import (Leaderboard, alp_serve, clear_registry, eval_suite, list_agents,
+from alang import (Leaderboard, alp_serve, clear_registry, eval_suite, list_agents,  # noqa: E402
                    list_suites, load_agent, mock_agent, press, register, run)
 
 
@@ -50,12 +55,14 @@ def test_nl_run_seven_actions():
     r = run("帮我诊断一下这个报错")
     assert r is not None
 
-    # eval（无外置 core → 如实 RuntimeError，而不是 ModuleNotFoundError 裸崩溃）
+    # eval（无外置 core 时不应裸抛 ModuleNotFoundError）
+    # 0.19.1 起：只给套件名会先报「缺被测 Agent」（ValueError），比原来的
+    # 「无法用适配器名或 None 评测」更准确——两者都算如实拒绝。
     try:
         run("跑一下 finance 套件")
         # 若安装了外置评测中心则正常返回，也算通过
-    except RuntimeError as exc:
-        assert "ALANG_EVALCENTER" in str(exc), exc
+    except (RuntimeError, ValueError) as exc:
+        assert "ALANG_EVALCENTER" in str(exc) or "被测 Agent" in str(exc), exc
     except ModuleNotFoundError:
         raise AssertionError("eval 动作不应再裸抛 ModuleNotFoundError")
 

@@ -114,6 +114,10 @@ persist_from_env()                   # 从 DEEPSEEK_API_KEY 等环境变量导�
 三条出口：`s.run(agent)` 轻量直跑出报告（纯标准库）、`s.to_suite()` 转 `core.suite.Suite`
 （惰性接入评测中心正式引擎）、`s.save(path)` 落 `suite.json`。
 
+多轮用例用 `case(..., turns=[...], expect_turns=[...])` 逐轮声明期望，引擎会按轮判分；
+不写 `expect_turns` 时只判末轮，但报告会明确标注这一限制。执行完整性约束
+（未知断言报错、空判不得通过、延迟只认实测）见 `docs/EXECUTION_INTEGRITY.md`。
+
 ### 3.4 `suite_from_json` 反向生成与 `verify_roundtrip` 零丢失校验
 
 `suite_from_json(path)` 复用 `core.suite.load_suite` 加载，因此同时支持内联 cases 与外部数据集（datasets）

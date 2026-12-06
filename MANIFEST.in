@@ -1,0 +1,10 @@
+# sdist 里要带上的"可复现证据"，不只是代码：
+# 别人 pip download --no-binary :all: 之后，能直接跑冻结门禁、读到冻结基线。
+include README.md
+include CHANGELOG.md
+include LICENSE
+include pyproject.toml
+recursive-include docs *.md *.json
+recursive-include tests *.py
+recursive-exclude tests __pycache__
+global-exclude *.py[cod] __pycache__

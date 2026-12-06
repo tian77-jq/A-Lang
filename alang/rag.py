@@ -56,6 +56,51 @@ def sentences(text: str) -> list[str]:
 # --------------------------------------------------------------------------
 # 切片策略基类 + 6 种实现
 # --------------------------------------------------------------------------
+def locate(text: str, pieces: Sequence[str]) -> list[tuple[int, int]]:
+    """为每个切片片段求「原文真实区间」，供 Chunk.start/end 使用。
+
+    旧实现用累计长度冒充偏移（`pos += len(p)`），一旦切分过程丢掉或
+    strip 掉任何字符，后段所有块的 start/end 就整体错位，块与原文对不上，
+    也没法做「切片是否覆盖全文」的校验。
+
+    这里按顺序在原文里定位每块；定位不到（例如句子切分 strip 掉了首尾空白）
+    先退回全文查找，仍找不到才用累计长度兜底，并在 `aligned` 里标记不一致的块。
+    """
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    for p in pieces:
+        if not p:
+            spans.append((pos, pos))
+            continue
+        hit = text.find(p, pos)
+        if hit < 0:
+            hit = text.find(p)          # 顺序漂移（strip 造成的偏移）兜底
+        if hit < 0:
+            spans.append((pos, pos + len(p)))   # 最后兜底：累计长度
+        else:
+            spans.append((hit, hit + len(p)))
+            pos = hit + len(p)
+    return spans
+
+
+def coverage(text: str, chunks: Sequence[Chunk]) -> dict[str, Any]:
+    """切片覆盖情况：有没有丢字、块区间是否连续、块文本能否拼回原文。
+
+    这是切片正确性的可判定契约——RAG 索引少几个字，检索命中率会慢慢掉，
+    但用户在结果里永远看不出来，所以必须能一眼判出。
+    """
+    joined = "".join(c.text for c in chunks)
+    lost = len(text) - len(joined)
+    gaps = [i for i in range(len(chunks) - 1)
+            if chunks[i].end < chunks[i + 1].start]      # 只有缝隙才算错，重叠是允许的
+    unaligned = [i for i, c in enumerate(chunks)
+                 if c.start < 0 or c.end > len(text)
+                 or text[c.start:c.end] != c.text]
+    return {"chars_in": len(text), "chars_out": len(joined), "lost": lost,
+            "exact": joined == text, "gaps": gaps, "unaligned": unaligned,
+            "ok": lost <= 0 and not gaps and not unaligned}
+
+
 class ChunkStrategy:
     """切片策略基类。子类实现 split(text) -> list[Chunk]。"""
     name: str = "base"
@@ -63,16 +108,16 @@ class ChunkStrategy:
     def split(self, text: str) -> list[Chunk]:
         raise NotImplementedError
 
-    def _wrap(self, pieces: list[str], meta_fn: Callable[[int, str], dict] | None = None) -> list[Chunk]:
+    def _wrap(self, text: str, pieces: list[str],
+              meta_fn: Callable[[int, str], dict] | None = None) -> list[Chunk]:
+        """按真实原文区间包成 Chunk；空片不产出块。"""
+        keep = [(i, p) for i, p in enumerate(pieces) if p]
+        spans = locate(text, [p for _, p in keep])
         chunks: list[Chunk] = []
-        pos = 0
-        for i, p in enumerate(pieces):
-            start = text.find(p, pos) if False else pos
-            # find 基于全文，这里用累计长度逼近（对去空白切分足够）
+        for idx, ((src_i, p), (start, end)) in enumerate(zip(keep, spans)):
             chunks.append(Chunk(
-                text=p, index=i, start=pos, end=pos + len(p), strategy=self.name,
-                meta=meta_fn(i, p) if meta_fn else {}))
-            pos += len(p)
+                text=p, index=idx, start=start, end=end, strategy=self.name,
+                meta=meta_fn(idx, p) if meta_fn else {}))
         return chunks
 
 
@@ -118,16 +163,19 @@ class SentenceChunker(ChunkStrategy):
         if not sents:
             return []
         step = self.max_sentences - self.overlap_sentences
-        chunks: list[Chunk] = []
-        i, idx = 0, 0
+        pieces: list[str] = []
+        metas: list[dict[str, Any]] = []
+        i = 0
         while i < len(sents):
-            seg = "".join(sents[i:i + self.max_sentences])
-            chunks.append(Chunk(text=seg, index=idx, start=i, end=i + len(seg),
-                                strategy=self.name,
-                                meta={"sentences": i + self.max_sentences}))
+            pieces.append("".join(sents[i:i + self.max_sentences]))
+            metas.append({"sentences": min(i + self.max_sentences, len(sents)) - i})
             i += step
-            idx += 1
-        return chunks
+        # 真实字符偏移：旧实现把句子序号当 start 写进 Chunk，块区间与原文完全对不上
+        keep = [(k, p) for k, p in enumerate(pieces) if p]
+        spans = locate(text, [p for _, p in keep])
+        return [Chunk(text=p, index=idx, start=s, end=e, strategy=self.name,
+                      meta=metas[src])
+                for idx, ((src, p), (s, e)) in enumerate(zip(keep, spans))]
 
 
 class RecursiveChunker(ChunkStrategy):
@@ -141,38 +189,53 @@ class RecursiveChunker(ChunkStrategy):
         self.overlap = overlap
 
     def _split_recur(self, text: str, seps: list[str]) -> list[str]:
+        """递归切分，**保证"".join(结果) == text（overlap=0 时）**。
+
+        旧实现在降级递归时丢掉分隔符本身：`text.split("。")` 后把各段
+        递归切开，那个「。」既不属前块也不属后块，整篇里的句号被静默吞掉
+        （实测 228 字丢 5 个）。这里按「段 + 分隔符」重组，分隔符永远跟
+        在它所属的那一段后面，再由缓冲区决定归属哪一块。
+        """
         if len(text) <= self.chunk_size:
             return [text] if text else []
-        sep = seps[0] if seps else None
-        if sep is None:
-            # 兜底：硬切
+        if not seps:
+            # 兜底：硬切（不重叠，保证不重复、不丢字）
             return [text[i:i + self.chunk_size]
-                    for i in range(0, len(text), self.chunk_size - self.overlap)]
+                    for i in range(0, len(text), self.chunk_size)]
+        sep = seps[0]
+        if sep not in text:
+            return self._split_recur(text, seps[1:])     # 该级分隔符不存在，直接降级
         parts = text.split(sep)
         out: list[str] = []
         buf = ""
-        for p in parts:
-            cand = (buf + sep + p) if buf else p
-            if len(cand) <= self.chunk_size:
-                buf = cand
+        for i, p in enumerate(parts):
+            piece = p + (sep if i < len(parts) - 1 else "")
+            if not piece:
+                continue
+            if len(buf) + len(piece) <= self.chunk_size:
+                buf += piece
             else:
                 if buf:
                     out.append(buf)
-                buf = p if len(p) <= self.chunk_size else ""
-                if len(p) > self.chunk_size:
-                    out.extend(self._split_recur(p, seps[1:]))
+                if len(piece) > self.chunk_size:
+                    out.extend(self._split_recur(piece, seps[1:]))
+                    buf = ""
+                else:
+                    buf = piece
         if buf:
             out.append(buf)
         return out
 
     def split(self, text: str) -> list[Chunk]:
-        pieces = self._split_recur(text, self.separators)
+        base = self._split_recur(text, self.separators)
+        spans = locate(text, base)
         chunks: list[Chunk] = []
-        pos = 0
-        for i, p in enumerate(pieces):
-            chunks.append(Chunk(text=p, index=i, start=pos, end=pos + len(p),
-                                strategy=self.name))
-            pos += len(p)
+        for idx, (p, (s, e)) in enumerate(zip(base, spans)):
+            # 重叠直接按原文区间截取：块文本与 start/end 必然自洽，
+            # 不会像「拼接后再 find」那样撞上后文相同片段而错位。
+            start = max(0, s - self.overlap) if idx and self.overlap else s
+            chunks.append(Chunk(text=text[start:e], index=idx,
+                                start=start, end=e, strategy=self.name))
         return chunks
 
 
@@ -205,25 +268,25 @@ class SemanticChunker(ChunkStrategy):
             return [Chunk(text=text, index=0, start=0, end=len(text),
                           strategy=self.name, meta={"embedding": self._embed_name})]
         vecs = [self.embed_fn(s) for s in sents]
-        chunks: list[Chunk] = []
+        pieces: list[str] = []
+        metas: list[dict[str, Any]] = []
         buf = [sents[0]]
-        idx = 0
         for i in range(1, len(sents)):
             sim = _cosine(vecs[i - 1], vecs[i])
             if sim < self.threshold and len(buf) >= self.min_sentences:
-                seg = "".join(buf)
-                chunks.append(Chunk(text=seg, index=idx, start=0, end=len(seg),
-                                    strategy=self.name,
-                                    meta={"boundary_sim": round(sim, 3),
-                                          "embedding": self._embed_name}))
+                pieces.append("".join(buf))
+                metas.append({"boundary_sim": round(sim, 3),
+                              "embedding": self._embed_name})
                 buf = [sents[i]]
-                idx += 1
             else:
                 buf.append(sents[i])
-        seg = "".join(buf)
-        chunks.append(Chunk(text=seg, index=idx, start=0, end=len(seg),
-                            strategy=self.name, meta={"embedding": self._embed_name}))
-        return chunks
+        pieces.append("".join(buf))
+        metas.append({"embedding": self._embed_name})
+        keep = [(k, p) for k, p in enumerate(pieces) if p]
+        spans = locate(text, [p for _, p in keep])
+        return [Chunk(text=p, index=idx, start=s, end=e, strategy=self.name,
+                      meta=metas[src])
+                for idx, ((src, p), (s, e)) in enumerate(zip(keep, spans))]
 
 
 class ParentChildChunker(ChunkStrategy):
@@ -244,12 +307,16 @@ class ParentChildChunker(ChunkStrategy):
                    for i in range(0, len(text), self.parent_size)]
         chunks: list[Chunk] = []
         idx = 0
-        for p in parents:
+        for pi, p in enumerate(parents):
+            # 父块按固定宽度切，全文偏移就是 pi*parent_size；旧实现用 parents.index(p)
+            # 取父块 id，遇到两段内容相同的父块会全认成第一个。
+            pstart = pi * self.parent_size
             for j in range(0, len(p), self.child_size):
                 seg = p[j:j + self.child_size]
-                chunks.append(Chunk(text=seg, index=idx, start=j, end=j + len(seg),
+                chunks.append(Chunk(text=seg, index=idx,
+                                    start=pstart + j, end=pstart + j + len(seg),
                                     strategy=self.name,
-                                    meta={"parent": p, "parent_id": parents.index(p)}))
+                                    meta={"parent": p, "parent_id": pi}))
                 idx += 1
         return chunks
 
@@ -264,27 +331,26 @@ class OntologyChunker(ChunkStrategy):
 
     def split(self, text: str) -> list[Chunk]:
         sents = sentences(text)
-        chunks: list[Chunk] = []
+        if not sents:
+            return []
+        pieces: list[str] = []
         buf: list[str] = []
-        idx = 0
         for s in sents:
             cand = "".join(buf) + s
             # 尽量在句子边界打包；若当前句含术语且已接近上限，则先收口
             if buf and len(cand) > self.chunk_size:
-                self._flush(buf, chunks, idx)
-                idx += 1
+                pieces.append("".join(buf))
                 buf = [s]
             else:
                 buf.append(s)
         if buf:
-            self._flush(buf, chunks, idx)
-        return chunks
+            pieces.append("".join(buf))
 
-    def _flush(self, buf: list[str], chunks: list[Chunk], idx: int) -> None:
-        seg = "".join(buf)
-        hits = [t for t in self.terms if t in seg]
-        chunks.append(Chunk(text=seg, index=idx, start=0, end=len(seg),
-                            strategy=self.name, meta={"ontology_hits": hits}))
+        keep = [(k, p) for k, p in enumerate(pieces) if p]
+        spans = locate(text, [p for _, p in keep])
+        return [Chunk(text=p, index=idx, start=s, end=e, strategy=self.name,
+                      meta={"ontology_hits": [t for t in self.terms if t in p]})
+                for idx, ((_, p), (s, e)) in enumerate(zip(keep, spans))]
 
 
 # 策略注册表：名字 → 构造器（chunk() DSL 用）

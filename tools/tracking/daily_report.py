@@ -232,21 +232,37 @@ def _section_pypi(p: dict[str, Any]) -> list[str]:
             L.append("| %s | %s | %s |" % (
                 d, _fmt_v(by_day[d].get("with_mirrors")),
                 _fmt_v(by_day[d].get("without_mirrors"))))
-    for key, title, limit in (("versions", "版本下载分布（近30天）", 12),
-                              ("python_major", "Python 版本分布", 8),
+    for key, title, limit in (("versions", "版本下载分布", 12),
+                              ("python_major", "Python 大版本分布", 8),
                               ("systems", "操作系统分布", 6)):
-        rows = p.get(key) or []
+        rows = p.get(key)
         if not (isinstance(rows, list) and rows):
+            # 接口失败或返回空：如实标注 N/A，不静默省略
+            err = p.get(key + "_error")
+            L += ["", "**%s**：N/A%s" % (title, "（接口不可用：%s）" % err if err else "（接口无数据）")]
             continue
+        # pypistats 这些接口返回「日期 × 类别」明细，需按类别聚合后再展示
+        agg: dict[Any, int] = {}
+        days: set[Any] = set()
+        for row in rows:
+            cat, dl = row.get("category"), row.get("downloads")
+            days.add(row.get("date"))
+            if isinstance(dl, (int, float)):
+                agg[cat] = agg.get(cat, 0) + int(dl)
+        if not agg:
+            L += ["", "**%s**：N/A（接口无数据）" % title]
+            continue
+        ordered = sorted(agg.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+        span = "（按 %s ~ %s 累计）" % (min(days), max(days)) if len(days) > 1 else ""
         L.append("")
         if key == "versions":
-            L.append("**%s**：" % title)
+            L.append("**%s**%s：" % (title, span))
             L.append("")
-            for row in rows[:limit]:
-                L.append("- `%s`：%s" % (row.get("category"), _fmt_v(row.get("downloads"))))
+            for cat, dl in ordered:
+                L.append("- `%s`：%s" % (cat if cat is not None else "null", dl))
         else:
-            L.append("**%s**：" % title + "、".join(
-                "%s=%s" % (r.get("category"), r.get("downloads")) for r in rows[:limit]))
+            L.append("**%s**%s：" % (title, span) + "、".join(
+                "%s=%s" % (c if c is not None else "null", d) for c, d in ordered))
     if p.get("recent_error"):
         L += ["", "> ⚠️ PyPI 下载数据获取失败：%s" % p["recent_error"]]
     L.append("")

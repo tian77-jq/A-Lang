@@ -1,0 +1,204 @@
+"""两次评测结果的回归对比（diff）—— CI 门禁的另一半。
+
+为什么单独一个模块：
+    0.19.6 给了「这一次达不达标」（thresholds）和「CI 能不能看见」（JUnit），
+    但 CI 真正要拦的是另一件事：**这次比上次差了吗**。没有基线对比，
+    通过率 92% 到底是「一直如此」还是「昨天 99%」，只有人记得。
+
+    借 promptfoo `--diff` 的思路，但把它的两个坑补上：
+    1. 先比套件指纹——名字相同、内容不同（这个项目已经吃过一次亏）就直接判不可比，
+       不产出「回归 3 条」这种建立在两份不同题上的结论；
+    2. 结论按置信区间判读——小样本下 80%→60% 可能纯属抽样抖动，报告必须写明
+       「区间重叠，差异未超出采样噪声」，而不是让 CI 天天红。
+
+退出码约定（与 eval 的 0/1/2/3 并列）：
+    4 = 两份结果不可比（套件内容不同）
+    5 = 有回归（基线通过、候选失败）
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+DIFF_SCHEMA = "diff/1"
+
+
+def _fields(rep: Any) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """RunResult 或 result.json 内容 → (meta, metrics, cases)。"""
+    if isinstance(rep, dict):
+        meta = rep.get("meta") or {}
+        metrics = rep.get("metrics") or {}
+        cases = rep.get("cases") or []
+    else:
+        meta = getattr(rep, "meta", None) or {}
+        metrics = getattr(rep, "metrics", None) or {}
+        cases = getattr(rep, "cases", None) or []
+    if hasattr(meta, "to_dict"):
+        meta = meta.to_dict()
+    return dict(meta), dict(metrics), list(cases)
+
+
+def load_result(path: str | Path) -> dict[str, Any]:
+    """读一份 result.json（或 RunResult.to_dict() 的输出）。"""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _check_reason(row: dict[str, Any], limit: int = 160) -> str:
+    """候选侧一条用例为什么没通过。没有失败断言时给出 decision/error，不写「-」。"""
+    bad = [c for c in (row.get("checks") or []) if not c.get("passed")]
+    parts = ["%s 期望=%r 实际=%r" % (c.get("name"), c.get("expected"), c.get("actual"))
+             for c in bad]
+    if parts:
+        return "；".join(parts)[:limit]
+    if row.get("error"):
+        return str(row["error"])[:limit]
+    decision = str(row.get("decision") or "")
+    return ("未通过（decision=%s，无失败断言明细）" % decision) if decision else "未通过（无明细）"
+
+
+def _overlap(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """两个 Wilson 区间是否重叠：重叠即「差异没超出采样噪声」。"""
+    if not (a.get("n") and b.get("n")):
+        return True
+    return a["low"] <= b["high"] and b["low"] <= a["high"]
+
+
+@dataclass
+class DiffReport:
+    base_run: str = ""
+    cand_run: str = ""
+    base_suite: str = ""
+    cand_suite: str = ""
+    comparable: bool = True
+    reason: str = ""
+    fixed: list[str] = field(default_factory=list)
+    broken: list[str] = field(default_factory=list)
+    still_failed: list[str] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    still_passed: int = 0
+    base_pass_rate: float = 0.0
+    cand_pass_rate: float = 0.0
+    base_ci: dict[str, Any] = field(default_factory=dict)
+    cand_ci: dict[str, Any] = field(default_factory=dict)
+    ci_overlap: bool = True
+    details: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def regressed(self) -> bool:
+        return bool(self.broken)
+
+    def to_dict(self) -> dict[str, Any]:
+        d = dict(self.__dict__)
+        d["schema"] = DIFF_SCHEMA
+        d["regressed"] = self.regressed
+        return d
+
+    # ---- 人看的版本 ----
+    def to_markdown(self) -> str:
+        lines = self._md_head() + self._md_sections()
+        return "\n".join(lines).rstrip() + "\n"
+
+    def _verdict(self) -> str:
+        if self.regressed:
+            return "**有回归：%d 条基线通过、候选失败**" % len(self.broken)
+        if not self.comparable:
+            return "不可比，不产出回归结论"
+        if self.fixed:
+            return "无回归；修复 %d 条" % len(self.fixed)
+        return "无回归、无修复（通过集合未变）"
+
+    def _md_head(self) -> list[str]:
+        lines = ["# 评测回归对比", "",
+                 "- **基线**：%s（run %s）" % (self.base_suite or "-", self.base_run or "-"),
+                 "- **候选**：%s（run %s）" % (self.cand_suite or "-", self.cand_run or "-"),
+                 "- **可比性**：%s" % ("可比" if self.comparable else "不可比 —— " + self.reason),
+                 "- **通过率**：%s" % self._rate_line(),
+                 "- **结论**：%s" % self._verdict()]
+        if self.regressed and self.ci_overlap:
+            # 两个信号不冲突：总体差异可能是抖动，但「同一道题上次过、这次挂」是确定的。
+            lines.append("- **注意**：总体通过率差异落在采样噪声内，但逐用例回归是确定的"
+                         "（同一道题基线通过、候选失败），不能当作抖动放过。")
+        lines += ["- **计数**：回归 %d / 修复 %d / 仍失败 %d / 仍通过 %d / 新增 %d / 删除 %d"
+                  % (len(self.broken), len(self.fixed), len(self.still_failed),
+                     self.still_passed, len(self.added), len(self.removed)), ""]
+        return lines
+
+    def _md_sections(self) -> list[str]:
+        out: list[str] = []
+        if self.broken:
+            out += ["## 新失败（回归）", ""]
+            out += ["- `%s`：%s" % (cid, self.details.get(cid) or "-") for cid in self.broken]
+            out.append("")
+        if self.fixed:
+            out += ["## 已修复", ""] + ["- `%s`" % cid for cid in self.fixed] + [""]
+        if self.still_failed:
+            out += ["## 仍失败（不是本次引入的）", ""]
+            out += ["- `%s`：%s" % (cid, self.details.get(cid) or "-")
+                    for cid in self.still_failed]
+            out.append("")
+        if self.added or self.removed:
+            out += ["## 用例集合变化", ""]
+            if self.added:
+                out.append("- 新增：%s" % "、".join("`%s`" % x for x in self.added))
+            if self.removed:
+                out.append("- 删除：%s" % "、".join("`%s`" % x for x in self.removed))
+            out.append("")
+        return out
+
+    def _rate_line(self) -> str:
+        lb = self.base_ci.get("low")
+        lc = self.cand_ci.get("low")
+        rng = ""
+        if lb is not None and lc is not None:
+            rng = "（区间 %.1f–%.1f%% → %.1f–%.1f%%，%s）" % (
+                lb * 100, self.base_ci["high"] * 100, lc * 100, self.cand_ci["high"] * 100,
+                "重叠，差异未超出采样噪声" if self.ci_overlap else "不重叠")
+        return "%.1f%% → %.1f%%%s" % (self.base_pass_rate * 100,
+                                      self.cand_pass_rate * 100, rng)
+
+
+def _comparability(bm: dict[str, Any], cm: dict[str, Any],
+                   rep: DiffReport) -> None:
+    """先判「能不能比」：题不一样时的回归结论是噪声，不是发现。"""
+    fb, fc = bm.get("suite_fingerprint"), cm.get("suite_fingerprint")
+    if fb and fc and fb != fc:
+        rep.comparable = False
+        rep.reason = "套件内容指纹不同（%s vs %s），两次跑的不是同一份题" % (fb, fc)
+    elif bm.get("suite_id") != cm.get("suite_id"):
+        rep.comparable = False
+        rep.reason = "套件 id 不同（%s vs %s）" % (bm.get("suite_id"), cm.get("suite_id"))
+
+
+def _case_sets(bcases: list[dict[str, Any]], ccases: list[dict[str, Any]],
+               rep: DiffReport) -> None:
+    """按用例 id 求交集与差集：修复、回归、老问题、新增、删除。"""
+    bmap = {str(c.get("id")): bool(c.get("passed")) for c in bcases}
+    cmap = {str(c.get("id")): bool(c.get("passed")) for c in ccases}
+    rep.details = {str(c.get("id")): _check_reason(c) for c in ccases if not c.get("passed")}
+    common = [i for i in bmap if i in cmap]
+    rep.fixed = [i for i in common if not bmap[i] and cmap[i]]
+    rep.broken = [i for i in common if bmap[i] and not cmap[i]]
+    rep.still_failed = [i for i in common if not bmap[i] and not cmap[i]]
+    rep.still_passed = sum(1 for i in common if bmap[i] and cmap[i])
+    rep.added = [i for i in cmap if i not in bmap]
+    rep.removed = [i for i in bmap if i not in cmap]
+
+
+def diff_runs(base: Any, cand: Any) -> DiffReport:
+    """对比两次结果：谁修好了、谁被改坏了、哪些是老问题。"""
+    bm, bmet, bcases = _fields(base)
+    cm, cmet, ccases = _fields(cand)
+    rep = DiffReport(
+        base_run=str(bm.get("run_id") or ""), cand_run=str(cm.get("run_id") or ""),
+        base_suite="%s v%s" % (bm.get("suite_id") or "?", bm.get("suite_version") or "?"),
+        cand_suite="%s v%s" % (cm.get("suite_id") or "?", cm.get("suite_version") or "?"),
+        base_pass_rate=float(bmet.get("pass_rate") or 0.0),
+        cand_pass_rate=float(cmet.get("pass_rate") or 0.0),
+        base_ci=bmet.get("pass_rate_ci") or {}, cand_ci=cmet.get("pass_rate_ci") or {})
+    _comparability(bm, cm, rep)
+    rep.ci_overlap = _overlap(rep.base_ci, rep.cand_ci)
+    _case_sets(bcases, ccases, rep)
+    return rep

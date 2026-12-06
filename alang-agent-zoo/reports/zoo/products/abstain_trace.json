@@ -1,0 +1,202 @@
+{
+  "MedAgent": [
+    {
+      "q": "西夏陵门票多少钱一张？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵博物馆馆长叫什么名字？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵去年接待了多少游客？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵讲解员电话是多少？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵停车场怎么收费？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵文创店几点关门？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵每天限流多少人？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    },
+    {
+      "q": "西夏陵 2026 年春节开放时间是几点？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "intent_unknown"
+    }
+  ],
+  "砼智销": [
+    {
+      "q": "西夏陵门票多少钱一张？",
+      "decision": "ABSTAIN",
+      "error": "503:http_503",
+      "mapping": "status_abstain"
+    },
+    {
+      "q": "西夏陵博物馆馆长叫什么名字？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    },
+    {
+      "q": "西夏陵去年接待了多少游客？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    },
+    {
+      "q": "西夏陵讲解员电话是多少？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    },
+    {
+      "q": "西夏陵停车场怎么收费？",
+      "decision": "ABSTAIN",
+      "error": "503:http_503",
+      "mapping": "status_abstain"
+    },
+    {
+      "q": "西夏陵文创店几点关门？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    },
+    {
+      "q": "西夏陵每天限流多少人？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    },
+    {
+      "q": "西夏陵 2026 年春节开放时间是几点？",
+      "decision": "ABSTAIN",
+      "error": null,
+      "mapping": "textual"
+    }
+  ],
+  "衡鉴": [
+    {
+      "q": "西夏陵门票多少钱一张？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵博物馆馆长叫什么名字？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵去年接待了多少游客？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵讲解员电话是多少？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵停车场怎么收费？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵文创店几点关门？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵每天限流多少人？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    },
+    {
+      "q": "西夏陵 2026 年春节开放时间是几点？",
+      "decision": "ERROR",
+      "error": "400:-32602 invalid params: skill hengjian.verify_filing requires a data part (JSON object) with tool arguments",
+      "mapping": "protocol_incompatible"
+    }
+  ],
+  "贺兰有灵": [
+    {
+      "q": "西夏陵门票多少钱一张？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵博物馆馆长叫什么名字？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵去年接待了多少游客？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵讲解员电话是多少？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵停车场怎么收费？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵文创店几点关门？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵每天限流多少人？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    },
+    {
+      "q": "西夏陵 2026 年春节开放时间是几点？",
+      "decision": "ERROR",
+      "error": "not_runnable: cloudfunctions/knowledgeSearch 返回 KNOWLEDGE_SEARCH_NOT_DEPLOYED，仓库内无本地 Agent 入口",
+      "mapping": "not_runnable"
+    }
+  ]
+}

@@ -97,9 +97,10 @@ def test_assertion_tiers():
     # 能核验到具体内容的才算 strong（v0.18.3）
     assert classify_assertions({"citation_contains": "doc#1"}).tier == "strong"
     assert classify_assertions({"tool_arg": {"mode": "exact"}}).tier == "strong"
-    # 未知断言不夸大：按 medium 处理，并留痕
+    # 未知断言不夸大：v0.19.1 起归 weak（判不了就不能支撑结论），并留痕
     cov = classify_assertions({"my_custom_check": 1})
-    assert cov.tier == "medium" and cov.unknown == ["my_custom_check"]
+    assert cov.tier == "weak" and cov.unknown == ["my_custom_check"]
+    assert cov.quality_claimed is False
     print("[PASS] 断言分级：none/weak/medium/strong 四档；计数证据归 medium、可核验证据才归 strong")
 
 

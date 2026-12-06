@@ -11,10 +11,14 @@ import json
 import threading
 import time
 import uuid
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
+
+#: 进程内保留的 span 上限。够定位一次压测的尾部现场，又不会把内存吃穿。
+DEFAULT_MAX_SPANS = 10000
 
 
 def _id() -> str:
@@ -50,12 +54,21 @@ class TraceRecorder:
     - start()/end() 手动开闭，或用 span() 上下文管理器。
     - 每个线程一个当前 trace_id / parent_id，跨线程不串味。
     - export() 出 dict 列表，flush() 落 JSONL（排错模型的输入格式）。
+
+    **容量上限（v0.19.2 起）**：`max_spans` 默认 10000，超出后按环形缓冲丢弃最旧的
+    span 并累加 `dropped`。压测工具自己不能是内存黑洞——旧实现 `_spans` 是无上限
+    list，实测每请求约 738 B，100 万请求就是 700 MB，大压力测试会因为工具自身
+    OOM 而毁掉结果。
     """
 
-    def __init__(self) -> None:
-        self._spans: list[Span] = []
+    def __init__(self, max_spans: int = DEFAULT_MAX_SPANS) -> None:
+        if max_spans <= 0:
+            raise ValueError("max_spans 必须 > 0")
+        self.max_spans = int(max_spans)
+        self._spans: deque[Span] = deque(maxlen=self.max_spans)
         self._lock = threading.Lock()
         self._local = threading.local()
+        self._dropped = 0
 
     # ---- 内部 ----
     def _current_trace(self) -> str:
@@ -84,6 +97,8 @@ class TraceRecorder:
         sp.end_ns = time.perf_counter_ns()
         sp.status = {"code": "OK" if ok else "ERROR", "message": message}
         with self._lock:
+            if len(self._spans) >= self.max_spans:
+                self._dropped += 1            # deque 会自动丢掉最旧一条
             self._spans.append(sp)
         self._local.parent_id = sp.parent_id
         return sp
@@ -99,14 +114,28 @@ class TraceRecorder:
             self.end(sp, ok=False, message="%s: %s" % (type(exc).__name__, exc))
             raise
 
-    def reset_trace(self) -> None:
-        """开始一段全新 trace（例如一次新的压测批次）。"""
+    def reset_trace(self, clear: bool = False) -> None:
+        """开始一段全新 trace（例如一次新的压测批次）。
+
+        clear=True 时同时清空已记录的 span 与丢弃计数——压测这类长跑批次
+        结束/开始时应当清掉上一批的现场，否则 span 只会一路累积。
+        """
         self._local.trace_id = None
         self._local.parent_id = None
+        if clear:
+            self.clear()
 
     # ---- 导出 ----
     def spans(self) -> list[Span]:
         return list(self._spans)
+
+    def stats(self) -> dict[str, Any]:
+        """容量与截断情况：报告里应当披露「只保留了最近 N 条」。"""
+        with self._lock:
+            retained = len(self._spans)
+        return {"retained": retained, "max_spans": self.max_spans,
+                "dropped": self._dropped,
+                "truncated": self._dropped > 0}
 
     def export(self) -> list[dict[str, Any]]:
         return [s.to_dict() for s in self._spans]
@@ -123,6 +152,7 @@ class TraceRecorder:
     def clear(self) -> None:
         with self._lock:
             self._spans.clear()
+            self._dropped = 0
 
 
 tracer = TraceRecorder()

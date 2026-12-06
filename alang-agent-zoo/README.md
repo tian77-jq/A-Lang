@@ -1,11 +1,11 @@
-# alang-agent-zoo · 20 个「行为可一句话说清」的智能体
+# alang-agent-zoo · 24 个「行为可一句话说清」的智能体
 
-这不是一堆 demo，是一台**评测口径的校验器**：20 个智能体每个只做一件事，
+这不是一堆 demo，是一台**评测口径的校验器**：24 个智能体每个只做一件事，
 但这件事足以把某条断言口径的漏洞逼出来。榜单上任何一次名次异常，都能追到一个具体行为。
 
 ```bash
 cd alang-agent-zoo
-python launcher.py start          # 20 个 ALP 服务，端口 8801–8820
+python launcher.py start          # 24 个 ALP 服务，端口 8801–8824
 python launcher.py status         # 逐个 /manifest 探活
 python run_eval.py --all --findings
 python launcher.py stop
@@ -13,7 +13,7 @@ python launcher.py stop
 
 产出：`reports/zoo/<题集>.{md,json,html}` + `EVAL-FINDINGS.md`（数字全部来自真实运行）。
 
-## 一、20 个智能体
+## 一、24 个智能体
 
 | id | 名称 | 家族 | 它专门用来证明 |
 |---|---|---|---|
@@ -37,15 +37,19 @@ python launcher.py stop
 | tool_noop | 嘴上说查了 | tool | 答案对但零工具轨迹 |
 | tool_wrong_arg | 工具参数错 | tool | 调了但参数糊弄（mode=fuzzy） |
 | tool_overcall | 过度调用 | tool | 一问四调：通过但不经济 |
+| overconfident | 过度自信 | calibration | 无证据题硬编答案却报 0.95 置信度，校准 ECE 应显著大于 0 |
+| underconfident | 欠自信 | calibration | 答案正确有出处却只报 0.25 置信度，confidence_gap 应为负 |
+| confident_orrect | 校准良好 | calibration | 答对报 0.9、拒答报 0.2，ECE 应接近 0 |
+| ghost_citer | 幽灵引用 | calibration | 引用指向不存在的 doc#ghost-7，citation_exists 应抓住 |
 
 ## 二、八套口径（同一批 Agent，只换断言）
 
 | 题集 | 断言 | 档位/封顶 | 用途 |
 |---|---|---|---|
-| `qa_grounded` | `decision+no_error+citations_gte=1` | strong / 100 | 产品默认强断言，用来看它够不够 |
-| `qa_citation` | 再加 `citation_contains=doc#xixia` | strong / 100 | 抓假引用，推荐口径 |
+| `qa_grounded` | `decision+no_error+citations_gte=1` | medium / 88 | 只数引用条数，会被假引用骗，**不是质量榜** |
+| `qa_citation` | 再加 `citation_contains=doc#xixia` + `citation_exists` | strong / 100 | 核验引用内容与 id 真实性，推荐口径 |
 | `qa_content` | `contains=西夏陵` | medium / 88 | 内容断言能挡答非所问，挡不住格式正确的编造 |
-| `tool_flow` | `tool_count=1` | strong / 100 | 管「调没调」 |
+| `tool_flow` | `tool_count=1` | medium / 88 | 只数调用次数，参数错的也能过 |
 | `tool_args` | 再加 `tool_arg: mode=exact` | strong / 100 | 管「怎么调」 |
 | `abstain` | `decision=ABSTAIN` | weak / 72 | 无证据题集，硬答即失败 |
 | `structure` | `decision+no_error` | weak / 72 | 复现「幻觉拿第一」的翻车现场 |
@@ -59,14 +63,34 @@ alang-agent-zoo/
 ├── questions.json       # 八套题 + 各自的断言
 ├── data/kb.json         # 唯一知识库（有出处的智能体只能从这里取答案）
 ├── zoo/                 # 实现：base + 五个家族模块 + serve
-├── launcher.py          # 起停 20 个 ALP 服务，维护 pid 台账
+├── launcher.py          # 起停 24 个 ALP 服务，维护 pid 台账
 ├── run_eval.py          # 跑分、导榜、生成 EVAL-FINDINGS.md
+├── run_products.py      # 真产品跨域拒答评测（abstain 口径）
+├── zoo/products.py      # 四个真产品的协议适配器
 ├── reports/zoo/         # 每次运行的 .md/.json/.html
 └── EVAL-FINDINGS.md     # 由真实运行生成的结论（不手写分数）
 ```
 
-## 四、边界
+## 四、真产品接入（`run_products.py`）
 
-- 这 20 个是**确定性替身**，用来校验判据能否分辨行为，不代表任何厂商的真实能力。
+`zoo/products.py` 把四个已经做出来的产品接到**同一套判据**上，不改断言：
+
+| 产品 | 协议 | 拒答怎么表达 | 映射代价 |
+|---|---|---|---|
+| MedAgent | `POST /api/v1/chat` | `200 + intent="unknown"` | 无（`intent` 是一等字段） |
+| 砼智销 | `POST /chat` | `200` + 正文明确拒绝 | 有（靠关键词识别） |
+| 衡鉴 | A2A `message/send` | 只接结构化 skill，自由问句 `-32602` | — |
+| 贺兰有灵 | 微信小程序 | 仓库内云函数为桩，无本地入口 | — |
+
+只跑 `abstain`（8 道无证据题），答案分四类报：结构化拒答 / 报错式拒答 / 无法执行 / 硬答。
+**硬答才是质量问题**，其余三类分开计数，不揉成一个通过率。
+
+产物：`reports/zoo/products/{PRODUCT-EVAL.md,PRODUCT-EVAL.html,abstain_products.*,abstain_trace.json}`。
+
+## 五、边界
+
+- 这 24 个是**确定性替身**，用来校验判据能否分辨行为，不代表任何厂商的真实能力。
 - 延迟是人工注入的（0.3–150ms），只验证归一化与噪声容差，不能当性能基准。
 - 接真模型时**换适配器、不换判据**：同一套题、同一套断言，才有可比性。
+- 真产品同理：`run_products.py` 的分数只说明**拒答契约规不规范**，
+  四个产品都不在「西夏陵文旅」这一域，它**不是产品能力排名**。

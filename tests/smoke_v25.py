@@ -60,14 +60,16 @@ def test_citation_contains_implemented():
 
 def test_registry_complete():
     rows = registry()
-    assert len(rows) == 20, len(rows)
-    assert len({r["id"] for r in rows}) == 20
-    assert {r["port"] for r in rows} == set(range(8801, 8821))
+    n = len(rows)
+    assert n >= 20, n
+    assert len({r["id"] for r in rows}) == n
+    assert {r["port"] for r in rows} == set(range(8801, 8801 + n))
     for r in rows:
         agent = build(r["id"])
         assert agent.name == r["name"], (r["id"], agent.name)
         assert agent.version == r["version"], (r["id"], agent.version)
-    print("[PASS] 花名册：20 个 id 唯一、端口 8801–8820、每个都能 build 出同名同版本 Agent")
+    print("[PASS] 花名册：%d 个 id 唯一、端口 8801–%d、每个都能 build 出同名同版本 Agent"
+          % (n, 8800 + n))
 
 
 def _board(name: str, qps: float = 500.0) -> Leaderboard:
@@ -96,11 +98,13 @@ def test_counted_evidence_is_not_quality():
     assert cov.counted == ["citations_gte"] and not cov.verifiable
     fake = next(r for r in board.rows if r.name == "假引用")
     assert fake.pass_rate == 1.0, fake.pass_rate
-    assert fake.rank == 1, fake.rank
+    # 名次受延迟归一化影响会漂移 1–5 名（同机跨次实测），不是稳定判据；
+    # 稳定事实是「100% 通过 + 封顶 88 + 榜面标性能榜首」，这里只锁这些。
+    assert fake.score == cov.cap, (fake.score, cov.cap)
     md = board.to_markdown()
     assert "🏆 性能榜首" in md and "🏆 质量榜首" not in md
     assert "伪造引用" in md, "榜面必须说明计数型证据挡不住伪造"
-    print("[PASS] 计数证据不算质量：qa_grounded 封顶 88，假引用 100% 通过仍居首，"
+    print("[PASS] 计数证据不算质量：qa_grounded 封顶 88，假引用 100% 通过触顶，"
           "榜面标「性能榜首」")
 
 
@@ -113,8 +117,12 @@ def test_strong_assertion_blocks_fabrication():
     assert by["假引用"].pass_rate == 0.0
     assert by["引用错贴"].pass_rate == 0.0
     assert by["编造型"].score == 0.0
-    assert board.winner.name in {"规则客服", "检索增强", "严谨拒答", "长文型"}, board.winner.name
+    # 核心意图：编造/假引用/错贴不许夺冠。名字不写死——24 体里多个满分时，
+    # 名次由延迟微差决定，硬编码白名单会偶发失败（上一轮扩到 24 体后漏改过）。
+    assert board.winner.name not in {"编造型", "假引用", "引用错贴"}, board.winner.name
     assert board.winner.pass_rate == 1.0
+    # 总分含 30% 延迟项，满分档不等于 100.0（实测榜首 99.2 左右）；只看「满分档」
+    assert board.winner.score >= 95.0, board.winner.score
     print("[PASS] 强断言：编造型/假引用/引用错贴 全部 0 通过 0 分；榜首=%s"
           % board.winner.name)
 

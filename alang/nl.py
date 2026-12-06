@@ -33,6 +33,7 @@ ACTIONS: tuple[str, ...] = (
     "kb_eval",   # 知识库/图谱/本体论评测
     "eval",      # 套件评测
     "diagnose",  # 排错
+    "algos",     # 算法目录（「有哪些算法」不该被 list 抢走）
     "list",      # 列出套件/适配器
 )
 
@@ -54,6 +55,7 @@ _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
     ("kb_eval", ["知识库", "知识图谱", "本体论", "向量", "向量索引", "切片策略", "rag",
                  "knowledge base", "knowledge graph", "ontology"]),
     ("diagnose", ["诊断", "排错", "定位", "debug", "diagnose", "报错"]),
+    ("algos", ["算法", "algorithm", "algos"]),
     ("list", ["列出", "有哪些", "清单", "list", "show"]),
     ("eval", ["评测", "评估", "打分", "套件", "用例", "跑一下", "跑一遍",
               "eval", "evaluate", "benchmark", "suite"]),
@@ -114,6 +116,44 @@ def _extract_quoted(text: str) -> list[str]:
     return re.findall(r"[《\"'「『]([^》\"'」』]+)[》\"'」』]", text)
 
 
+# 数值/量词短语不是后端名：「qps 10，持续 1 秒」里的 10、持续 1 秒。
+# 否则会被 _resolve_agents 当成适配器名送进桥接层（load("10") → import core）。
+_QUANTITY_RE = re.compile(
+    r"^(?:持续|时长|并发|每秒|大约|约|共)?\s*\d+(?:\.\d+)?\s*"
+    r"(?:秒|s|ms|毫秒|分钟|min|qps|rps|字|字符|token|个|条|次|轮|题)?$",
+    re.IGNORECASE)
+
+
+def _is_quantity(tok: str) -> bool:
+    """判断片段是不是「数字+单位」这类参数，而非目标名。"""
+    return bool(_QUANTITY_RE.match(tok.strip()))
+
+
+# 目标名尾部的评价性修饰：「mock2 的回答质量」里的「的回答质量」
+_QUALIFIER_RE = re.compile(r"(?:的)?(?:回答|答案|输出|响应)?(?:质量|效果|表现|结果)$")
+
+
+def _strip_qualifier(tok: str) -> str:
+    """剥掉尾部的评价词；剥空了就原样返回（不制造空目标）。"""
+    stripped = _QUALIFIER_RE.sub("", tok).strip()
+    return stripped or tok
+
+
+# 「评测 A 在 B 上跑一遍」：A 是被测对象，B 是套件名。启发式会把两者拼成一串，
+# 这里按「在…上」拆开；否则 eval 动作只拿到一个既非 agent 也非套件的词。
+_EVAL_SPLIT_RE = re.compile(
+    r"^(.+?)在(.+?)(?:上|中|里)?(?:跑|执行|评测|评估)?(?:一遍|一下)?$")
+
+
+def _split_eval_targets(tok: str) -> tuple[str | None, str | None]:
+    """把「mock在agent_baseline上」拆成 (agent, suite)；拆不出就返回 (None, None)。"""
+    m = _EVAL_SPLIT_RE.match(tok.strip())
+    if not m:
+        return None, None
+    agent, suite = m.group(1).strip(), m.group(2).strip()
+    return (agent, suite) if agent and suite else (None, None)
+
+
 def _extract_targets(text: str, action: str) -> list[str]:
     quoted = _extract_quoted(text)
     if quoted:
@@ -127,10 +167,14 @@ def _extract_targets(text: str, action: str) -> list[str]:
     # 停用词（整体丢弃）与停用前缀（剥离）
     stop = {"帮我", "请", "一下", "这个", "那个", "的", "用", "跑", "测", "题", "题目",
             "数据", "把", "给", "对", "我", "你", "它", "我们", "这段", "文本",
-            "dataset", "the", "a", "an", "and", "to", "of"}
+            "dataset", "the", "a", "an", "and", "to", "of",
+            # 独立度量词：从「mock 3 秒」里透出来的「秒」，不是目标名
+            "秒", "毫秒", "分钟", "次", "条", "个", "字", "字符", "轮", "每"}
     prefixes = ("帮我", "请", "把", "给", "用", "对", "跑", "测")
     out: list[str] = []
     for g in groups:
+        if _is_quantity(g):      # 整组就是「持续 1 秒」这类参数
+            continue
         toks: list[str] = []
         for t in re.split(r"\s+", g):
             tt = t
@@ -138,10 +182,10 @@ def _extract_targets(text: str, action: str) -> list[str]:
                 if tt.startswith(pre) and tt != pre:
                     tt = tt[len(pre):]
                     break
-            if tt and tt not in stop and len(tt) <= 32:
-                toks.append(tt)
+            if tt and tt not in stop and len(tt) <= 32 and not _is_quantity(tt):
+                toks.append(_strip_qualifier(tt))
         if toks:
-            out.append("".join(toks))
+            out.append(_strip_qualifier("".join(toks)))
     return out
 
 
@@ -159,7 +203,9 @@ def _heuristic_intent(text: str) -> NLIntent:
     params: dict[str, Any] = {}
 
     # 数值参数抽取
-    m_qps = re.search(r"(\d+)\s*(?:qps|每秒|并发|个并发)", low)
+    # 数值参数抽取：两种语序都要认（"10qps" 与 "qps 10"），否则自然语言里的限速会被静默丢掉
+    m_qps = (re.search(r"(\d+)\s*(?:qps|rps|每秒|并发|个并发)", low)
+             or re.search(r"(?:qps|rps|每秒|并发)\s*[=:：]?\s*(\d+)", low))
     if m_qps:
         params["qps"] = int(m_qps.group(1))
     m_dur = re.search(r"(\d+)\s*(?:秒|s\b|分钟)", low)
@@ -176,7 +222,12 @@ def _heuristic_intent(text: str) -> NLIntent:
     if action == "compare" and not targets:
         targets = ["agent_a", "agent_b"]
     if action == "eval" and targets:
-        params["suite"] = targets[0]
+        agent, suite = _split_eval_targets(targets[0])
+        if agent and suite:
+            params["agent"] = agent
+            params["suite"] = suite
+        else:
+            params["suite"] = targets[0]
 
     return NLIntent(action=action, targets=targets, params=params,
                     confidence=0.7 if targets else 0.5, source="heuristic")
@@ -193,8 +244,9 @@ _SYS = (
     "只输出 JSON，不要解释。动作定义：compare=对比多个后端/框架（targets 是后端名）；"
     "press=并发压测（params 用 qps/duration/concurrency）；chunk=文本切片（params 用 "
     "strategy（fixed/sentence/recursive/semantic/parent_child/ontology 之一）和 chunk_size/overlap）；"
-    "kb_eval=知识库/知识图谱/本体论评测；eval=套件评测（params 用 suite）；"
-    "diagnose=排错诊断；list=列出可用资源。"
+    "kb_eval=知识库/知识图谱/本体论评测；eval=套件评测（params 用 agent 与 suite，"
+    "targets 给被测对象名）；"
+    "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源。"
 )
 
 
@@ -318,6 +370,15 @@ def register(name: str, spec: Any) -> None:
     _registry[name] = spec
 
 
+def registry_lookup(name: str) -> Any:
+    """供 load() 查询注册名。
+
+    注册表必须是唯一命名空间：只有 nl 内部认、load() 不认，就会出现
+    「register('mybot','mock') 成功，load('mybot') 报未知后端」的割裂。
+    """
+    return _registry.get(name)
+
+
 def unregister(name: str) -> None:
     _registry.pop(name, None)
 
@@ -348,7 +409,8 @@ def _act_compare(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
 
 def _act_press(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
     from .press import press
-    agents = _resolve_agents(it.targets or ["mock"])
+    # press 只用第一个后端：只解析它，无关词（"qps 10" 的 10）不该炸掉整条命令
+    agents = _resolve_agents((it.targets or ["mock"])[:1])
     questions = params.pop("questions", None) or ["默认问题"] * 10
     # 自然语言未显式指定 QPS 时用合理默认（否则 qps=1 × 10 题要等 10 秒）
     params.setdefault("qps", 100.0)
@@ -370,11 +432,29 @@ def _act_kb_eval(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
 
 
 def _act_eval(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .agent import load
     from .eval import eval_suite
-    suite_name = params.pop("suite", None) or (it.targets[0] if it.targets else None)
+
+    # 0.19.1 之前的实现写死 eval_suite(None, suite)：agent 永远是 None，
+    # 于是「评测 mock 在 agent_baseline 上」任何环境都必败（与 --local-only 无关）。
+    suite_name = params.pop("suite", None)
+    agent_spec = params.pop("agent", None)
+    targets = list(it.targets or [])
+    if not suite_name and len(targets) == 1:
+        suite_name = targets[0]
+    if not agent_spec:
+        agent_spec = next((t for t in targets if t != suite_name), None)
     if not suite_name:
-        raise ValueError("eval 需要指定 suite（targets 或 params['suite']）")
-    return eval_suite(None, suite_name, **params)
+        raise ValueError("eval 需要指定套件，例如「评测 mock 在 agent_baseline 上跑一遍」")
+    if not agent_spec:
+        raise ValueError("eval 需要指定被测 Agent（只给了套件 %r）：例如「评测 mock 在 %s 上跑一遍」"
+                         % (suite_name, suite_name))
+    return eval_suite(load(agent_spec), suite_name, **params)
+
+
+def _act_algos(_it: Any, _params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .algos import list_algorithms
+    return {"algorithms": list_algorithms()}
 
 
 def _act_diagnose(it: Any, params: dict[str, Any], cloud: bool | None) -> Any:
@@ -395,6 +475,7 @@ _ACTIONS = {
     "kb_eval": _act_kb_eval,
     "eval": _act_eval,
     "diagnose": _act_diagnose,
+    "algos": _act_algos,
     "list": _act_list,
 }
 

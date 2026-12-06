@@ -439,26 +439,25 @@ def benchmark_search(vectors: Sequence[Sequence[float]],
     """
     vecs = [list(v) for v in vectors]
     flat = FlatIndex(vecs)
-    ground = [flat.search(q, k) for q in queries]
-    nq = len(queries)
-
-    # flat 精确基准（加速比 / 召回都相对它）
+    # 基准与 flat 计时合并成一次循环：原来对同一组查询跑了 40 遍，白花一倍时间
     t0 = time.perf_counter()
-    for q in queries:
-        flat.search(q, k)
+    ground = [flat.search(q, k) for q in queries]
     flat_elapsed = time.perf_counter() - t0
+    nq = len(queries)
     flat_qps = nq / flat_elapsed if flat_elapsed > 0 else 0.0
 
-    indexes = {
-        "flat": flat,
-        "ivf": IVFIndex.build(vecs, n_clusters=n_clusters, seed=seed),
-        "pq": PQIndex.build(vecs, m=m, ksub=ksub, seed=seed),
+    # 按需构建：只测 flat 时不该付 IVF/PQ 的 kmeans 代价
+    # （400×16 维做 PQ 的 4 段 k-means 是 20 多秒，但 flat 检索本身只有毫秒级）
+    builders: dict[str, Any] = {
+        "flat": lambda: flat,
+        "ivf": lambda: IVFIndex.build(vecs, n_clusters=n_clusters, seed=seed),
+        "pq": lambda: PQIndex.build(vecs, m=m, ksub=ksub, seed=seed),
     }
     out: list[SearchBenchmark] = []
     for method in methods:
-        if method not in indexes:
+        if method not in builders:
             continue
-        idx = indexes[method]
+        idx = builders[method]()
         t0 = time.perf_counter()
         results = [idx.search(q, k) for q in queries]
         elapsed = time.perf_counter() - t0

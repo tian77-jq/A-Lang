@@ -24,8 +24,11 @@ DATA = Path(__file__).resolve().parents[1] / "data" / "intent"
 def test_actions():
     assert INTENT_ACTIONS == ("compare", "press", "chunk", "kb_eval",
                               "eval", "diagnose", "list"), INTENT_ACTIONS
-    # 与 nl.ACTIONS 同值（语言面保持一致）
-    assert tuple(alang.ACTIONS) == INTENT_ACTIONS
+    # 语言侧在 0.19.1 新增 algos（「有哪些算法」原被 list 抢走）；
+    # 本地 7 类小模型没有该标签的训练样本，故模型标签空间**刻意不扩**——
+    # 不假装「能识别」，只如实记录这条差异。
+    assert [a for a in alang.ACTIONS if a not in INTENT_ACTIONS] == ["algos"], alang.ACTIONS
+    assert all(a in alang.ACTIONS for a in INTENT_ACTIONS), alang.ACTIONS
 
 
 def test_prompt():

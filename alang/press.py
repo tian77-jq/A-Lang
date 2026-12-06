@@ -14,12 +14,20 @@ import concurrent.futures
 import os
 import threading
 import time
+from collections import namedtuple
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
 from .agent import Agent
 from .trace import tracer
+
+#: 一次请求的原始记录。用具名元组而非裸三元组，是为了给失败明细留题干字段，
+#: 同时保持按下标访问（r[0]/r[1]/r[2]）的旧代码不变。
+_Call = namedtuple("_Call", "lat err ans question")
+
+#: 报告里最多保留多少条失败样例；超出只计数不落明细，避免 HTML 被刷爆。
+MAX_FAILURES = 20
 
 
 @dataclass
@@ -39,6 +47,12 @@ class PressReport:
     total_output_tokens: int = 0
     total_cost: float | None = None
     ttft_ms: list[float] = field(default_factory=list)
+    #: 逐题断言结果 True/False（只在 expect 非空时填）；一致性与校准的数据源
+    pass_flags: list[bool] = field(default_factory=list)
+    #: 逐题自报置信度（Answer.confidence 非 None 的题才收）
+    confidences: list[float] = field(default_factory=list)
+    #: 失败样例（题干 + 失败断言 / 错误），上限 MAX_FAILURES；用于在报告里定位错题
+    failures: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def total_tokens(self) -> int:
@@ -190,6 +204,37 @@ class TokenBucket:
                 time.sleep(max(0.0, need - 0.005))
 
 
+def _validate_load(questions: Iterable[str], qps: Any,
+                   duration: float | None, concurrency: int,
+                   burst: float | None, agent: Any) -> tuple[list[str], int, float]:
+    """压测入参校验 + 请求总数与令牌桶容量推导。
+
+    单独抽出来有两个理由：press 本身已经过长；以及这里的错误信息必须
+    「指向调用方」——参数错被报成后端答错时，用户会去查模型而不是查自己的调用。
+    """
+    qs = list(questions)
+    if not qs:
+        raise ValueError("press 需要至少一个问题")
+    if qps is None:
+        # 旧实现直接 `if qps <= 0`，None 会抛 TypeError 而不是可读的参数错误；
+        # 自然语言长指令（5000 字以上）恰好会构造出 qps=None 这条路。
+        raise ValueError("qps 不能为 None（默认 1.0）；请显式给出每秒请求数")
+    if isinstance(qps, bool) or not isinstance(qps, (int, float)):
+        raise ValueError("qps 必须是数值，实际是 %r（类型 %s）"
+                         % (qps, type(qps).__name__))
+    if qps <= 0:
+        raise ValueError("qps 必须 > 0")
+    n = max(1, int(qps * duration)) if duration is not None else len(qs)
+    serialized = concurrency > 1 and not getattr(agent, "thread_safe", True)
+    if burst is not None:
+        capacity = float(burst)
+    elif serialized:
+        capacity = 1.0
+    else:
+        capacity = float(max(1, concurrency))
+    return qs, n, capacity
+
+
 def press(agent: Agent, questions: Iterable[str], *,
           qps: float = 1.0, duration: float | None = None,
           concurrency: int = 1, expect: dict[str, Any] | None = None,
@@ -211,23 +256,9 @@ def press(agent: Agent, questions: Iterable[str], *,
     - 预热：warmup>0 时先发 warmup 次请求（不计入统计），消除冷启动（连接建立/线程池
       预热/首次编译）对延迟指标的影响，避免「预热慢但稳态快」的服务被误判。
     """
-    qs = list(questions)
-    if not qs:
-        raise ValueError("press 需要至少一个问题")
-    if qps <= 0:
-        raise ValueError("qps 必须 > 0")
-    if duration is not None:
-        n = max(1, int(qps * duration))
-    else:
-        n = len(qs)
-
+    qs, n, capacity = _validate_load(questions, qps, duration, concurrency, burst,
+                                     agent)
     serialized = concurrency > 1 and not getattr(agent, "thread_safe", True)
-    if burst is not None:
-        capacity = float(burst)
-    elif serialized:
-        capacity = 1.0
-    else:
-        capacity = float(max(1, concurrency))
     bucket = TokenBucket(qps, capacity=capacity)
 
     inj = None
@@ -244,6 +275,9 @@ def press(agent: Agent, questions: Iterable[str], *,
         except Exception:  # noqa: BLE001  # 刻意忽略：预热请求不计入统计
             pass
 
+    # 每批压测都开一段新 trace：span 有容量上限，不重置的话上一批的现场会
+    # 一路挤占缓冲区，导致本次故障的尾部现场被更早的无关 span 顶掉。
+    tracer.reset_trace()
     with tracer.span("press", "PRESS", attrs={
         "agent": agent.name, "target_qps": qps, "n": n, "concurrency": concurrency,
         "burst": capacity, "serialized": serialized,
@@ -260,6 +294,12 @@ def press(agent: Agent, questions: Iterable[str], *,
         if diagnose:
             from .diagnose import diagnose as run_diagnose
             rep.diagnosis = run_diagnose(spans=tracer.export(), **(diag_cfg or {}))
+    st = tracer.stats()
+    if st["truncated"]:
+        # 截断必须披露：否则「按 trace 数请求数」会少算，排查时误判请求没发出去
+        rep.notes.append(
+            "trace 仅保留最近 %d 条 span（本批共丢弃 %d 条），故障定位以末段请求为准"
+            % (st["max_spans"], st["dropped"]))
     return rep
 
 
@@ -276,9 +316,9 @@ def _run_load(target: Any, qs: list[str], *, n: int, bucket: TokenBucket,
         bucket.acquire()
         try:
             ans = target(q)
-            results.append((ans.latency_ms, ans.error, ans))
+            results.append(_Call(ans.latency_ms, ans.error, ans, q))
         except Exception as exc:  # noqa: BLE001
-            results.append((0.0, "%s: %s" % (type(exc).__name__, exc), None))
+            results.append(_Call(0.0, "%s: %s" % (type(exc).__name__, exc), None, q))
 
     t0 = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as ex:
@@ -321,16 +361,58 @@ def _press_notes(serialized: bool, concurrency: int, capacity: float,
     return notes
 
 
+def _describe_failure(call: _Call, expect: dict[str, Any] | None) -> dict[str, Any] | None:
+    """把一个失败请求整理成可定位的样例；通过或未设断言时返回 None。
+
+    压测报告长期只有聚合通过率，看不出是哪道题、哪条断言挂了 —— 排查时只能
+    重跑单题复现。这里把题干与失败断言一起留下，报告本身即可定位。
+    """
+    if call.err is not None:
+        return {"question": call.question, "error": call.err, "reason": "调用异常"}
+    ans = call.ans
+    if ans is None or expect is None:
+        return None
+    verdict = ans.verify(**expect)
+    if verdict["passed"]:
+        return None
+    bad = [c for c in verdict["checks"] if not c["passed"]]
+    reason = "; ".join("%s 期望=%r 实际=%r" % (c["name"], c["expected"], c["actual"])
+                       for c in bad)
+    return {"question": call.question, "error": ans.error or "", "reason": reason}
+
+
 def _build_report(*, agent_name: str, n: int, dur: float,
-                  results: list[tuple[float, str | None, Any]],
+                  results: list[_Call],
                   expect: dict[str, Any] | None, notes: list[str],
                   inj: Any) -> PressReport:
     """把原始请求记录聚合成 PressReport（延迟 / 错误 / 断言通过率 / token 成本）。"""
     lats = [r[0] for r in results if r[1] is None]
     errs = sum(1 for r in results if r[1] is not None)
-    passed = sum(1 for r in results
-                 if r[2] is not None and expect is not None
-                 and r[2].verify(**expect)["passed"])
+    flags: list[bool] = []
+    confs: list[float] = []
+    fails: list[dict[str, Any]] = []
+    more_fails = 0
+    for r in results:
+        ans = r[2]
+        if ans is not None:
+            if expect is not None:
+                flags.append(bool(ans.verify(**expect)["passed"]))
+            conf = getattr(ans, "confidence", None)
+            if conf is not None:
+                try:
+                    confs.append(float(conf))
+                except (TypeError, ValueError):
+                    notes.append("自报置信度 %r 非数值，已排除校准统计" % (conf,))
+        failure = _describe_failure(r, expect)
+        if failure is not None:
+            if len(fails) < MAX_FAILURES:
+                fails.append(failure)
+            else:
+                more_fails += 1
+    if more_fails:
+        notes.append("失败样例仅保留前 %d 条，另有 %d 条只计数未落明细"
+                     % (MAX_FAILURES, more_fails))
+    passed = sum(flags)
     tin, tout, cost, ttfts = _token_totals(results)
     return PressReport(
         agent=agent_name, total=n, duration_s=round(dur, 3),
@@ -344,4 +426,7 @@ def _build_report(*, agent_name: str, n: int, dur: float,
         total_output_tokens=tout,
         total_cost=cost,
         ttft_ms=ttfts,
+        pass_flags=flags,
+        confidences=confs,
+        failures=fails,
     )

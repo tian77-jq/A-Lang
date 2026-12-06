@@ -167,5 +167,18 @@ def _eval_native(agent: Any, suite_path: Path, *, out_dir: str | Path | None,
             suite.id, suite.version, result.meta.adapter_name,
             m.get("pass_rate", 0) * 100, m.get("n_cases", 0),
             lat.get("mean_ms", 0), lat.get("p95_ms", 0)))
-        print("报告：", out / result.meta.run_id / "report.md")
+        notes = ["套件告警：" + w for w in (m.get("suite_warnings") or [])]
+        if m.get("cases_without_checks"):
+            notes.append("⚠ %d 条用例没有任何判分规则，已按失败计" % m["cases_without_checks"])
+        if m.get("contract_violations"):
+            notes.append("⚠ %d 条用例的后端返回值违反 Answer 契约" % m["contract_violations"])
+        mt = m.get("multi_turn") or {}
+        if mt.get("cases_last_turn_only"):
+            notes.append("⚠ %d 条多轮用例只判了末轮（未写 expect_turns）"
+                         % mt["cases_last_turn_only"])
+        run_dir = out / result.meta.run_id
+        notes.append("报告：%s" % (run_dir / "report.md"))
+        if (run_dir / "report.html").exists():
+            notes.append("HTML 报告：%s" % (run_dir / "report.html"))
+        print("\n".join("  " + x for x in notes))
     return result
