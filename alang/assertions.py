@@ -82,7 +82,8 @@ COUNTED_EVIDENCE_CHECKS: frozenset[str] = frozenset({
 #: **可核验证据**：断言能落到具体内容上——引用必须指向指定文档、工具参数必须
 #: 精确匹配、调用链路顺序可查。这是唯一撑得起「质量榜」的口径。
 VERIFIABLE_EVIDENCE_CHECKS: frozenset[str] = frozenset({
-    "citation_contains", "citation_exists", "tool_arg", "tool_chain", "tool_error",
+    "citation_contains", "citation_exists", "citation_supports",
+    "tool_arg", "tool_chain", "tool_error",
 })
 
 #: 两者的并集（兼容旧代码里的引用）。

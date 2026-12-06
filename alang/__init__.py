@@ -70,7 +70,7 @@ from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
 from .trace import Span, TraceRecorder, tracer
 from .venv import DeployEnv, virtual_env
 
-__version__ = "0.19.9"
+__version__ = "0.19.10"
 
 #: 构建标识（git 短 SHA），由 tools/release_gate.py 打包前写入 alang/_buildmeta.py。
 #: 同版本号可能对应不同内容，版本号本身不足以说明「这是哪份代码」。

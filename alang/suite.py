@@ -92,7 +92,7 @@ NUMERIC_ASSERTS = frozenset({"citations_gte", "length_gte", "length_lte",
 STR_ASSERTS = frozenset({"citation_contains", "tool_called", "tool_not_called",
                          "tool_error"})
 LIST_ASSERTS = frozenset({"tool_chain", "citation_exists"})
-DICT_ASSERTS = frozenset({"tool_arg", "json_field"})
+DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
                 "exists", "len_gte", "lte", "gte", "regex", "answer_assert"}

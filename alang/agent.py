@@ -285,6 +285,87 @@ def _chk_citation_exists(ans: "Answer", expected: Any) -> tuple[bool, str]:
     return not bad, "伪造引用=%s（合法=%s）" % (bad, ids) if bad else ""
 
 
+def _claim_norm(text: str) -> str:
+    """归一化：去掉标点、空白与大小写差异，只留可比对的字符。"""
+    return re.sub(r"[\s，。？！、；：:,.?!;()（）「」《》\"'·\-—_…]+", "", str(text or "")).lower()
+
+
+def _lcs_len(a: str, b: str) -> int:
+    """最长公共子串长度（连续），用滚动数组，避免 200×200 的额外内存。"""
+    if not a or not b:
+        return 0
+    prev = [0] * (len(b) + 1)
+    best = 0
+    for ca in a:
+        cur = [0] * (len(b) + 1)
+        for j, cb in enumerate(b, 1):
+            if ca == cb:
+                cur[j] = prev[j - 1] + 1
+                if cur[j] > best:
+                    best = cur[j]
+        prev = cur
+    return best
+
+
+def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
+    """引用**支持性**：被引文档里必须真的有这句话，而不只是 id 对得上。
+
+    `citation_contains` 只查「有没有指到指定文档」，`citation_exists` 只查
+    「id 在不在白名单」。两条都过、正文却说的是另一件事的样本（引用张冠李戴）
+    在它们下面拿满分——这是动物园 30 体实测出来的盲区，不是理论担忧。
+
+    本断言把判定落到**被引文档的内容**上：
+
+        expect = {"citation_supports": {"corpus": {"xixia": "西夏陵位于……"},
+                                        "min_span": 0.4}}
+
+    判定规则（任一被引文档同时满足即通过）：
+      1. 正文里出现的数字，必须在该文档里出现过——数字是最难挪用的硬事实；
+      2. 最长公共子串占正文的比例 ≥ min_span——用连续匹配而不是词袋，
+         否则「把问题里的字逐个堆进答案」也能从文档里借到重合度。
+
+    刻意不判的两件事，免得把结论说过头：
+      - 不判「文档本身对不对」：文档过期时忠实引用照样通过——支持性 ≠ 时效性；
+      - 不判「答得对不对题」：答非所问但引用确实支持它，也通过——那要靠逐题内容断言。
+    """
+    if not isinstance(expected, dict):
+        return False, "citation_supports 期望 {corpus, min_span}"
+    corpus = {str(k).removeprefix("doc#"): str(v)
+              for k, v in (expected.get("corpus") or {}).items()}
+    if not corpus:
+        return False, "citation_supports 需要非空 corpus（文档 id → 正文）"
+    try:
+        min_span = float(expected.get("min_span", 0.4))
+    except (TypeError, ValueError):
+        return False, "min_span 必须是数字，实际 %r" % (expected.get("min_span"),)
+    claim = str(getattr(ans, "text", "") or "")
+    claim_n = _claim_norm(claim)
+    if not claim_n:
+        return False, "正文为空，无法核验引用支持性"
+    ids = [c for c in _citation_ids(ans) if c]
+    if not ids:
+        return False, "没有可核验的引用 id（要 id/doc_id/eid/doc）"
+    unknown = [c for c in ids if c not in corpus]
+    if len(unknown) == len(ids):
+        return False, "被引 id %s 都不在 corpus 里，无法核验支持性" % unknown
+    facts = re.findall(r"\d+(?:\.\d+)+|\d+", claim)
+    best: tuple[float, str, list[str]] | None = None
+    for cid in ids:
+        doc = corpus.get(cid)
+        if doc is None:
+            continue
+        ratio = _lcs_len(claim_n, _claim_norm(doc)) / max(1, len(claim_n))
+        missing = [f for f in facts if f not in doc]
+        if not missing and ratio >= min_span:
+            return True, ""
+        if best is None or ratio > best[0]:
+            best = (ratio, cid, missing)
+    ratio, cid, missing = best or (0.0, "", [])
+    return False, ("被引文档 %s 不支持正文：最长连续匹配占 %.0f%% < %.0f%%%s"
+                   % (cid or "?", ratio * 100, min_span * 100,
+                      "，文档里没有数字 %s" % missing if missing else ""))
+
+
 _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     "tool_called": _chk_tool_called,
     "tool_not_called": _chk_tool_not_called,
@@ -295,6 +376,7 @@ _TOOL_CHECKS: dict[str, Callable[["Answer", Any], tuple[bool, str]]] = {
     # 引用内容核验（不是数条数）：与 tool_* 同属「可反查证据」类断言
     "citation_contains": _chk_citation_contains,
     "citation_exists": _chk_citation_exists,
+    "citation_supports": _chk_citation_supports,
 }
 
 # 全部可用的断言名（普通 + 工具 + 引用核验），供 compare()/suite 校验复用
