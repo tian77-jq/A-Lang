@@ -165,6 +165,7 @@
   .track{position:relative;height:26px}
   .bar{position:absolute;top:3px;height:8px;border-radius:4px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
   .bar.good{background:linear-gradient(90deg,rgba(79,227,193,.55),var(--jade))}
+  .bar.range{background:repeating-linear-gradient(90deg,rgba(79,227,193,.72) 0 7px,rgba(79,227,193,.12) 7px 14px);border:1px solid rgba(79,227,193,.35)}
   .bar.bad{background:linear-gradient(90deg,rgba(255,122,107,.5),var(--coral));top:15px;height:7px;opacity:.8}
   .bar-label{position:absolute;font-family:var(--mono);font-size:10.5px;color:var(--txt-2);right:-2px;top:0;transform:translateY(-50%)}
   .delta{font-family:var(--mono);font-size:14px;color:var(--jade);text-align:right;letter-spacing:-.01em}
@@ -450,9 +451,9 @@
       <div class="sep-row rv" data-sep="ifeval_format">
         <div class="sep-name">格式约束 <small>ifeval_format · 6</small></div>
         <div class="track">
-          <div class="bar good" data-w="83" style="opacity:.55"></div>
+          <div class="bar range" data-w="83"></div>
           <div class="bar bad" data-w="0"></div>
-          <b class="bar-label">全距 0–83</b>
+          <b class="bar-label">全距 0–83（斜纹＝只报区间）</b>
         </div>
         <div class="delta zero">不设对照</div>
       </div>
