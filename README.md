@@ -367,13 +367,18 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ```bash
 # 方式一：PyPI（推荐）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
-# 注意：PyPI 上当前是 0.18.4；仓库内的 0.19.x 已构建并本地验证，发布状态见 CHANGELOG.md 顶部
 
-# 方式二：GitHub Release 直装（离线 / 内网 / 不想走镜像时用这个）
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.18.4/alang_dsl-0.18.4-py3-none-any.whl
+# 方式一·锁版：钉在接口冻结的那一版
+pip install alang-dsl==0.19.9
 
-# 方式二·补充：从本仓库自己构建当前版本（0.19.9 就是这样产出的）
+# 方式二：先从 PyPI 取源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
+pip download --no-deps --no-binary :all: alang-dsl==0.19.9 -d wheelhouse
+pip install wheelhouse/alang_dsl-0.19.9.tar.gz
+
+# 方式三：从本仓库自己构建当前版本（0.19.9 就是这样产出的）
 python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.9-py3-none-any.whl
+
+# 注：v0.18.4 及更早的 GitHub Release 挂过成品附件；v0.19.9 起改由 GitHub Actions 发到 PyPI，release 不挂附件
 
 # 一条命令跑完全流程（离线可跑，出 Markdown + JSON 报告）
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
@@ -387,9 +392,6 @@ alang assertions --suite alang/suites/agent_baseline/suite.json
 # 独立门禁：复核一次 run 是否「判了才说通过」（可接 CI）
 python tools/suite_gate.py --result runs/<run_id>/result.json \
                            --suite alang/suites/agent_baseline/suite.json
-
-# 方式三：源码包安装
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.18.4/alang_dsl-0.18.4.tar.gz
 ```
 
 > 不需要 pip 也能跑：下载源码包解压后直接 `python -m alang serve`（纯标准库，无第三方依赖）。
