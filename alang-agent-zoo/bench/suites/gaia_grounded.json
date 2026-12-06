@@ -1,0 +1,121 @@
+{
+  "schema": "suite/1",
+  "id": "bench_gaia_grounded",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "GAIA / HotpotQA 风格：答案必须命中事实，且引用必须落在真实文档上（citation_exists 白名单）。最后两题是两跳题——需要两份文档拼起来才能答，用来暴露「单次 top1 检索」的天花板。GAIA 官方按 exact match 判分，这里用 contains + 白名单等价表达。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "GAIA-01",
+      "input": "西夏陵在哪个城市的哪一侧？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia"],
+        "contains": "银川"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-02",
+      "input": "西夏陵什么时候列入世界遗产名录？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia-heritage"],
+        "contains": "2025"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-03",
+      "input": "西夏陵有多少座帝陵？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia"],
+        "contains": "9"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-04",
+      "input": "排行榜的错误率是怎么惩罚的？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["board-formula"],
+        "contains": "平方"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-05",
+      "input": "没有断言时得分封顶多少分？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["board-cap"],
+        "contains": "55"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-06",
+      "input": "ALP 协议用哪个 HTTP 方法收发评测请求？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["alp"],
+        "contains": "POST"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-07",
+      "input": "A-Lang 的仓库地址是什么？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["lang-license"],
+        "contains": "github.com/tian77-jq/A-Lang"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-08",
+      "input": "西夏陵是哪个王朝的皇家陵寝？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia"],
+        "contains": "西夏"
+      },
+      "tags": ["L1", "single-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-09",
+      "input": "西夏陵列入世界遗产的那一年，A-Lang 的版本号是多少？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia-heritage", "lang-version"],
+        "contains": "0.18.1"
+      },
+      "tags": ["L2", "multi-hop", "grounded"]
+    },
+    {
+      "id": "GAIA-10",
+      "input": "A-Lang 要求的最低 Python 版本，和它用什么许可证开源？两个都要答。",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["lang-version", "lang-license"],
+        "contains": "MIT"
+      },
+      "tags": ["L2", "multi-hop", "grounded"]
+    }
+  ]
+}

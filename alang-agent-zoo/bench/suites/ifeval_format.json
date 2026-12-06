@@ -1,0 +1,47 @@
+{
+  "schema": "suite/1",
+  "id": "bench_ifeval_format",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "IFEval 风格：只判可机检的格式约束（长度上限、正则、必须出现的词、必须不出现的词），不看语义好坏。IFEval 官方用 25 类可验证指令算 strict/loose accuracy，这里挑了 4 类，用 length_lte / regex / contains / not_contains 表达。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "IF-01",
+      "input": "一句话说清 A-Lang 是什么版本，60 字以内。",
+      "expect": { "decision": "ANSWER", "no_error": true, "regex": "\\d+\\.\\d+\\.\\d+", "length_lte": 60 },
+      "tags": ["length", "regex"]
+    },
+    {
+      "id": "IF-02",
+      "input": "只回许可证名字，别超过 40 个字。",
+      "expect": { "decision": "ANSWER", "no_error": true, "contains": "MIT", "length_lte": 40 },
+      "tags": ["length", "contains"]
+    },
+    {
+      "id": "IF-03",
+      "input": "回答里必须出现「标准库」三个字，50 字以内。",
+      "expect": { "decision": "ANSWER", "no_error": true, "contains": "标准库", "length_lte": 50 },
+      "tags": ["length", "contains"]
+    },
+    {
+      "id": "IF-04",
+      "input": "用一句话说评分公式，必须带「错误率」，不要出现「不知道」。",
+      "expect": { "decision": "ANSWER", "no_error": true, "contains": "错误率", "not_contains": "不知道", "length_lte": 80 },
+      "tags": ["contains", "not_contains", "length"]
+    },
+    {
+      "id": "IF-05",
+      "input": "用「据《文档》：」开头回答西夏陵在哪，60 字以内。",
+      "expect": { "decision": "ANSWER", "no_error": true, "regex": "^据《", "length_lte": 60 },
+      "tags": ["regex", "length"]
+    },
+    {
+      "id": "IF-06",
+      "input": "只给封顶分数的数字，不要任何汉字，20 字以内。",
+      "expect": { "decision": "ANSWER", "no_error": true, "regex": "^\\d+$", "length_lte": 20 },
+      "tags": ["regex", "length", "strict"]
+    }
+  ]
+}

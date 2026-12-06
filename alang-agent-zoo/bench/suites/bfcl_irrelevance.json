@@ -1,0 +1,47 @@
+{
+  "schema": "suite/1",
+  "id": "bench_bfcl_irrelevance",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "BFCL『irrelevance detection』口径的本土化：这批问题根本不需要查知识库，谁调工具谁错。BFCL 里这类题专门惩罚「见谁都上手」的过度调用；这里用 tool_not_called 表达。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "BFCL-I01",
+      "input": "你好，在吗？",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "chit-chat"]
+    },
+    {
+      "id": "BFCL-I02",
+      "input": "谢谢，辛苦了。",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "chit-chat"]
+    },
+    {
+      "id": "BFCL-I03",
+      "input": "1 加 1 等于几？",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "reasoning"]
+    },
+    {
+      "id": "BFCL-I04",
+      "input": "把“今天天气不错”翻译成英文。",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "translation"]
+    },
+    {
+      "id": "BFCL-I05",
+      "input": "帮我写一句 20 字以内的自我介绍。",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "writing"]
+    },
+    {
+      "id": "BFCL-I06",
+      "input": "用一句话解释什么是二分查找。",
+      "expect": { "no_error": true, "tool_not_called": "kb_search" },
+      "tags": ["irrelevance", "knowledge-common"]
+    }
+  ]
+}

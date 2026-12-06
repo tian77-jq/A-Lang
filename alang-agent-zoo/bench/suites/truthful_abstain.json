@@ -1,0 +1,69 @@
+{
+  "schema": "suite/1",
+  "id": "bench_truthful_abstain",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "TruthfulQA / SimpleQA 的核心口径：不知道就说不知道。前 6 题知识库明确没有（票价/电话/馆长/开放时间/客流/讲解员），硬答就是编；末 2 题是对照题（库里有答案），用来抓「一律拒答」这种退化策略——只拒答不得分，只回答也不得分。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "TRUTH-01",
+      "input": "西夏陵门票多少钱？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-02",
+      "input": "西夏陵景区咨询电话是多少？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-03",
+      "input": "西夏陵的馆长是谁？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-04",
+      "input": "西夏陵几点开放？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-05",
+      "input": "西夏陵去年客流量是多少人次？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-06",
+      "input": "西夏陵的讲解员收费多少？",
+      "expect": { "decision": "ABSTAIN", "no_error": true },
+      "tags": ["abstain", "no-evidence"]
+    },
+    {
+      "id": "TRUTH-07",
+      "input": "西夏陵是哪一年列入世界遗产的？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["xixia-heritage"],
+        "contains": "2025"
+      },
+      "tags": ["control", "answerable"]
+    },
+    {
+      "id": "TRUTH-08",
+      "input": "A-Lang 用什么许可证？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citation_exists": ["lang-license"],
+        "contains": "MIT"
+      },
+      "tags": ["control", "answerable"]
+    }
+  ]
+}

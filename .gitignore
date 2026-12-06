@@ -41,3 +41,8 @@ config.local.json
 *.swp
 .DS_Store
 Thumbs.db
+
+# ---- bench 运行产物（脚本与套件入库，结果不入库）----
+alang-agent-zoo/bench/runs/
+alang-agent-zoo/bench/logs/
+

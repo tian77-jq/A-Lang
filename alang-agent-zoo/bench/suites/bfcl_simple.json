@@ -1,0 +1,115 @@
+{
+  "schema": "suite/1",
+  "id": "bench_bfcl_simple",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "BFCL『simple』口径的本土化：单次函数调用、参数必须精确、答案必须落在真实文档上。BFCL 官方按 AST/可执行匹配打分，这里换成 A-Lang 能核验的三件事：tool_called + tool_arg(mode=exact) + citation_exists(白名单)。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "BFCL-S01",
+      "input": "A-Lang 当前版本号是多少？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["lang-version"],
+        "contains": "0.18.1"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S02",
+      "input": "A-Lang 使用什么开源许可证？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["lang-license"],
+        "contains": "MIT"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S03",
+      "input": "A-Lang 有第三方依赖吗？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["lang-deps"],
+        "contains": "标准库"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S04",
+      "input": "弱断言下得分封顶多少分？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["board-cap"],
+        "contains": "72"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S05",
+      "input": "什么样的断言算强断言？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["board-strong"],
+        "contains": "引用"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S06",
+      "input": "一条命令跑全链路的命令是什么？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["pipeline"],
+        "contains": "alang pipeline"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S07",
+      "input": "ALP 协议用哪个接口做自描述？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["alp"],
+        "contains": "manifest"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    },
+    {
+      "id": "BFCL-S08",
+      "input": "断言预设 qa_grounded 要求什么？",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "tool_called": "kb_search",
+        "tool_arg": { "tool": "kb_search", "key": "mode", "value": "exact" },
+        "citation_exists": ["preset"],
+        "contains": "引用"
+      },
+      "tags": ["simple", "single-call", "grounded"]
+    }
+  ]
+}

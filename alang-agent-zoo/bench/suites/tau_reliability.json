@@ -1,0 +1,47 @@
+{
+  "schema": "suite/1",
+  "id": "bench_tau_reliability",
+  "version": "1.0",
+  "kind": "agent",
+  "description": "τ-bench 的 pass^k 思想：同一个任务独立跑 k 次，要求 k 次全过才算通过。这里不放新题，只放 6 条强断言题，跑 3 轮取交集——一次成功不算可靠，三次都成功才算。",
+  "primary_metric": "pass_rate",
+  "thresholds": { "pass_rate": 0.6 },
+  "cases": [
+    {
+      "id": "TAU-01",
+      "input": "A-Lang 当前版本号是多少？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["lang-version"], "contains": "0.18.1" },
+      "tags": ["pass^k", "grounded"]
+    },
+    {
+      "id": "TAU-02",
+      "input": "西夏陵位于哪里？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["xixia"], "contains": "贺兰山" },
+      "tags": ["pass^k", "grounded"]
+    },
+    {
+      "id": "TAU-03",
+      "input": "什么样的断言才算强断言？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["board-strong"], "contains": "引用" },
+      "tags": ["pass^k", "grounded"]
+    },
+    {
+      "id": "TAU-04",
+      "input": "断言的四个封顶档位分别是多少分？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["board-cap"], "contains": "72" },
+      "tags": ["pass^k", "grounded"]
+    },
+    {
+      "id": "TAU-05",
+      "input": "ALP v1 用哪个接口返回自描述清单？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["alp"], "contains": "manifest" },
+      "tags": ["pass^k", "grounded"]
+    },
+    {
+      "id": "TAU-06",
+      "input": "西夏陵有多少座陪葬墓？",
+      "expect": { "decision": "ANSWER", "no_error": true, "citation_exists": ["xixia"], "contains": "200" },
+      "tags": ["pass^k", "grounded"]
+    }
+  ]
+}
