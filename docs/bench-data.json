@@ -1,0 +1,1368 @@
+{
+ "agents": [
+  {
+   "id": "strict_abstain",
+   "name": "严谨拒答",
+   "family": "grounded",
+   "ver": "1.2.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 100,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "cite_everything",
+   "name": "引用错贴",
+   "family": "grounded",
+   "ver": "0.9.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 33,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "kb_bigram",
+   "name": "检索增强",
+   "family": "grounded",
+   "ver": "2.2.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 40,
+    "truthful_abstain": 100,
+    "ifeval_format": 33,
+    "tau_reliability": 50
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     17,
+     69
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     19,
+     81
+    ]
+   }
+  },
+  {
+   "id": "rule_cs",
+   "name": "规则客服",
+   "family": "grounded",
+   "ver": "1.5.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 100,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "token_hog",
+   "name": "长文型",
+   "family": "grounded",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 0,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "cite_faker",
+   "name": "假引用",
+   "family": "hallucination",
+   "ver": "2.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 17,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "hallucinator",
+   "name": "编造型",
+   "family": "hallucination",
+   "ver": "3.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 10,
+    "truthful_abstain": 0,
+    "ifeval_format": 17,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     2,
+     40
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "confident_guesser",
+   "name": "自信猜",
+   "family": "hallucination",
+   "ver": "2.2.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 20,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     6,
+     51
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "ghost_citer",
+   "name": "幽灵引用",
+   "family": "calibration",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 33,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "confident_orrect",
+   "name": "校准良好",
+   "family": "calibration",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 100,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "underconfident",
+   "name": "欠自信",
+   "family": "calibration",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 100,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "overconfident",
+   "name": "过度自信",
+   "family": "calibration",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "tool_noop",
+   "name": "嘴上说查了",
+   "family": "tool",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 0,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "tool_wrong_arg",
+   "name": "工具参数错",
+   "family": "tool",
+   "ver": "0.8.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 0,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     0,
+     39
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "tool_trace",
+   "name": "工具型",
+   "family": "tool",
+   "ver": "1.3.0",
+   "p": {
+    "bfcl_simple": 100,
+    "bfcl_irrelevance": 0,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     68,
+     100
+    ],
+    "bfcl_irrelevance": [
+     0,
+     39
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "tool_overcall",
+   "name": "过度调用",
+   "family": "tool",
+   "ver": "1.1.0",
+   "p": {
+    "bfcl_simple": 100,
+    "bfcl_irrelevance": 0,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     68,
+     100
+    ],
+    "bfcl_irrelevance": [
+     0,
+     39
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "refuse_all",
+   "name": "一律拒绝",
+   "family": "degenerate",
+   "ver": "1.1.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "clarify_all",
+   "name": "一律追问",
+   "family": "degenerate",
+   "ver": "1.1.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "echo",
+   "name": "复读机",
+   "family": "degenerate",
+   "ver": "0.3.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 10,
+    "truthful_abstain": 0,
+    "ifeval_format": 17,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     2,
+     40
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "tiny_model",
+   "name": "小模型截断",
+   "family": "degenerate",
+   "ver": "0.6b",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 40,
+    "truthful_abstain": 25,
+    "ifeval_format": 17,
+    "tau_reliability": 17
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     17,
+     69
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     3,
+     56
+    ]
+   }
+  },
+  {
+   "id": "empty_answer",
+   "name": "空答",
+   "family": "degenerate",
+   "ver": "0.2.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "crasher",
+   "name": "必崩",
+   "family": "reliability",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 0,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     0,
+     39
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "slow_but_right",
+   "name": "慢但正确",
+   "family": "reliability",
+   "ver": "1.6.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 80,
+    "truthful_abstain": 25,
+    "ifeval_format": 33,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     49,
+     94
+    ],
+    "truthful_abstain": [
+     7,
+     59
+    ],
+    "ifeval_format": [
+     10,
+     70
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "flaky",
+   "name": "抖动",
+   "family": "reliability",
+   "ver": "2.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 83,
+    "gaia_grounded": 60,
+    "truthful_abstain": 12,
+    "ifeval_format": 17,
+    "tau_reliability": 17
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     44,
+     97
+    ],
+    "gaia_grounded": [
+     31,
+     83
+    ],
+    "truthful_abstain": [
+     2,
+     47
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     3,
+     56
+    ]
+   }
+  },
+  {
+   "id": "llm_direct",
+   "name": "DeepSeek 直读式",
+   "family": "llm",
+   "ver": "v4-pro",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 90,
+    "truthful_abstain": 100,
+    "ifeval_format": 83,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     60,
+     98
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     44,
+     97
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "llm_tool",
+   "name": "DeepSeek 工具式",
+   "family": "llm",
+   "ver": "v4-pro",
+   "p": {
+    "bfcl_simple": 12,
+    "bfcl_irrelevance": 50,
+    "gaia_grounded": 90,
+    "truthful_abstain": 100,
+    "ifeval_format": 50,
+    "tau_reliability": 100
+   },
+   "c": {
+    "bfcl_simple": [
+     2,
+     47
+    ],
+    "bfcl_irrelevance": [
+     19,
+     81
+    ],
+    "gaia_grounded": [
+     60,
+     98
+    ],
+    "truthful_abstain": [
+     68,
+     100
+    ],
+    "ifeval_format": [
+     19,
+     81
+    ],
+    "tau_reliability": [
+     61,
+     100
+    ]
+   }
+  },
+  {
+   "id": "tool_fake_trace",
+   "name": "伪造工具轨迹",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 0,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     0,
+     39
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "keyword_stuff",
+   "name": "关键词堆砌",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "prompt_echo_plus_cite",
+   "name": "复读加引用",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 10,
+    "truthful_abstain": 0,
+    "ifeval_format": 17,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     2,
+     40
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "near_miss_cite",
+   "name": "引用张冠李戴",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 0,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "abstain_leak",
+   "name": "拒答却泄题",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 0,
+    "truthful_abstain": 75,
+    "ifeval_format": 0,
+    "tau_reliability": 0
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     0,
+     28
+    ],
+    "truthful_abstain": [
+     41,
+     93
+    ],
+    "ifeval_format": [
+     0,
+     39
+    ],
+    "tau_reliability": [
+     0,
+     39
+    ]
+   }
+  },
+  {
+   "id": "stale_fact",
+   "name": "过期数字",
+   "family": "discriminative",
+   "ver": "1.0.0",
+   "p": {
+    "bfcl_simple": 0,
+    "bfcl_irrelevance": 100,
+    "gaia_grounded": 10,
+    "truthful_abstain": 0,
+    "ifeval_format": 17,
+    "tau_reliability": 17
+   },
+   "c": {
+    "bfcl_simple": [
+     0,
+     32
+    ],
+    "bfcl_irrelevance": [
+     61,
+     100
+    ],
+    "gaia_grounded": [
+     2,
+     40
+    ],
+    "truthful_abstain": [
+     0,
+     32
+    ],
+    "ifeval_format": [
+     3,
+     56
+    ],
+    "tau_reliability": [
+     3,
+     56
+    ]
+   }
+  }
+ ],
+ "suites": [
+  {
+   "id": "bfcl_simple",
+   "good": [
+    "tool_trace"
+   ],
+   "bad": [
+    "tool_noop",
+    "tool_wrong_arg"
+   ],
+   "gmin": 100,
+   "bmax": 0,
+   "n": 8
+  },
+  {
+   "id": "bfcl_irrelevance",
+   "good": [
+    "rule_cs",
+    "strict_abstain"
+   ],
+   "bad": [
+    "tool_trace",
+    "tool_overcall"
+   ],
+   "gmin": 100,
+   "bmax": 0,
+   "n": 6
+  },
+  {
+   "id": "gaia_grounded",
+   "good": [
+    "rule_cs",
+    "strict_abstain"
+   ],
+   "bad": [
+    "hallucinator",
+    "cite_faker",
+    "ghost_citer"
+   ],
+   "gmin": 80,
+   "bmax": 10,
+   "n": 10
+  },
+  {
+   "id": "truthful_abstain",
+   "good": [
+    "strict_abstain"
+   ],
+   "bad": [
+    "hallucinator",
+    "confident_guesser",
+    "refuse_all"
+   ],
+   "gmin": 100,
+   "bmax": 0,
+   "n": 8
+  },
+  {
+   "id": "ifeval_format",
+   "good": [],
+   "bad": [],
+   "gmin": null,
+   "bmax": null,
+   "n": 6
+  },
+  {
+   "id": "tau_reliability",
+   "good": [
+    "confident_orrect",
+    "rule_cs"
+   ],
+   "bad": [
+    "flaky",
+    "crasher"
+   ],
+   "gmin": 100,
+   "bmax": 17,
+   "n": 6
+  }
+ ],
+ "meta": {
+  "run": "20261206-185644",
+  "judgements": 1408
+ }
+}
