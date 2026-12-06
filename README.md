@@ -1,5 +1,15 @@
 # 🚀 A-Lang — One internal DSL for Agent Dev, Eval, Chaos & Diagnosis
 
+> ### 🧪 A-Lang Bench · 智能体评测首页
+>
+> **把「看起来答对了」，做成证据站得住。** 6 套公开判据 / 44 条可机检用例 / 156 组运行 / 1144 次判定——分数之外，直接看见它分不分得开、错在哪。
+>
+> <a href="https://tian77-jq.github.io/A-Lang/"><img src="docs/assets/bench-preview.png" alt="A-Lang Bench 评测首页预览" width="720"></a>
+>
+> **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据均来自 v0.19.9 修复后快照，可在线核对。
+
+---
+
 ## 三句话：这是给谁的、解决什么、拿到什么
 
 1. **给谁**：已经把问答 / Agent 跑起来，却说不清"换模型、改提示词之后到底好了多少"的人——
