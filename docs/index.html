@@ -758,6 +758,19 @@ function txtColor(p){ return p>=48 ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255
     r.querySelectorAll('.bar').forEach(function(b){ b.style.width='0%'; });
     io.observe(r);
   });
+  /* 兜底：观察器在某些内嵌环境里不回调，滚动时按位置直接补上宽度 */
+  function fillVisible(){
+    rows.forEach(function(r){
+      var box=r.getBoundingClientRect();
+      if(box.top<window.innerHeight-40 && box.bottom>0){
+        r.querySelectorAll('.bar').forEach(function(b){
+          if(b.style.width==='0%'||!b.style.width){ b.style.width=(b.dataset.w||0)+'%'; }
+        });
+      }
+    });
+  }
+  window.addEventListener('scroll',fillVisible,{passive:true});
+  window.setTimeout(fillVisible,1200);
 })();
 
 /* ================= 滚动进场 ================= */
