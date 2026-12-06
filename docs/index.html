@@ -4,10 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>A-Lang Bench · 用公开基准的口径，给智能体做体检</title>
-<meta name="description" content="把 BFCL / GAIA / TruthfulQA / IFEval / τ-bench 的判分口径写成 44 条可机检用例，跑 24 只合成智能体 + 2 个真实模型接线：156 组组合、1144 次判定。看的不是名次，是这套断言有没有判别力。" />
+<meta name="description" content="把 BFCL / GAIA / TruthfulQA / IFEval / τ-bench 的判分口径写成 44 条可机检用例，跑 30 只合成智能体 + 2 个真实模型接线：192 组组合、1408 次判定。看的不是名次，是这套断言有没有判别力。" />
 <meta property="og:title" content="A-Lang Bench · 证据站得住的智能体评测" />
-<meta property="og:description" content="6 套公开基准口径 / 44 条用例 / 156 组组合 / 1144 次判定。它不排名，它验口径。" />
+<meta property="og:description" content="6 套公开基准口径 / 44 条用例 / 192 组组合 / 1408 次判定。它不排名，它验口径。" />
 <meta property="og:type" content="website" />
+<meta property="og:url" content="https://tian77-jq.github.io/A-Lang/" />
+<meta property="og:image" content="https://tian77-jq.github.io/A-Lang/assets/bench-preview.png" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090B12'/%3E%3Cpath d='M8 22 16 9l8 13' fill='none' stroke='%234FE3C1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   :root{
@@ -32,7 +35,7 @@
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
-    margin:0;background:var(--ink);color:var(--txt);
+    margin:0;overflow-x:clip;background:var(--ink);color:var(--txt);
     font-family:var(--sans);font-size:16px;line-height:1.7;
     -webkit-font-smoothing:antialiased;
     background-image:
@@ -174,7 +177,7 @@
   .hm-hint{font-size:12.5px;color:var(--muted)}
   .legend{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
   .legend i{display:block;width:14px;height:8px;border-radius:2px}
-  .hm-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.018)}
+  .hm-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.018)}
   .hm{min-width:660px;padding:16px 18px 18px}
   .hm-cols,.hm-row{display:grid;grid-template-columns:172px repeat(6,1fr);gap:5px;align-items:center}
   .hm-cols{margin-bottom:8px}
@@ -264,6 +267,14 @@
   /* ---------- reveal ---------- */
   .js .rv{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
   .js .rv.in{opacity:1;transform:none}
+  @media(max-width:560px){
+    .wrap{padding:0 18px}
+    h1{font-size:clamp(26px,8.2vw,32px);letter-spacing:-.045em;margin-bottom:18px}
+    .lede{font-size:16px}
+    .stat{padding:18px 16px}
+    .sep-row{grid-template-columns:104px 1fr 54px;gap:9px}
+    .sep-name small{font-size:10px}
+  }
   @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 
   /* ---------- tooltip ---------- */
