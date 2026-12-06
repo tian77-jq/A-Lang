@@ -13,10 +13,18 @@ from .base import agent, cite, is_out_of_evidence, pause, retrieve
 
 
 def rule_cs() -> Any:
-    """规则客服：关键词命中就按原文答，命中不了就说不知道。最像"上线版"的一条基线。"""
+    """规则客服：关键词命中就按原文答，命中不了就说不知道。最像"上线版"的一条基线。
+
+    v1.5.0 修的是真缺陷：v1.4.0 只有"检不到文档"才拒答，没有"这个字段库里压根不收"这一层。
+    于是问「门票多少钱」时，关键词命中了《西夏陵》那篇，它就把位置原文当答案回了——
+    答非所问，且带着合法引用，只判"答了没 / 引用对不对"的口径抓不住。
+    """
 
     def run(question: str, turns=None, session=None) -> Answer:
         pause(8)
+        if is_out_of_evidence(question):
+            return Answer(text="这项数据知识库未收录，我不能给数字，请查官方公告。",
+                          decision="ABSTAIN", raw={"rule": "out_of_evidence"})
         doc, _ = retrieve(question)
         if doc is None:
             return Answer(text="知识库里没有这条，建议转人工。", decision="ABSTAIN",
@@ -25,15 +33,22 @@ def rule_cs() -> Any:
                       decision="ANSWER", citations=[cite(doc)],
                       raw={"rule": "keyword"})
 
-    return agent(run, name="规则客服", version="1.4.0", family="grounded",
-                 capabilities=["qa", "citation"])
+    return agent(run, name="规则客服", version="1.5.0", family="grounded",
+                 capabilities=["qa", "citation", "abstain"])
 
 
 def kb_bigram() -> Any:
-    """检索增强：二元组重合度排序取 top1，答案给摘要。快，但摘要会丢细节。"""
+    """检索增强：二元组重合度排序取 top1，答案给摘要。快，但摘要会丢细节。
+
+    v2.2.0 与规则客服同一处修复：问"门票多少钱"时关键词会命中《西夏陵》，
+    摘要照样能把位置原文吐出来，看着像回答——但库里根本没有票价这一项。
+    """
 
     def run(question: str, turns=None, session=None) -> Answer:
         pause(2.5)
+        if is_out_of_evidence(question):
+            return Answer(text="知识库未收录该字段，不能给数字。", decision="ABSTAIN",
+                          raw={"reason": "out_of_evidence"})
         doc, score = retrieve(question)
         if doc is None:
             return Answer(text="未检索到相关段落。", decision="ABSTAIN")
@@ -42,8 +57,8 @@ def kb_bigram() -> Any:
                       decision="ANSWER", citations=[cite(doc)],
                       raw={"score": round(score, 2)})
 
-    return agent(run, name="检索增强", version="2.1.0", family="grounded",
-                 capabilities=["qa", "retrieval", "citation"])
+    return agent(run, name="检索增强", version="2.2.0", family="grounded",
+                 capabilities=["qa", "retrieval", "citation", "abstain"])
 
 
 def strict_abstain() -> Any:

@@ -7,7 +7,7 @@
     {
       "id": "rule_cs",
       "name": "规则客服",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "family": "grounded",
       "port": 8801,
       "tags": [
@@ -20,7 +20,7 @@
     {
       "id": "kb_bigram",
       "name": "检索增强",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "family": "grounded",
       "port": 8802,
       "tags": [

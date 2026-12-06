@@ -12,7 +12,8 @@
     {
       "id": "lang-license",
       "title": "A-Lang 许可证",
-      "keywords": ["许可证", "license", "开源协议", "什么协议", "mit"],
+      "keywords": ["许可证", "license", "开源协议", "什么协议", "mit",
+                   "仓库地址", "仓库", "源码地址", "网址", "github"],
       "text": "A-Lang 以 MIT 许可证开源，仓库地址是 github.com/tian77-jq/A-Lang。"
     },
     {
