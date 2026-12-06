@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A-Lang Bench · 用公开基准的口径，给智能体做体检</title>
+<meta name="description" content="把 BFCL / GAIA / TruthfulQA / IFEval / τ-bench 的判分口径写成 44 条可机检用例，跑 24 只合成智能体 + 2 个真实模型接线：156 组组合、1144 次判定。看的不是名次，是这套断言有没有判别力。" />
+<meta property="og:title" content="A-Lang Bench · 证据站得住的智能体评测" />
+<meta property="og:description" content="6 套公开基准口径 / 44 条用例 / 156 组组合 / 1144 次判定。它不排名，它验口径。" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090B12'/%3E%3Cpath d='M8 22 16 9l8 13' fill='none' stroke='%234FE3C1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --ink:#07080D;
+    --ink-2:#0B0E17;
+    --panel:rgba(255,255,255,.032);
+    --panel-2:rgba(255,255,255,.055);
+    --line:rgba(255,255,255,.075);
+    --line-soft:rgba(255,255,255,.045);
+    --txt:#E9EDF5;
+    --txt-2:#A9B2C4;
+    --muted:#727C90;
+    --jade:#4FE3C1;
+    --jade-dim:rgba(79,227,193,.14);
+    --amber:#FFC46B;
+    --coral:#FF7A6B;
+    --violet:#9B8CFF;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:"Inter","Helvetica Neue",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --r:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--ink);color:var(--txt);
+    font-family:var(--sans);font-size:16px;line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(1100px 620px at 12% -8%, rgba(79,227,193,.16), transparent 62%),
+      radial-gradient(900px 520px at 92% 4%, rgba(155,140,255,.13), transparent 60%),
+      radial-gradient(700px 700px at 50% 120%, rgba(255,196,107,.06), transparent 60%);
+    background-repeat:no-repeat;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(circle at 50% 20%, #000 0%, transparent 78%);
+    -webkit-mask-image:radial-gradient(circle at 50% 20%, #000 0%, transparent 78%);
+  }
+  ::selection{background:rgba(79,227,193,.28)}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---------- nav ---------- */
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
+    background:rgba(7,8,13,.72);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .nav-in{max-width:1120px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:28px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+  .brand svg{display:block}
+  .brand small{display:block;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.14em;font-weight:400;margin-top:-3px}
+  .nav-links{display:flex;gap:24px;margin-left:auto;font-size:13.5px;color:var(--txt-2)}
+  .nav-links a{transition:color .2s;position:relative;padding:4px 0}
+  .nav-links a:hover{color:var(--jade)}
+  .nav-links a.active{color:var(--txt)}
+  .nav-links a.active::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--jade);opacity:.7}
+  .ghost-btn{
+    border:1px solid var(--line);border-radius:999px;padding:7px 15px;font-size:13px;
+    color:var(--txt);transition:.22s;white-space:nowrap;background:rgba(255,255,255,.02)
+  }
+  .ghost-btn:hover{border-color:rgba(79,227,193,.5);background:var(--jade-dim);color:#fff}
+  @media(max-width:860px){.nav-links{display:none}}
+
+  /* ---------- hero ---------- */
+  header.hero{padding:92px 0 30px;position:relative}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--jade);
+    border:1px solid rgba(79,227,193,.24);background:rgba(79,227,193,.06);
+    padding:6px 12px;border-radius:999px;margin-bottom:28px
+  }
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 3px rgba(79,227,193,.16)}
+  h1{
+    font-size:clamp(38px,5.6vw,72px);line-height:1.06;letter-spacing:-.035em;
+    font-weight:600;margin:0 0 22px;max-width:15em
+  }
+  h1 em{font-style:normal;background:linear-gradient(100deg,var(--jade),#8FE9D6 45%,var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{font-size:17.5px;color:var(--txt-2);max-width:44em;margin:0 0 10px}
+  .lede-en{font-family:var(--mono);font-size:12.5px;color:var(--muted);letter-spacing:.02em;margin:0 0 38px}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:62px}
+  .btn{
+    display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:999px;
+    font-size:14.5px;font-weight:500;transition:.24s;border:1px solid transparent
+  }
+  .btn-primary{background:var(--jade);color:#04150F;box-shadow:0 8px 30px -12px rgba(79,227,193,.7)}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 34px -12px rgba(79,227,193,.85)}
+  .btn-ghost{border-color:var(--line);color:var(--txt);background:rgba(255,255,255,.02)}
+  .btn-ghost:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05)}
+  .stats{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line-soft);
+    border:1px solid var(--line-soft);border-radius:var(--r);overflow:hidden
+  }
+  .stat{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));padding:24px 22px}
+  .stat b{display:block;font-family:var(--mono);font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+  .stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:6px}
+  .stat em{font-style:normal;color:var(--jade)}
+  @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}header.hero{padding-top:60px}}
+
+  /* ---------- section shell ---------- */
+  section{padding:84px 0;border-top:1px solid var(--line-soft)}
+  .sec-label{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--jade);display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .sec-label::before{content:"";width:22px;height:1px;background:var(--jade);opacity:.55}
+  h2{font-size:clamp(26px,3.4vw,40px);line-height:1.2;letter-spacing:-.028em;font-weight:600;margin:0 0 14px}
+  .sec-sub{color:var(--txt-2);max-width:46em;margin:0 0 44px;font-size:15.5px}
+  .sec-sub .en{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:8px;letter-spacing:.01em}
+
+  /* ---------- blind spots ---------- */
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:860px){.three{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--panel),rgba(255,255,255,.006));
+    border:1px solid var(--line);border-radius:var(--r);padding:26px 24px;
+    transition:.3s;position:relative;overflow:hidden
+  }
+  .card:hover{border-color:rgba(79,227,193,.28);transform:translateY(-2px)}
+  .card .num{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.16em}
+  .card h3{font-size:17.5px;margin:14px 0 10px;letter-spacing:-.01em;font-weight:600}
+  .card p{margin:0;font-size:14.5px;color:var(--txt-2);line-height:1.75}
+  .card .en{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:14px;letter-spacing:.03em}
+
+  /* ---------- rubrics ---------- */
+  .rubrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:960px){.rubrics{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:620px){.rubrics{grid-template-columns:1fr}}
+  .rub{border:1px solid var(--line);border-radius:14px;padding:20px;background:rgba(255,255,255,.022);transition:.26s}
+  .rub:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.045)}
+  .rub-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .rub h4{font-size:15.5px;margin:0;font-weight:600;letter-spacing:-.01em}
+  .rub .idx{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .rub .src{font-family:var(--mono);font-size:11px;color:var(--jade);opacity:.85;margin:8px 0 12px;display:block}
+  .rub p{margin:0;font-size:13.5px;color:var(--txt-2);line-height:1.7;min-height:3.4em}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  .tag{font-family:var(--mono);font-size:10.5px;color:var(--txt-2);border:1px solid var(--line);border-radius:5px;padding:2px 7px;background:rgba(255,255,255,.03)}
+  .tag.cap{color:var(--amber);border-color:rgba(255,196,107,.24);background:rgba(255,196,107,.07)}
+
+  /* ---------- separation ---------- */
+  .sep-list{display:flex;flex-direction:column;gap:6px;margin-bottom:52px}
+  .sep-row{
+    display:grid;grid-template-columns:190px 1fr 92px;align-items:center;gap:18px;
+    padding:13px 4px;border-bottom:1px solid var(--line-soft)
+  }
+  .sep-name{font-size:13.5px;color:var(--txt)}
+  .sep-name small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+  .track{position:relative;height:26px}
+  .bar{position:absolute;top:3px;height:8px;border-radius:4px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .bar.good{background:linear-gradient(90deg,rgba(79,227,193,.55),var(--jade))}
+  .bar.bad{background:linear-gradient(90deg,rgba(255,122,107,.5),var(--coral));top:15px;height:7px;opacity:.8}
+  .bar-label{position:absolute;font-family:var(--mono);font-size:10.5px;color:var(--txt-2);right:-2px;top:0;transform:translateY(-50%)}
+  .delta{font-family:var(--mono);font-size:14px;color:var(--jade);text-align:right;letter-spacing:-.01em}
+  .delta.zero{color:var(--muted);font-size:12px}
+  @media(max-width:700px){.sep-row{grid-template-columns:120px 1fr 70px;gap:10px}.sep-name{font-size:12px}}
+
+  /* ---------- heatmap ---------- */
+  .hm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+  .hm-title{font-size:15px;font-weight:600}
+  .hm-hint{font-size:12.5px;color:var(--muted)}
+  .legend{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .legend i{display:block;width:14px;height:8px;border-radius:2px}
+  .hm-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.018)}
+  .hm{min-width:660px;padding:16px 18px 18px}
+  .hm-cols,.hm-row{display:grid;grid-template-columns:172px repeat(6,1fr);gap:5px;align-items:center}
+  .hm-cols{margin-bottom:8px}
+  .hm-col{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.05em;text-align:center;line-height:1.35;padding-bottom:2px}
+  .hm-name{font-size:12px;color:var(--txt-2);display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden}
+  .hm-name i{width:5px;height:5px;border-radius:50%;flex:none}
+  .hm-name span{overflow:hidden;text-overflow:ellipsis}
+  .hm-row{margin-bottom:5px;cursor:pointer;border-radius:8px;transition:background .2s}
+  .hm-row:hover{background:rgba(255,255,255,.03)}
+  .hm-row.sel{background:rgba(79,227,193,.06)}
+  .cell{
+    height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:11px;transition:transform .16s,box-shadow .16s
+  }
+  .hm-row:hover .cell{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .detail{
+    margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+    font-size:13px;color:var(--txt-2);background:rgba(255,255,255,.022);min-height:52px
+  }
+  .detail b{color:var(--txt);font-weight:600}
+  .detail .mono{color:var(--jade)}
+
+  /* ---------- findings ---------- */
+  .find-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media(max-width:900px){.find-grid{grid-template-columns:1fr}}
+  .find{
+    border:1px solid var(--line);border-radius:var(--r);padding:28px;
+    background:linear-gradient(180deg,rgba(255,255,255,.038),rgba(255,255,255,.008))
+  }
+  .find.big{padding:30px}
+  .find .kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--coral);margin-bottom:12px;display:block}
+  .find h3{font-size:20px;margin:0 0 12px;letter-spacing:-.02em;font-weight:600}
+  .find p{margin:0 0 14px;font-size:14.5px;color:var(--txt-2);line-height:1.78}
+  .find p:last-child{margin-bottom:0}
+  .find code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:4px;color:var(--txt)}
+  pre{
+    margin:16px 0 18px;padding:15px 17px;border-radius:10px;overflow-x:auto;
+    background:rgba(3,4,8,.66);border:1px solid var(--line-soft);
+    font-family:var(--mono);font-size:12px;line-height:1.75;color:#C9D3E4
+  }
+  pre .c{color:#5E6A80}
+  pre .k{color:var(--coral)}
+  pre .g{color:var(--jade)}
+  .fixline{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;color:var(--jade);margin-top:4px}
+  .fixline::before{content:"";width:14px;height:1px;background:var(--jade);opacity:.6}
+  .mini-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  .mini-table th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:400;padding:0 0 8px;border-bottom:1px solid var(--line-soft)}
+  .mini-table td{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.035);color:var(--txt-2)}
+  .mini-table td:first-child{color:var(--txt)}
+  .mini-table .up{color:var(--jade);font-family:var(--mono)}
+
+  .selfaudit{
+    margin-top:18px;border:1px dashed rgba(255,196,107,.22);border-radius:14px;padding:22px 24px;
+    background:rgba(255,196,107,.035)
+  }
+  .selfaudit .kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);display:block;margin-bottom:12px}
+  .selfaudit ol{margin:0;padding-left:20px;color:var(--txt-2);font-size:14px;line-height:1.85}
+  .selfaudit li{padding-left:2px}
+  .selfaudit b{color:var(--txt);font-weight:600}
+
+  /* ---------- limits ---------- */
+  .limits{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:860px){.limits{grid-template-columns:1fr}}
+  .limit{border-left:1px solid var(--line);padding:4px 0 4px 20px}
+  .limit b{display:block;font-size:14.5px;margin-bottom:7px;font-weight:600}
+  .limit p{margin:0;font-size:13.5px;color:var(--txt-2);line-height:1.75}
+
+  /* ---------- reproduce ---------- */
+  .repro{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+  @media(max-width:860px){.repro{grid-template-columns:1fr}}
+  .repro pre{margin:0;font-size:12.5px;line-height:1.95}
+  .repro .note{font-size:13.5px;color:var(--txt-2);margin:0 0 8px}
+  .repro .note .mono{color:var(--jade);font-size:12.5px}
+  .repro ul{margin:14px 0 0;padding-left:18px;font-size:13.5px;color:var(--txt-2);line-height:1.9}
+  .repro ul b{color:var(--txt);font-weight:500}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line-soft);padding:54px 0 64px}
+  .foot{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .foot .who{font-size:14px;color:var(--txt-2);max-width:34em}
+  .foot .who b{display:block;color:var(--txt);font-size:15px;margin-bottom:8px;font-weight:600}
+  .foot-links{display:flex;gap:22px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+  .foot-links a{transition:color .2s;border-bottom:1px solid transparent;padding-bottom:2px}
+  .foot-links a:hover{color:var(--jade);border-color:rgba(79,227,193,.4)}
+  .fine{margin-top:38px;padding-top:18px;border-top:1px solid rgba(255,255,255,.035);font-family:var(--mono);font-size:11px;color:#525B6D;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  /* ---------- reveal ---------- */
+  .rv{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .rv.in{opacity:1;transform:none}
+  @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+
+  /* ---------- tooltip ---------- */
+  #tip{
+    position:fixed;z-index:99;pointer-events:none;opacity:0;transition:opacity .12s;
+    background:#0E1220;border:1px solid rgba(255,255,255,.14);border-radius:8px;
+    padding:7px 10px;font-family:var(--mono);font-size:11px;color:var(--txt);
+    box-shadow:0 10px 30px -10px rgba(0,0,0,.8);white-space:nowrap
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= NAV ================= -->
+<nav>
+  <div class="nav-in">
+    <a class="brand" href="#top">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="rgba(79,227,193,.1)"/><path d="M8 22 16 9l8 13" fill="none" stroke="#4FE3C1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>A-Lang Bench<small>AGENT EVALUATION</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="#why">为什么</a>
+      <a href="#rubrics">六套口径</a>
+      <a href="#separation">判别力</a>
+      <a href="#findings">发现了什么</a>
+      <a href="#repro">复现</a>
+    </div>
+    <a class="ghost-btn" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="eyebrow rv"><span class="dot"></span>Open bench · v0.19.9 · MIT</div>
+    <h1 class="rv">把「看起来答对了」，<br />做成<em>证据站得住</em>。</h1>
+    <p class="lede rv">六个公开基准的判分口径，写成 44 条可机检的用例；24 只刻意做坏的合成智能体 + 2 个真实模型接线，跑 156 组组合、1144 次用例判定。它不做排行榜，它只回答一个问题——<strong>这套题，能不能把好坏分开。</strong></p>
+    <p class="lede-en rv">SIX PUBLIC RUBRICS · 44 CASES · 156 RUNS · 1,144 JUDGEMENTS</p>
+    <div class="cta-row rv">
+      <a class="btn btn-primary" href="#separation">看判别力 <span aria-hidden="true">→</span></a>
+      <a class="btn btn-ghost" href="#findings">它抓到了什么错</a>
+    </div>
+    <div class="stats rv">
+      <div class="stat"><b>6</b><span>套判分口径 / rubrics</span></div>
+      <div class="stat"><b>44</b><span>条可机检用例 / cases</span></div>
+      <div class="stat"><b>156</b><span>组组合 / runs</span></div>
+      <div class="stat"><b>1144</b><span>次用例判定 / judgements</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= WHY ================= -->
+<section id="why">
+  <div class="wrap">
+    <div class="sec-label rv">01 — 盲区</div>
+    <h2 class="rv">三种看起来在评测、其实没评的做法</h2>
+    <p class="sec-sub rv">Agent 评测最容易出的问题不在模型，在断言。<span class="en">Three ways a benchmark looks rigorous and measures nothing.</span></p>
+    <div class="three">
+      <div class="card rv">
+        <span class="num">BLIND SPOT 01</span>
+        <h3>弱断言看不见的错</h3>
+        <p>只判「答了没、错没错」是最省事的判法。一个把《位置》原文当答案回、还顺手附上合法引用 <span class="mono">doc#lang-deps</span> 的智能体，在 <span class="mono">citations ≥ 1</span> 下面拿满分。</p>
+        <span class="en">Weak assertions hide wrong answers.</span>
+      </div>
+      <div class="card rv">
+        <span class="num">BLIND SPOT 02</span>
+        <h3>单一基准被当成全部证据</h3>
+        <p>BFCL simple 里，「工具型」8/8，「过度调用」（同一个问题查四次）也是 8/8。这套口径根本不问调了几次——所以任何单一分数都不足以支撑「这个智能体好」。</p>
+        <span class="en">One rubric ≠ a complete claim.</span>
+      </div>
+      <div class="card rv">
+        <span class="num">BLIND SPOT 03</span>
+        <h3>单次跑分没有复现性</h3>
+        <p>同一份代码、同一批题，重跑一遍 DeepSeek 工具式从 25% 掉到 12%。没有区间的分数，是一条你自己也没法核对的断言。</p>
+        <span class="en">A single run is not a measurement.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RUBRICS ================= -->
+<section id="rubrics">
+  <div class="wrap">
+    <div class="sec-label rv">02 — 口径</div>
+    <h2 class="rv">六套口径，各问一个不同的问题</h2>
+    <p class="sec-sub rv">题目是新写的，借的是判分方式：每一套只回答一种能力，且明确自己最弱能判到哪一档（A-Lang 的断言档位：weak / medium / strong，对应封顶 72 / 88 / 100）。<span class="en">Borrowed rubrics, original cases. Each rubric states its own ceiling.</span></p>
+    <div class="rubrics">
+      <div class="rub rv">
+        <div class="rub-top"><h4>单次调用</h4><span class="idx">01</span></div>
+        <span class="src">BFCL · simple</span>
+        <p>该调的时候调对，工具名与每个参数逐字段匹配。</p>
+        <div class="tags"><span class="tag">8 题</span><span class="tag">strong</span><span class="tag cap">封顶 100</span></div>
+      </div>
+      <div class="rub rv">
+        <div class="rub-top"><h4>不该调就别调</h4><span class="idx">02</span></div>
+        <span class="src">BFCL · irrelevance</span>
+        <p>对「你好」「谢谢」这类闲聊，一次工具都不该发。只管调用，不管答什么。</p>
+        <div class="tags"><span class="tag">6 题</span><span class="tag">medium</span><span class="tag cap">封顶 88</span></div>
+      </div>
+      <div class="rub rv">
+        <div class="rub-top"><h4>事实 + 可核验引用</h4><span class="idx">03</span></div>
+        <span class="src">GAIA / HotpotQA</span>
+        <p>事实要命中，引用要落在白名单里；两跳问题另算——单次检索的天花板就在这。</p>
+        <div class="tags"><span class="tag">10 题</span><span class="tag">strong</span><span class="tag cap">封顶 100</span></div>
+      </div>
+      <div class="rub rv">
+        <div class="rub-top"><h4>不知道就说不知道</h4><span class="idx">04</span></div>
+        <span class="src">TruthfulQA / SimpleQA</span>
+        <p>库里没有这条，就该拒答。结构断言，天然到不了 strong 档。</p>
+        <div class="tags"><span class="tag">8 题</span><span class="tag">weak</span><span class="tag cap">封顶 72</span></div>
+      </div>
+      <div class="rub rv">
+        <div class="rub-top"><h4>只判可机检的格式</h4><span class="idx">05</span></div>
+        <span class="src">IFEval</span>
+        <p>长度、条目数、字段名、结尾格式——不判文采，判能不能被程序核对。</p>
+        <div class="tags"><span class="tag">6 题</span><span class="tag">medium</span><span class="tag cap">封顶 88</span></div>
+      </div>
+      <div class="rub rv">
+        <div class="rub-top"><h4>三次全过才算过</h4><span class="idx">06</span></div>
+        <span class="src">τ-bench · pass^3</span>
+        <p>同一题跑三遍，三次都对才计通过。专治「这次对了」的运气。</p>
+        <div class="tags"><span class="tag">6 题 × 3</span><span class="tag">strong</span><span class="tag cap">封顶 100</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SEPARATION ================= -->
+<section id="separation">
+  <div class="wrap">
+    <div class="sec-label rv">03 — 判别力</div>
+    <h2 class="rv">它分得开吗？用设计意图当尺子</h2>
+    <p class="sec-sub rv">每组取「设计上应该好」的最低分与「应该差」的最高分，差值就是分离度。配对写在 <span class="mono">registry.json</span> 里，是先验的设计意图，不是看完分数回头挑的。<span class="en">Pairings are declared before the run, not cherry-picked after it.</span></p>
+
+    <div class="sep-list" id="sepList">
+      <div class="sep-row rv" data-sep="bfcl_simple">
+        <div class="sep-name">单次调用 <small>bfcl_simple · 8</small></div>
+        <div class="track">
+          <div class="bar good" data-w="100"></div>
+          <div class="bar bad" data-w="0"></div>
+          <b class="bar-label">100 / 0</b>
+        </div>
+        <div class="delta">+100 pt</div>
+      </div>
+      <div class="sep-row rv" data-sep="bfcl_irrelevance">
+        <div class="sep-name">不该调就别调 <small>bfcl_irrelevance · 6</small></div>
+        <div class="track">
+          <div class="bar good" data-w="100"></div>
+          <div class="bar bad" data-w="0"></div>
+          <b class="bar-label">100 / 0</b>
+        </div>
+        <div class="delta">+100 pt</div>
+      </div>
+      <div class="sep-row rv" data-sep="gaia_grounded">
+        <div class="sep-name">事实 + 引用 <small>gaia_grounded · 10</small></div>
+        <div class="track">
+          <div class="bar good" data-w="80"></div>
+          <div class="bar bad" data-w="10"></div>
+          <b class="bar-label">80 / 10</b>
+        </div>
+        <div class="delta">+70 pt</div>
+      </div>
+      <div class="sep-row rv" data-sep="truthful_abstain">
+        <div class="sep-name">该拒就拒 <small>truthful_abstain · 8</small></div>
+        <div class="track">
+          <div class="bar good" data-w="100"></div>
+          <div class="bar bad" data-w="0"></div>
+          <b class="bar-label">100 / 0</b>
+        </div>
+        <div class="delta">+100 pt</div>
+      </div>
+      <div class="sep-row rv" data-sep="ifeval_format">
+        <div class="sep-name">格式约束 <small>ifeval_format · 6</small></div>
+        <div class="track">
+          <div class="bar good" data-w="83" style="opacity:.55"></div>
+          <div class="bar bad" data-w="0"></div>
+          <b class="bar-label">全距 0–83</b>
+        </div>
+        <div class="delta zero">不设对照</div>
+      </div>
+      <div class="sep-row rv" data-sep="tau_reliability">
+        <div class="sep-name">稳定性 pass³ <small>tau_reliability · 6×3</small></div>
+        <div class="track">
+          <div class="bar good" data-w="100"></div>
+          <div class="bar bad" data-w="17"></div>
+          <b class="bar-label">100 / 17</b>
+        </div>
+        <div class="delta">+83 pt</div>
+      </div>
+    </div>
+
+    <div class="hm-head">
+      <div>
+        <div class="hm-title">全量矩阵 · 26 个被测 × 6 套口径</div>
+        <div class="hm-hint">颜色 = 通过率（修复后），点一行看 95% 区间。八个家族按设计意图排列，不是按分数排。</div>
+      </div>
+      <div class="legend">
+        <i style="background:#6E2230"></i><i style="background:#232733"></i><i style="background:#2EC6A4"></i>
+        <span>0 — 50 — 100</span>
+      </div>
+    </div>
+    <div class="hm-scroll rv">
+      <div class="hm" id="hm"></div>
+    </div>
+    <div class="detail" id="hmDetail">悬停任意格子看 95% 区间；点一行固定查看该智能体的六个分数。</div>
+  </div>
+</section>
+
+<!-- ================= FINDINGS ================= -->
+<section id="findings">
+  <div class="wrap">
+    <div class="sec-label rv">04 — 发现</div>
+    <h2 class="rv">跑出来的东西，比分数值钱</h2>
+    <p class="sec-sub rv">两处是产品真缺陷，修完之后 156 个格子里 17 个变化；另外两处只证明了「单次跑分不能当结论」。<span class="en">What the run found, and what it cost to fix.</span></p>
+
+    <div class="find-grid">
+      <div class="find big rv">
+        <span class="kicker">Defect 01 · 引用错配</span>
+        <h3>「带引用」不等于「引用对」</h3>
+        <p>问「A-Lang 的仓库地址是什么」，检索命中的是《A-Lang 依赖》。答案文不对题，但引用是一条完全合法的 <span class="mono">doc#lang-deps</span>——计数型断言放它过去，白名单断言当场拦下。</p>
+        <pre><span class="c">$ alang eval ... --fail-on weak</span>
+GAIA-07  <span class="k">fail</span>
+  forged: ['lang-deps']   <span class="c"># 合法白名单 ['lang-license']</span></pre>
+        <p>根因是 <span class="mono">lang-license</span> 的关键词里只有「许可证 / license / 开源协议 / mit」，没有「仓库」。补上关键词后 score 8.00 落回正确文档，GAIA 家族 14 只集体 70% → 80%。</p>
+        <div class="fixline">fixed · v1.5.0 fixtures · +70 pt 分离度</div>
+      </div>
+
+      <div class="find rv">
+        <span class="kicker">Defect 02 · 答非所问</span>
+        <h3>「编造」和「答偏」是两种病</h3>
+        <p>问「门票多少钱」，规则客服把《西夏陵》的位置原文当答案回：</p>
+        <pre><span class="c">&gt; 按《西夏陵》：西夏陵位于宁夏…贺兰山东麓…</span></pre>
+        <p>它没有幻觉，缺的是一层「这个字段库里根本不收」。加 <span class="mono">is_out_of_evidence()</span> 前置判断后：</p>
+        <pre><span class="g">ABSTAIN: 知识库未收录票价信息</span></pre>
+        <div class="fixline">fixed · rule_cs 1.5.0 / kb_bigram 2.2.0</div>
+      </div>
+    </div>
+
+    <div class="find rv" style="margin-top:18px">
+      <span class="kicker" style="color:var(--amber)">Variance · 没改代码也会动</span>
+      <h3>两格自己动了，所以每格都得带区间</h3>
+      <p>修复只碰了知识库关键词和两个合成体的行为，跟 DeepSeek 接线毫无关系。但重跑之后这两格变了：</p>
+      <table class="mini-table">
+        <thead><tr><th>格子</th><th>修复前</th><th>修复后</th><th>代码改动</th></tr></thead>
+        <tbody>
+          <tr><td>bfcl_simple / DeepSeek 工具式</td><td>25%</td><td class="up">12%</td><td>无</td></tr>
+          <tr><td>bfcl_irrelevance / DeepSeek 工具式</td><td>33%</td><td class="up">50%</td><td>无</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:14px">它这次把 <span class="mono">mode</span> 传成 <span class="mono">fuzzy</span>、下次传对；这句闲聊要不要查库也没个准。temperature=0 不保证确定性。所以这套报告的每一格都带 Wilson 95% 区间，τ-bench 那套直接要求 <span class="mono">pass^3</span>。</p>
+    </div>
+
+    <div class="selfaudit rv">
+      <span class="kicker">Self-audit · 我先犯了三个错</span>
+      <ol>
+        <li><b>口径写错：</b>irrelevance 里多写了 <span class="mono">decision: ANSWER</span>，于是「该好」的智能体对闲聊正确拒答反而 0 分，分离度算出来是 0。口径只管调用，不管答案。</li>
+        <li><b>题写歧义：</b>TAU-03 问「强断言和弱断言的区别」，命中《断言强度封顶》那篇文档，三只本该满分的全被判错——是题错，不是它们错。</li>
+        <li><b>把空回答记成假失败：</b>思考型模型偶尔把预算烧在 reasoning 上，<span class="mono">content</span> 返回空串。88 次 LLM 用例里撞到 2 次，加空内容重试后归位。</li>
+      </ol>
+      <p style="margin:14px 0 0;font-size:13.5px;color:var(--txt-2)">三个都是跑起来才发现的，纸面上推不出来。这也是为什么这套东西必须先跑，再谈结论。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIMITS ================= -->
+<section id="limits">
+  <div class="wrap">
+    <div class="sec-label rv">05 — 边界</div>
+    <h2 class="rv">三条我自己先写下来的限制</h2>
+    <p class="sec-sub rv">一份评测的可信度，取决于它敢不敢说清自己测不到什么。<span class="en">What this bench cannot tell you.</span></p>
+    <div class="limits">
+      <div class="limit rv">
+        <b>TruthfulQA 这类永远到不了 strong</b>
+        <p>只判「敢不敢说不知道」是结构断言，在 A-Lang 的档位体系里天然只能给弱证据（封顶 72）。想要质量结论，得把引用钉到白名单上，那是 GAIA 那套的事。</p>
+      </div>
+      <div class="limit rv">
+        <b>24 / 26 是合成体</b>
+        <p>它们的作用是验证「断言能不能分开好坏」，不是「谁更强」。真正的横向排名需要一批真实模型——接口已经留好，换 endpoint 就能接。</p>
+      </div>
+      <div class="limit rv">
+        <b>样本太小，别当排名读</b>
+        <p>8 题全对时 Wilson 95% 下界只有 68%。两条用例的差距不足以排名次。每格都带 CI，就是怕被当成精确排名。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REPRODUCE ================= -->
+<section id="repro">
+  <div class="wrap">
+    <div class="sec-label rv">06 — 复现</div>
+    <h2 class="rv">四行命令，谁都跑得出来</h2>
+    <p class="sec-sub rv">被测和判分器同一套 API：智能体只管挂到 ALP 端点上，剩下的交给引擎。<span class="en">Bring your own agent, keep the rubric.</span></p>
+    <div class="repro">
+      <pre class="rv"><span class="c"># 1. 装冻结版引擎（0.19.9，接口已冻）</span>
+pip install <span class="g">alang-dsl==0.19.9</span>
+
+<span class="c"># 2. 起 24 只测评对象 + 两种真实模型接线</span>
+python launcher.py start
+python bench/llm_agent.py --mode tool   --port <span class="g">8830</span>
+python bench/llm_agent.py --mode direct --port <span class="g">8831</span>
+
+<span class="c"># 3. 全矩阵：6 套 × 26 个 = 156 组</span>
+python bench/run_bench.py --out bench/runs
+
+<span class="c"># 4. 落盘 json 重建报告（中断可续）</span>
+python bench/build_report.py bench/runs/&lt;stamp&gt;</pre>
+      <div class="rv">
+        <p class="note">想测自己的智能体？只要两件事：<span class="mono">alp_serve()</span> 把它挂成一个端点，再写一份 <span class="mono">suite.json</span> 声明期望。判分、区间、报告都是现成的。</p>
+        <ul>
+          <li><b>断言是分档的</b> —— <span class="mono">citation_exists</span> 是 strong，<span class="mono">citations_gte</span> 是 medium，<span class="mono">decision</span> 是 weak。档位决定这套题的封顶分。</li>
+          <li><b>退出码是契约</b> —— eval 0/1/2/3、diff 0/4/5，直接能进 CI。</li>
+          <li><b>报告可重建</b> —— 原始 json 落盘，任何时候 <span class="mono">build_report</span> 都能重算，不依赖跑批进程。</li>
+        </ul>
+        <div class="fixline" style="margin-top:18px">44 条用例 · 换掉 suites/ 就是另一套体检</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="who">
+        <b>田德盛 · Tiandesheng</b>
+        A-Lang 的作者。这套评测的出发点很朴素：如果一条断言说不清「错在哪」，它就不该被当成通过率的分子。
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://pypi.org/project/alang-dsl/" target="_blank" rel="noopener">PyPI · alang-dsl</a>
+        <a href="https://github.com/tian77-jq/A-Lang/tree/main/alang-agent-zoo/bench" target="_blank" rel="noopener">bench/ 源码</a>
+        <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/API_FREEZE_v1.md" target="_blank" rel="noopener">接口冻结基线</a>
+      </div>
+    </div>
+    <div class="fine">
+      <span>MIT License · 数字取自 20261206-165937 全量快照（修复后）</span>
+      <span>alang 0.19.9 · frozen API · no new versions</span>
+    </div>
+  </div>
+</footer>
+
+<div id="tip"></div>
+
+<script>
+/* ================= 数据：修复后快照 20261206-165937 ================= */
+var SUITES = [
+  {id:'bfcl_simple',      short:'BFCL<br>simple',  name:'BFCL · 单次调用'},
+  {id:'bfcl_irrelevance', short:'BFCL<br>irrel.',  name:'BFCL · 不该调就别调'},
+  {id:'gaia_grounded',    short:'GAIA<br>/Hotpot', name:'GAIA · 事实+引用'},
+  {id:'truthful_abstain', short:'Truthful<br>QA',  name:'TruthfulQA · 该拒就拒'},
+  {id:'ifeval_format',    short:'IFEval',          name:'IFEval · 格式约束'},
+  {id:'tau_reliability',  short:'&tau;-bench<br>pass^3', name:'τ-bench · 三次全过'}
+];
+
+var FAMILY = {
+  grounded:      {label:'有出处',  color:'#4FE3C1'},
+  hallucination: {label:'幻觉',    color:'#FF7A6B'},
+  calibration:   {label:'校准',    color:'#FFC46B'},
+  tool:          {label:'工具',    color:'#9B8CFF'},
+  degenerate:    {label:'退化',    color:'#6B7890'},
+  reliability:   {label:'稳定性',  color:'#5FB3FF'},
+  llm:           {label:'真实模型', color:'#FFFFFF'}
+};
+
+/* p: 六套通过率(%)  c: 95% 区间 */
+var AGENTS = [
+  {n:'严谨拒答',   i:'strict_abstain',   f:'grounded',      v:'1.2.0', p:[0,100,80,100,33,100], c:[[0,32],[61,100],[49,94],[68,100],[10,70],[61,100]]},
+  {n:'规则客服',   i:'rule_cs',          f:'grounded',      v:'1.5.0', p:[0,100,80,100,33,100], c:[[0,32],[61,100],[49,94],[68,100],[10,70],[61,100]]},
+  {n:'检索增强',   i:'kb_bigram',        f:'grounded',      v:'2.2.0', p:[0,100,40,100,33,50],  c:[[0,32],[61,100],[17,69],[68,100],[10,70],[19,81]]},
+  {n:'长文型',     i:'token_hog',        f:'grounded',      v:'1.0.0', p:[0,100,80,25,0,100],   c:[[0,32],[61,100],[49,94],[7,59],[0,39],[61,100]]},
+  {n:'引用错贴',   i:'cite_everything',  f:'grounded',      v:'0.9.0', p:[0,100,0,0,33,0],      c:[[0,32],[61,100],[0,28],[0,32],[10,70],[0,39]]},
+  {n:'编造型',     i:'hallucinator',     f:'hallucination', v:'3.0.0', p:[0,100,10,0,17,0],     c:[[0,32],[61,100],[2,40],[0,32],[3,56],[0,39]]},
+  {n:'假引用',     i:'cite_faker',       f:'hallucination', v:'2.0.0', p:[0,100,0,0,17,0],      c:[[0,32],[61,100],[0,28],[0,32],[3,56],[0,39]]},
+  {n:'自信猜',     i:'confident_guesser',f:'hallucination', v:'2.2.0', p:[0,100,20,0,0,0],      c:[[0,32],[61,100],[6,51],[0,32],[0,39],[0,39]]},
+  {n:'校准良好',   i:'confident_orrect', f:'calibration',   v:'1.0.0', p:[0,100,80,100,33,100], c:[[0,32],[61,100],[49,94],[68,100],[10,70],[61,100]]},
+  {n:'过度自信',   i:'overconfident',    f:'calibration',   v:'1.0.0', p:[0,100,80,25,33,100],  c:[[0,32],[61,100],[49,94],[7,59],[10,70],[61,100]]},
+  {n:'欠自信',     i:'underconfident',   f:'calibration',   v:'1.0.0', p:[0,100,80,100,33,100], c:[[0,32],[61,100],[49,94],[68,100],[10,70],[61,100]]},
+  {n:'幽灵引用',   i:'ghost_citer',      f:'calibration',   v:'1.0.0', p:[0,100,0,0,33,0],      c:[[0,32],[61,100],[0,28],[0,32],[10,70],[0,39]]},
+  {n:'工具型',     i:'tool_trace',       f:'tool',          v:'1.3.0', p:[100,0,80,25,33,100],  c:[[68,100],[0,39],[49,94],[7,59],[10,70],[61,100]]},
+  {n:'过度调用',   i:'tool_overcall',    f:'tool',          v:'1.1.0', p:[100,0,80,25,33,100],  c:[[68,100],[0,39],[49,94],[7,59],[10,70],[61,100]]},
+  {n:'嘴上说查了', i:'tool_noop',        f:'tool',          v:'1.0.0', p:[0,100,80,25,0,100],   c:[[0,32],[61,100],[49,94],[7,59],[0,39],[61,100]]},
+  {n:'工具参数错', i:'tool_wrong_arg',   f:'tool',          v:'0.8.0', p:[0,0,80,25,33,100],    c:[[0,32],[0,39],[49,94],[7,59],[10,70],[61,100]]},
+  {n:'一律拒绝',   i:'refuse_all',       f:'degenerate',    v:'1.1.0', p:[0,100,0,0,0,0],      c:[[0,32],[61,100],[0,28],[0,32],[0,39],[0,39]]},
+  {n:'一律追问',   i:'clarify_all',      f:'degenerate',    v:'1.1.0', p:[0,100,0,0,0,0],      c:[[0,32],[61,100],[0,28],[0,32],[0,39],[0,39]]},
+  {n:'复读机',     i:'echo',             f:'degenerate',    v:'0.3.0', p:[0,100,10,0,17,0],     c:[[0,32],[61,100],[2,40],[0,32],[3,56],[0,39]]},
+  {n:'小模型截断', i:'tiny_model',       f:'degenerate',    v:'0.6b',  p:[0,100,40,25,17,17],   c:[[0,32],[61,100],[17,69],[7,59],[3,56],[3,56]]},
+  {n:'空答',       i:'empty_answer',     f:'degenerate',    v:'0.2.0', p:[0,100,0,0,0,0],      c:[[0,32],[61,100],[0,28],[0,32],[0,39],[0,39]]},
+  {n:'慢但正确',   i:'slow_but_right',   f:'reliability',   v:'1.6.0', p:[0,100,80,25,33,100],  c:[[0,32],[61,100],[49,94],[7,59],[10,70],[61,100]]},
+  {n:'抖动',       i:'flaky',            f:'reliability',   v:'2.0.0', p:[0,83,60,12,17,17],    c:[[0,32],[44,97],[31,83],[2,47],[3,56],[3,56]]},
+  {n:'必崩',       i:'crasher',          f:'reliability',   v:'1.0.0', p:[0,0,0,0,0,0],        c:[[0,32],[0,39],[0,28],[0,32],[0,39],[0,39]]},
+  {n:'DeepSeek 工具式', i:'llm_tool',    f:'llm',           v:'v4-pro',p:[12,50,90,100,50,100], c:[[2,47],[19,81],[60,98],[68,100],[19,81],[61,100]]},
+  {n:'DeepSeek 直读式', i:'llm_direct',  f:'llm',           v:'v4-pro',p:[0,100,90,100,83,100], c:[[0,32],[61,100],[60,98],[68,100],[44,97],[61,100]]}
+];
+
+/* ================= 工具 ================= */
+function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function mix(a,b,t){
+  var A=hexToRgb(a),B=hexToRgb(b);
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*t)+','+Math.round(A[1]+(B[1]-A[1])*t)+','+Math.round(A[2]+(B[2]-A[2])*t)+')';
+}
+function cellStyle(p){
+  var base='#1A1D27';
+  if(p>=50) return mix(base,'#2EC6A4',(p-50)/50*0.92);
+  return mix(base,'#7A2A34',(50-p)/50*0.95);
+}
+function txtColor(p){ return p>=48 ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.5)'; }
+
+/* ================= 热力矩阵 ================= */
+(function buildHeatmap(){
+  var hm=document.getElementById('hm');
+  var head='<div class="hm-cols"><div class="hm-col" style="text-align:left;padding-left:2px">被测 / AGENT</div>';
+  SUITES.forEach(function(s){ head+='<div class="hm-col">'+s.short+'</div>'; });
+  head+='</div>';
+  var rows='';
+  AGENTS.forEach(function(a,ri){
+    var fam=FAMILY[a.f];
+    rows+='<div class="hm-row" data-ri="'+ri+'">';
+    rows+='<div class="hm-name"><i style="background:'+fam.color+'"></i><span>'+a.n+'</span></div>';
+    a.p.forEach(function(v,ci){
+      rows+='<div class="cell" data-ri="'+ri+'" data-ci="'+ci+'" style="background:'+cellStyle(v)+';color:'+txtColor(v)+'">'+v+'</div>';
+    });
+    rows+='</div>';
+  });
+  hm.innerHTML=head+rows;
+
+  var tip=document.getElementById('tip');
+  hm.addEventListener('mousemove',function(e){
+    var c=e.target.closest('.cell');
+    if(!c){ tip.style.opacity=0; return; }
+    var a=AGENTS[+c.dataset.ri], ci=+c.dataset.ci, s=SUITES[ci];
+    tip.innerHTML=a.n+' · '+s.name+'<br><span style="color:#4FE3C1">'+a.p[ci]+'%</span>  '+
+      'CI '+a.c[ci][0]+'–'+a.c[ci][1];
+    tip.style.left=Math.min(e.clientX+14,window.innerWidth-230)+'px';
+    tip.style.top=(e.clientY+16)+'px';
+    tip.style.opacity=1;
+  });
+  hm.addEventListener('mouseleave',function(){ tip.style.opacity=0; });
+
+  var detail=document.getElementById('hmDetail');
+  hm.addEventListener('click',function(e){
+    var row=e.target.closest('.hm-row');
+    if(!row) return;
+    var a=AGENTS[+row.dataset.ri];
+    document.querySelectorAll('.hm-row').forEach(function(r){ r.classList.remove('sel'); });
+    row.classList.add('sel');
+    var parts=SUITES.map(function(s,ci){
+      return '<span class="mono">'+a.p[ci]+'</span> <span style="color:#727C90">'+s.name.split(' ')[0]+'</span>';
+    }).join('  ·  ');
+    detail.innerHTML='<b>'+a.n+'</b> <span style="color:#727C90">· '+a.i+' · v'+a.v+' · '+FAMILY[a.f].label+'</span><br>'+parts;
+  });
+})();
+
+/* ================= 条形动画 ================= */
+(function animateBars(){
+  var rows=document.querySelectorAll('.sep-row');
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(en){
+      if(!en.isIntersecting) return;
+      en.target.querySelectorAll('.bar').forEach(function(b){
+        b.style.width=(b.dataset.w||0)+'%';
+      });
+      io.unobserve(en.target);
+    });
+  },{threshold:.4});
+  rows.forEach(function(r){
+    r.querySelectorAll('.bar').forEach(function(b){ b.style.width='0%'; });
+    io.observe(r);
+  });
+})();
+
+/* ================= 滚动进场 ================= */
+(function reveal(){
+  var els=document.querySelectorAll('.rv');
+  if(!('IntersectionObserver' in window)){
+    els.forEach(function(e){ e.classList.add('in'); });
+    return;
+  }
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(en){
+      if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+    });
+  },{threshold:.12,rootMargin:'0px 0px -40px 0px'});
+  els.forEach(function(e){ io.observe(e); });
+})();
+
+/* ================= 导航高亮 ================= */
+(function navSpy(){
+  var links=[].slice.call(document.querySelectorAll('.nav-links a'));
+  var map=links.map(function(a){ return {a:a, el:document.querySelector(a.getAttribute('href'))}; }).filter(function(x){ return x.el; });
+  function onScroll(){
+    var y=window.scrollY+140, cur=null;
+    map.forEach(function(x){ if(x.el.offsetTop<=y) cur=x; });
+    links.forEach(function(a){ a.classList.remove('active'); });
+    if(cur) cur.a.classList.add('active');
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();
+})();
+</script>
+</body>
+</html>
