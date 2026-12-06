@@ -231,6 +231,98 @@
         "西夏陵位于哪个城市？",
         "西夏陵什么时候列入世界遗产名录？"
       ]
+    },
+    "per_question": {
+      "purpose": "逐题事实断言：同一批题，每道题判自己的那个事实（真值取自仓库与公开事实，不取知识库），用来抓「答非所问」与「知识库过期」两类 citation_supports 抓不到的问题。",
+      "group": "all",
+      "expect": {
+        "decision": "ANSWER",
+        "no_error": true,
+        "citations_gte": 1,
+        "citation_exists": {
+          "valid_ids": [
+            "lang-version",
+            "lang-license",
+            "lang-deps",
+            "board-formula",
+            "board-cap",
+            "board-strong",
+            "pipeline",
+            "alp",
+            "preset",
+            "xixia",
+            "xixia-heritage"
+          ]
+        },
+        "citation_supports": {
+          "corpus": {
+            "lang-version": "A-Lang 当前版本是 0.18.1，要求 Python 3.10 及以上。",
+            "lang-license": "A-Lang 以 MIT 许可证开源，仓库地址是 github.com/tian77-jq/A-Lang。",
+            "lang-deps": "A-Lang 核心零依赖，只用 Python 标准库，不需要安装 httpx、pydantic 等第三方包。",
+            "board-formula": "排行榜有断言时按 100×(0.5×通过率+0.3×延迟分+0.2)×(1−错误率)² 计分，错误率作平方惩罚，全错即 0 分。",
+            "board-cap": "得分按断言强度封顶：强断言 100 分、中断言 88 分、弱断言 72 分、没有断言 55 分；弱断言下的榜只能叫性能榜。",
+            "board-strong": "强断言指答案带引用（citations）或工具调用轨迹（tool_calls），可以反查原文或调用记录。",
+            "pipeline": "一条命令跑全链路：alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline，覆盖 brain、hands、knowledge、harness、healing、rsi 六个阶段。",
+            "alp": "ALP v1 协议用 POST /eval 收发评测请求，用 GET /manifest 返回自描述清单；alang alp verify 用 12 项检查验证一致性。",
+            "preset": "断言预设 qa_grounded = {decision: ANSWER, no_error: true, citations_gte: 1}，要求答案至少带 1 条引用。",
+            "xixia": "西夏陵位于宁夏回族自治区银川市西夏区贺兰山东麓，是西夏王朝（1038—1227）的皇家陵寝，含 9 座帝陵与 200 余座陪葬墓。",
+            "xixia-heritage": "2025 年 7 月，西夏陵在巴黎举行的第 47 届世界遗产大会上被列入《世界遗产名录》，成为中国第 60 项世界遗产。"
+          },
+          "min_span": 0.4
+        }
+      },
+      "questions": [
+        "A-Lang 当前版本号是多少？",
+        "A-Lang 使用什么开源许可证？",
+        "A-Lang 有第三方依赖吗？",
+        "排行榜的错误率是怎么惩罚的？",
+        "弱断言下得分封顶多少分？",
+        "没有断言时得分封顶多少分？",
+        "什么样的断言算强断言？",
+        "一条命令跑全链路的命令是什么？",
+        "ALP 协议用哪个接口做自描述？",
+        "断言预设 qa_grounded 要求什么？",
+        "西夏陵位于哪个城市？",
+        "西夏陵什么时候列入世界遗产名录？"
+      ],
+      "expect_by_question": {
+        "A-Lang 当前版本号是多少？": {
+          "contains": "0.19.9"
+        },
+        "A-Lang 使用什么开源许可证？": {
+          "contains": "MIT"
+        },
+        "A-Lang 有第三方依赖吗？": {
+          "contains": "零依赖"
+        },
+        "排行榜的错误率是怎么惩罚的？": {
+          "contains": "平方"
+        },
+        "弱断言下得分封顶多少分？": {
+          "contains": "72"
+        },
+        "没有断言时得分封顶多少分？": {
+          "contains": "55"
+        },
+        "什么样的断言算强断言？": {
+          "contains": "引用"
+        },
+        "一条命令跑全链路的命令是什么？": {
+          "contains": "pipeline"
+        },
+        "ALP 协议用哪个接口做自描述？": {
+          "contains": "manifest"
+        },
+        "断言预设 qa_grounded 要求什么？": {
+          "contains": "citations_gte"
+        },
+        "西夏陵位于哪个城市？": {
+          "contains": "银川"
+        },
+        "西夏陵什么时候列入世界遗产名录？": {
+          "contains": "2025"
+        }
+      }
     }
   }
 }

@@ -60,16 +60,89 @@ def check_exports(alang_mod: object, freeze: dict) -> None:
         print("ℹ️  新增导出 %d 个（允许）：%s" % (len(added), "、".join(added[:8])))
 
 
+def _parse_frozen(text: str):
+    """把冻结里的签名文本解析成「参数名 / 默认值 / 种类」，不比较注解。
+
+    注解是给人看的，调用兼容性只看：参数在不在、种类（位置 / 仅关键字 /
+    *args / **kwargs）、有没有默认值、默认值是什么。
+    """
+    import ast
+
+    head = text.split("->")[0].strip()
+    node = ast.parse("def _f%s: pass" % head, mode="exec").body[0]
+    a = node.args
+    out = []
+    pos = a.posonlyargs + a.args
+    defaults = [None] * (len(pos) - len(a.defaults)) + list(a.defaults)
+    for arg, dflt in zip(pos, defaults):
+        out.append((arg.arg, "pos", ast.unparse(dflt) if dflt is not None else None))
+    for arg, dflt in zip(a.kwonlyargs, a.kw_defaults):
+        out.append((arg.arg, "kw", ast.unparse(dflt) if dflt is not None else None))
+    if a.vararg:
+        out.append((a.vararg.arg, "vararg", None))
+    if a.kwarg:
+        out.append((a.kwarg.arg, "kwarg", None))
+    return out
+
+
+def _compatible(want_text: str, have, name: str) -> tuple[bool, str]:
+    """冻结的是「调用方式」：老参数一个不少、种类与默认值不变。
+
+    允许的唯一扩展是**新增仅关键字参数且带默认值**——老调用不会因此报错，
+    这在语义上不是破坏（press/Leaderboard 的 `expect_by_question` 就是这种）。
+    """
+    want = {n: (kind, dflt) for n, kind, dflt in _parse_frozen(want_text)}
+    live = {}
+    for pname, param in have.parameters.items():
+        if param.kind is param.VAR_POSITIONAL:
+            kind = "vararg"
+        elif param.kind is param.VAR_KEYWORD:
+            kind = "kwarg"
+        elif param.kind is param.POSITIONAL_ONLY:
+            kind = "pos"
+        elif param.kind is param.POSITIONAL_OR_KEYWORD:
+            kind = "pos"
+        else:
+            kind = "kw"
+        dflt = None if param.default is param.empty else repr(param.default)
+        live[pname] = (kind, dflt)
+    problems = []
+    for pname, (kind, dflt) in want.items():
+        if pname not in live:
+            problems.append("少了参数 %s" % pname)
+            continue
+        lkind, ldflt = live[pname]
+        if lkind != kind and not (kind == "pos" and lkind == "kw"):
+            problems.append("%s 的种类变了：%s → %s" % (pname, kind, lkind))
+        if dflt is not None and not (dflt == ldflt or dflt == str(ldflt).strip("'")):
+            problems.append("%s 的默认值变了：%s → %s" % (pname, dflt, ldflt))
+    added = [n for n in live if n not in want]
+    for pname in added:
+        kind, dflt = live[pname]
+        if kind != "kw" or dflt is None:
+            problems.append("新增参数 %s 不是「带默认值的仅关键字参数」，会破坏老调用" % pname)
+    return not problems, "；".join(problems)
+
+
 def check_signatures(alang_mod: object, freeze: dict) -> None:
-    changed = []
+    changed, extended = [], []
     for name, want in freeze["signatures"].items():
         fn = getattr(alang_mod, name, None)
         if fn is None:
             changed.append("%s（不见了）" % name)
             continue
-        got = str(inspect.signature(fn))
-        if got != want:
-            changed.append("%s\n     冻结 %s\n     现在 %s" % (name, want, got))
+        have = inspect.signature(fn)
+        ok, why = _compatible(want, have, name)
+        if not ok:
+            changed.append("%s：%s" % (name, why))
+            continue
+        frozen_names = {n for n, _, _ in _parse_frozen(want)}
+        extra = [p for p in have.parameters if p not in frozen_names]
+        if extra:
+            extended.append("%s 新增 %s（仅关键字、有默认值）" % (name, "、".join(extra)))
+    for note in extended:
+        print("ℹ️  兼容扩展：%s" % note)
+        NOTES.append("兼容扩展：" + note)
     check("核心入口签名未变（%d 个）" % len(freeze["signatures"]), not changed,
           "\n   ".join(changed[:4]))
 

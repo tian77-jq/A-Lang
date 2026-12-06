@@ -238,6 +238,7 @@ def _validate_load(questions: Iterable[str], qps: Any,
 def press(agent: Agent, questions: Iterable[str], *,
           qps: float = 1.0, duration: float | None = None,
           concurrency: int = 1, expect: dict[str, Any] | None = None,
+          expect_by_question: dict[str, dict[str, Any]] | None = None,
           diagnose: bool = False,
           diag_cfg: dict[str, Any] | None = None,
           burst: float | None = None,
@@ -255,6 +256,9 @@ def press(agent: Agent, questions: Iterable[str], *,
       报告追加故障注入统计与「排除注入后的真实错误率」。
     - 预热：warmup>0 时先发 warmup 次请求（不计入统计），消除冷启动（连接建立/线程池
       预热/首次编译）对延迟指标的影响，避免「预热慢但稳态快」的服务被误判。
+    - 逐题断言：`expect_by_question` 按题干覆盖 `expect`（同一批题里每道题可以要求
+      不同事实）。没有命中的题回落到 `expect`；两者都没有的题不计入通过率分母——
+      宁可少判，也不拿全局断言冒充逐题判据。
     """
     qs, n, capacity = _validate_load(questions, qps, duration, concurrency, burst,
                                      agent)
@@ -286,6 +290,7 @@ def press(agent: Agent, questions: Iterable[str], *,
                                  concurrency=concurrency)
         rep = _build_report(
             agent_name=agent.name, n=n, dur=dur, results=results, expect=expect,
+            expect_by_question=expect_by_question,
             notes=_press_notes(serialized, concurrency, capacity, inj, fault_rate),
             inj=inj,
         )
@@ -361,6 +366,24 @@ def _press_notes(serialized: bool, concurrency: int, capacity: float,
     return notes
 
 
+def _expect_for(question: str,
+                expect: dict[str, Any] | None,
+                expect_by_question: dict[str, dict[str, Any]] | None,
+                ) -> dict[str, Any] | None:
+    """取这道题实际生效的断言：全局打底、逐题覆盖同名键；都没有就返回 None。
+
+    用合并而不是整体替换：逐题通常只补一条 `contains`，不该因此丢掉全局的
+    `decision`/`no_error`/`citation_supports`——那样逐题断言一多就会悄悄漏判。
+    """
+    if expect_by_question:
+        hit = expect_by_question.get(question)
+        if hit is not None:
+            merged = dict(expect or {})
+            merged.update(hit)
+            return merged
+    return expect
+
+
 def _describe_failure(call: _Call, expect: dict[str, Any] | None) -> dict[str, Any] | None:
     """把一个失败请求整理成可定位的样例；通过或未设断言时返回 None。
 
@@ -383,8 +406,9 @@ def _describe_failure(call: _Call, expect: dict[str, Any] | None) -> dict[str, A
 
 def _build_report(*, agent_name: str, n: int, dur: float,
                   results: list[_Call],
-                  expect: dict[str, Any] | None, notes: list[str],
-                  inj: Any) -> PressReport:
+                  expect: dict[str, Any] | None,
+                  expect_by_question: dict[str, dict[str, Any]] | None = None,
+                  notes: list[str], inj: Any) -> PressReport:
     """把原始请求记录聚合成 PressReport（延迟 / 错误 / 断言通过率 / token 成本）。"""
     lats = [r[0] for r in results if r[1] is None]
     errs = sum(1 for r in results if r[1] is not None)
@@ -394,16 +418,17 @@ def _build_report(*, agent_name: str, n: int, dur: float,
     more_fails = 0
     for r in results:
         ans = r[2]
+        exp = _expect_for(r.question, expect, expect_by_question)
         if ans is not None:
-            if expect is not None:
-                flags.append(bool(ans.verify(**expect)["passed"]))
+            if exp is not None:
+                flags.append(bool(ans.verify(**exp)["passed"]))
             conf = getattr(ans, "confidence", None)
             if conf is not None:
                 try:
                     confs.append(float(conf))
                 except (TypeError, ValueError):
                     notes.append("自报置信度 %r 非数值，已排除校准统计" % (conf,))
-        failure = _describe_failure(r, expect)
+        failure = _describe_failure(r, exp)
         if failure is not None:
             if len(fails) < MAX_FAILURES:
                 fails.append(failure)
@@ -418,7 +443,8 @@ def _build_report(*, agent_name: str, n: int, dur: float,
         agent=agent_name, total=n, duration_s=round(dur, 3),
         actual_qps=round(n / dur, 2) if dur else 0.0,
         errors=errs, latencies_ms=lats,
-        pass_rate=round(passed / n, 4) if expect is not None else None,
+        # 分母用「真正判过的题数」：逐题断言只覆盖一部分题时，不能用总请求数当分母
+        pass_rate=round(passed / len(flags), 4) if flags else None,
         passed=passed,
         notes=notes,
         fault_stats=inj.stats() if inj else None,

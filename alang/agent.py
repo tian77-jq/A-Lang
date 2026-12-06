@@ -290,19 +290,30 @@ def _claim_norm(text: str) -> str:
     return re.sub(r"[\s，。？！、；：:,.?!;()（）「」《》\"'·\-—_…]+", "", str(text or "")).lower()
 
 
-def _lcs_len(a: str, b: str) -> int:
-    """最长公共子串长度（连续），用滚动数组，避免 200×200 的额外内存。"""
+def _lcs_len(a: str, b: str, need: int = 0) -> int:
+    """最长公共子串长度（连续匹配），滚动数组 + 「够长就停」。
+
+    相比二元组覆盖率，连续匹配不会让「把问题拆成单字堆进答案」借到重合度；
+    代价是最坏 O(n·m)。这里做两个收敛：外层走短串（滚动数组按短串开列），
+    以及 need>0 时一旦匹配长度达标立即返回——判定只关心「够不够 min_span」，
+    不需要精确最大值，所以长正文也不会把单题耗时拖成平方级最坏情况。
+    """
     if not a or not b:
         return 0
-    prev = [0] * (len(b) + 1)
+    if len(a) > len(b):
+        a, b = b, a
+    prev = [0] * (len(a) + 1)
     best = 0
-    for ca in a:
-        cur = [0] * (len(b) + 1)
-        for j, cb in enumerate(b, 1):
+    for cb in b:
+        cur = [0] * (len(a) + 1)
+        for j, ca in enumerate(a, 1):
             if ca == cb:
-                cur[j] = prev[j - 1] + 1
-                if cur[j] > best:
-                    best = cur[j]
+                v = prev[j - 1] + 1
+                cur[j] = v
+                if v > best:
+                    best = v
+                    if need and best >= need:
+                        return best
         prev = cur
     return best
 
@@ -338,6 +349,9 @@ def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
         min_span = float(expected.get("min_span", 0.4))
     except (TypeError, ValueError):
         return False, "min_span 必须是数字，实际 %r" % (expected.get("min_span"),)
+    if not 0.0 < min_span <= 1.0:
+        # 0 会让「一个字都不重合」也算通过（等于关掉这条断言），必须挡住
+        return False, "min_span 必须在 (0, 1] 之间，实际 %r" % (min_span,)
     claim = str(getattr(ans, "text", "") or "")
     claim_n = _claim_norm(claim)
     if not claim_n:
@@ -354,7 +368,10 @@ def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
         doc = corpus.get(cid)
         if doc is None:
             continue
-        ratio = _lcs_len(claim_n, _claim_norm(doc)) / max(1, len(claim_n))
+        need = int(min_span * len(claim_n))
+        if need < min_span * len(claim_n):
+            need += 1          # 向上取整：够到 min_span 所需的最小连续匹配长度
+        ratio = _lcs_len(claim_n, _claim_norm(doc), need) / max(1, len(claim_n))
         missing = [f for f in facts if f not in doc]
         if not missing and ratio >= min_span:
             return True, ""
@@ -384,7 +401,9 @@ ASSERT_NAMES: frozenset[str] = frozenset(_ALIASES) | frozenset(_TOOL_CHECKS)
 
 
 def _op_equals(actual: Any, expected: Any) -> tuple[bool, str]:
-    return actual == expected, ""
+    if actual == expected:
+        return True, ""
+    return False, "实际=%r，期望=%r" % (_brief(repr(actual)), _brief(repr(expected), 40))
 
 
 def _op_truthy(actual: Any, expected: Any) -> tuple[bool, str]:
@@ -402,12 +421,26 @@ def _op_is_null(actual: Any, expected: Any) -> tuple[bool, str]:
     return ok, "" if ok else "实际=%r，期望%s None" % (actual, "是" if want_null else "不是")
 
 
+def _brief(value: Any, limit: int = 60) -> str:
+    """把实际值压成一句短说明，失败时能看懂「它到底答了什么」，又不撑爆报告。"""
+    text = " ".join(str("" if value is None else value).split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def _op_contains(actual: Any, expected: Any) -> tuple[bool, str]:
-    return str(expected) in str(actual or ""), ""
+    """含子串。失败时必须说明「正文里是什么」——否则报告里只剩一个空的 detail，
+    30 个体全挂在同一列时根本看不出是「答错」还是「答了但被截断」。"""
+    got = "" if actual is None else str(actual)
+    if str(expected) in got:
+        return True, ""
+    return False, "正文不含 %r（实际：%s）" % (expected, _brief(got) or "空")
 
 
 def _op_not_contains(actual: Any, expected: Any) -> tuple[bool, str]:
-    return str(expected) not in str(actual or ""), ""
+    got = "" if actual is None else str(actual)
+    if str(expected) not in got:
+        return True, ""
+    return False, "正文意外含 %r（实际：%s）" % (expected, _brief(got))
 
 
 def _op_lte(actual: Any, expected: Any) -> tuple[bool, str]:
@@ -462,8 +495,9 @@ def verify_answer(ans: Answer, expects: dict[str, Any]) -> dict[str, Any]:
     for name, expected in expects.items():
         if name in _TOOL_CHECKS:
             passed, detail = _TOOL_CHECKS[name](ans, expected)
-            actual = (list(getattr(ans, "citations", None) or []) if name == "citation_contains"
-                      else _tool_names(ans))
+            # 引用类断言的 actual 要给出「引了哪些 id」，不能拿工具名冒充
+            actual = ([c for c in _citation_ids(ans) if c]
+                      if name.startswith("citation_") else _tool_names(ans))
             checks.append({"name": name, "passed": passed, "expected": expected,
                            "actual": actual, "detail": detail})
             continue

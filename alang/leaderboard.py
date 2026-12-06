@@ -171,7 +171,8 @@ class Leaderboard:
                  expect: dict[str, Any] | None = None,
                  qps: float = 20.0, duration: float | None = 3.0,
                  concurrency: int = 1, warmup: int = 1,
-                 repeat: int = 1) -> None:
+                 repeat: int = 1,
+                 expect_by_question: dict[str, dict[str, Any]] | None = None) -> None:
         # 注意：不能用 `questions or DEFAULT_QUESTIONS`——空列表是 falsy，会被静默换成默认题集
         self.questions = [str(q) for q in
                           (DEFAULT_QUESTIONS if questions is None else questions)]
@@ -180,8 +181,20 @@ class Leaderboard:
         if qps <= 0:
             raise ValueError("qps 必须 > 0（不想限速就填大值，例如 1000）")
         self.expect = dict(expect) if expect else None
-        # 断言强度决定分数上限与「能不能宣称质量」，在构造时就固定，避免中途被改
-        self.coverage: Coverage = classify(self.expect)
+        # 逐题断言：题干 -> 该题专属 expect；未命中的题回落到全局 expect
+        self.expect_by_question = ({str(k): dict(v)
+                                    for k, v in (expect_by_question or {}).items()}
+                                   if expect_by_question else None)
+        if self.expect_by_question:
+            stray = [q for q in self.expect_by_question if q not in self.questions]
+            if stray:
+                raise ValueError("逐题断言的题干不在题集里：%r" % (stray[:3],))
+        # 断言强度决定分数上限与「能不能宣称质量」，在构造时就固定，避免中途被改。
+        # 强度取全局与逐题断言的并集：只要有一处用了强断言，就不能按"无断言"封顶。
+        _merged: dict[str, Any] = dict(self.expect or {})
+        for _exp in (self.expect_by_question or {}).values():
+            _merged.update(_exp)
+        self.coverage: Coverage = classify(_merged or None)
         self.qps = float(qps)
         self.duration = duration
         self.concurrency = int(concurrency)
@@ -195,12 +208,19 @@ class Leaderboard:
         self.started_at: str | None = None
         self.finished_at: str | None = None
 
+    @property
+    def asserted(self) -> bool:
+        """这套跑分到底有没有判据：全局或有逐题，任一存在即为有断言。"""
+        return bool(self.expect or self.expect_by_question)
+
     # ---- 参赛者 ----
     def add(self, target: Any, *, name: str | None = None,
             capabilities: Iterable[str] | None = None) -> "Leaderboard":
         """加入一个参赛者：ALP 服务地址（http/https）、Agent、callable 或适配器名。"""
         agent, caps = self._resolve(target, name, capabilities)
-        self._agents.append((agent.name, agent, caps))
+        # 传了 name 就必须用这个名字当榜上的标签：以前固定取 agent.name，
+        # 于是 add(agent, name="微调后") 会被静默忽略，微调对比时两行同名分不清。
+        self._agents.append((name or agent.name, agent, caps))
         return self
 
     def _resolve(self, target: Any, name: str | None,
@@ -225,7 +245,7 @@ class Leaderboard:
         （True/False）出现分歧即为不稳定；consistency = 1 - 抖动题占比。
         校准直接复用 bench.trust_report 的 ECE，不重写公式。
         """
-        if self.repeat > 1 and self.expect:
+        if self.repeat > 1 and self.asserted:
             first = list(reps[0].pass_flags)
             n = min(len(first), *(len(r.pass_flags) for r in reps))
             if n:
@@ -238,7 +258,7 @@ class Leaderboard:
         flags = [bool(f) for r in reps for f in r.pass_flags]
         # 只有「每题都自报置信度」才做校准：把「通过断言」当正类，
         # 置信度应当预测自己会通过；accuracy 即通过率，ECE 衡量两者落差。
-        if confs and self.expect and len(flags) == len(confs):
+        if confs and self.asserted and len(flags) == len(confs):
             from .bench import trust_report
             row.trust = trust_report(
                 predictions=["1" if f else "0" for f in flags],
@@ -256,12 +276,13 @@ class Leaderboard:
         for label, agent, caps in self._agents:
             reps = [press(agent, self.questions, qps=self.qps, duration=self.duration,
                           concurrency=self.concurrency, expect=self.expect,
+                          expect_by_question=self.expect_by_question,
                           warmup=self.warmup) for _ in range(self.repeat)]
             rep = reps[0]  # 分数/延迟仍取首轮，保证 repeat=1 时行为完全一致
             row = LeaderRow(name=label, version=getattr(agent, "version", "0.0.0"),
                             capabilities=caps, total=rep.total, passed=rep.passed,
                             errors=rep.errors, latencies_ms=list(rep.latencies_ms),
-                            actual_qps=rep.actual_qps, asserted=bool(self.expect),
+                            actual_qps=rep.actual_qps, asserted=self.asserted,
                             input_tokens=rep.total_input_tokens,
                             output_tokens=rep.total_output_tokens,
                             cost=rep.total_cost, notes=list(rep.notes))
@@ -317,7 +338,7 @@ class Leaderboard:
         return self.rows[0] if self.rows else None
 
     def to_dict(self) -> dict[str, Any]:
-        base_formula = ("100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2" if self.expect
+        base_formula = ("100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2" if self.asserted
                         else "100*(0.5 + 0.5*latency)*(1-error_rate)^2")
         return {"protocol": "alp/1",
                 "questions": self.questions,
@@ -388,9 +409,9 @@ class Leaderboard:
         return L
 
     def _md_scoring(self) -> list[str]:
-        formula = ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
+        formula = ("100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.asserted
                    else "100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）")
-        zero = "；有断言且通过率为 0 直接记 0 分" if self.expect else ""
+        zero = "；有断言且通过率为 0 直接记 0 分" if self.asserted else ""
         return ["", "> 打分：%s；错误率作平方惩罚（全错即 0 分）%s，延迟分为 min-max 归一化"
                     "（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；"
                     "最终得分按断言强度封顶（%s → %.0f 分）。"
@@ -456,7 +477,7 @@ class Leaderboard:
                             _report.esc(w.name), w.score, w.p95_ms,
                             "" if not w.asserted else "，通过率 %.1f%%" % (w.pass_rate * 100)))
         caps = [s for s in (head, warn, table, win) if s]
-        note = ("打分：100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.expect
+        note = ("打分：100×(0.5×通过率 + 0.3×延迟分 + 0.2)×(1−错误率)²" if self.asserted
                 else "打分：100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）")
         return _report._page(title or "智能体排行榜",
                              "%d 位参赛 · %d 道题 · 目标 %g QPS" % (

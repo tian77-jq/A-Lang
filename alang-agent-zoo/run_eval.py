@@ -36,7 +36,8 @@ def _targets(group: str) -> list[dict[str, Any]]:
 def run_set(name: str, *, mode: str = "http", qps: float = 200.0) -> Leaderboard:
     data = load_questions()["sets"][name]
     rows = _targets(data.get("group", "all"))
-    board = Leaderboard(data["questions"], expect=data.get("expect"), qps=qps,
+    board = Leaderboard(data["questions"], expect=data.get("expect"),
+                        expect_by_question=data.get("expect_by_question"), qps=qps,
                         duration=None, warmup=0)
     for row in rows:
         if mode == "http":

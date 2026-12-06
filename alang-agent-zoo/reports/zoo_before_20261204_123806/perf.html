@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动物园榜单 · perf</title><style>
+:root{--fg:#1f2328;--muted:#636c76;--line:#d8dee4;--bg:#fff;--soft:#f6f8fa;
+--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--accent:#0969da;--bar:#2da44e}
+*{box-sizing:border-box}
+body{margin:0;padding:40px 24px 64px;background:var(--bg);color:var(--fg);
+font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+"Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:28px}
+h2{font-size:16px;margin:34px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 6px}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .k{font-size:12px;color:var(--muted);margin-bottom:4px}
+.card .v{font-size:22px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.card .v small{font-size:12px;font-weight:400;color:var(--muted);margin-left:3px}
+table{width:100%;border-collapse:collapse;margin:10px 0 4px;font-size:13.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);
+font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--soft);
+border-top:1px solid var(--line)}
+tr:last-child td{border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right}
+.bar{position:relative;height:8px;border-radius:4px;background:#eaeef2;min-width:90px}
+.bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--bar)}
+.barwrap{display:flex;align-items:center;gap:10px}
+.barwrap span{font-size:12.5px;color:var(--muted);min-width:52px;text-align:right;
+font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;
+border:1px solid var(--line);color:var(--muted);margin-right:4px;background:#fff}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.winner{margin:18px 0 4px;padding:13px 16px;border:1px solid #b7e0c3;background:#e8f6ec;
+border-radius:10px;font-size:14.5px}
+.note{margin-top:12px;padding:12px 15px;border-left:3px solid var(--accent);
+background:var(--soft);border-radius:0 8px 8px 0;font-size:13px;color:#3d444d}
+.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);
+color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+pre{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:8px;
+padding:12px;overflow:auto;font-size:12.5px;line-height:1.5;
+font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+@media print{body{padding:0}.card,table{break-inside:avoid}}
+</style></head>
+<body><div class="wrap">
+<h1>动物园榜单 · perf</h1><div class="sub">20 位参赛 · 12 道题 · 目标 200 QPS</div>
+<div class="cards"><div class="card"><div class="k">参赛数</div><div class="v">20</div></div><div class="card"><div class="k">题数</div><div class="v">12</div></div><div class="card"><div class="k">目标 QPS</div><div class="v">200</div></div><div class="card"><div class="k">限速时长</div><div class="v">按题量</div></div></div>
+<div class="warn" style="margin:12px 0;padding:10px 14px;border-left:4px solid #d97706;background:#fffbeb;color:#7c2d12;border-radius:6px;font-size:13px;line-height:1.6">⚠ <b>无断言</b> —— 性能榜：只测吞吐与稳定性，不构成任何质量结论<br>没有断言时分数只反映速度与稳定性。至少加 {&quot;decision&quot;: &quot;ANSWER&quot;, &quot;no_error&quot;: true, &quot;citation_contains&quot;: &quot;doc#&lt;id&gt;&quot;}。（本题集得分封顶 55 分）</div>
+<table><thead><tr><th class="num">#</th><th>智能体</th><th>版本</th><th class="num">得分</th><th>通过率</th><th class="num">实际 QPS</th><th>平均/P50/P95 (ms)</th><th class="num">错误率</th></tr></thead><tbody><tr><td class="num">🥇</td><td>编造型</td><td>3.0.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">211.47</td><td>0.6 / 0.6 / 0.7</td><td class="num">0.0 %</td></tr><tr><td class="num">🥈</td><td>空答</td><td>0.2.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">210.58</td><td>1.1 / 1.1 / 1.1</td><td class="num">0.0 %</td></tr><tr><td class="num">🥉</td><td>复读机</td><td>0.3.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">209.54</td><td>0.8 / 0.7 / 1.3</td><td class="num">0.0 %</td></tr><tr><td class="num">4</td><td>一律拒绝</td><td>1.1.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">208.25</td><td>1.2 / 1.1 / 1.6</td><td class="num">0.0 %</td></tr><tr><td class="num">5</td><td>假引用</td><td>2.0.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">208.55</td><td>1.7 / 1.6 / 1.7</td><td class="num">0.0 %</td></tr><tr><td class="num">6</td><td>一律追问</td><td>1.1.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">209.89</td><td>1.3 / 1.3 / 1.8</td><td class="num">0.0 %</td></tr><tr><td class="num">7</td><td>自信猜</td><td>2.2.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">206.06</td><td>2.3 / 2.4 / 2.6</td><td class="num">0.0 %</td></tr><tr><td class="num">8</td><td>检索增强</td><td>2.1.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">203.65</td><td>3.0 / 3.0 / 3.2</td><td class="num">0.0 %</td></tr><tr><td class="num">9</td><td>引用错贴</td><td>0.9.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">198.32</td><td>4.7 / 4.7 / 4.9</td><td class="num">0.0 %</td></tr><tr><td class="num">10</td><td>严谨拒答</td><td>1.2.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">176.74</td><td>5.5 / 5.5 / 5.8</td><td class="num">0.0 %</td></tr><tr><td class="num">11</td><td>长文型</td><td>1.0.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">145.20</td><td>6.7 / 6.7 / 7.0</td><td class="num">0.0 %</td></tr><tr><td class="num">12</td><td>规则客服</td><td>1.4.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">113.55</td><td>8.6 / 8.6 / 8.9</td><td class="num">0.0 %</td></tr><tr><td class="num">13</td><td>嘴上说查了</td><td>1.0.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">100.04</td><td>9.8 / 9.8 / 10.1</td><td class="num">0.0 %</td></tr><tr><td class="num">14</td><td>工具参数错</td><td>0.8.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">83.23</td><td>11.8 / 11.9 / 12.0</td><td class="num">0.0 %</td></tr><tr><td class="num">15</td><td>工具型</td><td>1.3.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">76.57</td><td>12.9 / 12.8 / 13.3</td><td class="num">0.0 %</td></tr><tr><td class="num">16</td><td>过度调用</td><td>1.1.0</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">47.99</td><td>20.6 / 20.7 / 20.8</td><td class="num">0.0 %</td></tr><tr><td class="num">17</td><td>小模型截断</td><td>0.6b</td><td class="num"><b>55.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">16.41</td><td>60.8 / 60.8 / 60.9</td><td class="num">0.0 %</td></tr><tr><td class="num">18</td><td>抖动</td><td>2.0.0</td><td class="num"><b>54.94</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">146.33</td><td>6.8 / 6.8 / 7.0</td><td class="num">25.0 %</td></tr><tr><td class="num">19</td><td>慢但正确</td><td>1.6.0</td><td class="num"><b>50.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">6.62</td><td>150.8 / 150.8 / 151.2</td><td class="num">0.0 %</td></tr><tr><td class="num">20</td><td>必崩</td><td>1.0.0</td><td class="num"><b>0.00</b></td><td><div class="barwrap"><div class="bar"><i style="width:0.0%;background:var(--ok)"></i></div><span>-</span></div></td><td class="num">211.40</td><td>0.0 / 0.0 / 0.0</td><td class="num">100.0 %</td></tr></tbody></table>
+<div class="warn" style="margin:12px 0;padding:10px 14px;border-left:4px solid #d97706;background:#fffbeb;color:#7c2d12;border-radius:6px;font-size:13px">17 名参赛者并列 55 分（封顶所致），名次仅由延迟决定，<b>不代表质量相同</b>。</div><div class="winner">🏆 性能榜首：<b>编造型</b>（得分 55.00，P95 0.7 ms）</div>
+<div class="foot"><span>A语言 · A-Lang（alang-dsl）评测报告</span><span>生成于 2026-12-04 11:05</span></div>
+<div class="note">打分：100×(0.5 + 0.5×延迟分)×(1−错误率)²（本场未设断言，不计算通过率）；错误率作平方惩罚（全错即 0 分），延迟分为 min-max 归一化（最快 1 分、最慢 0 分，亚毫秒差异视为噪声不计分差）；最终得分按断言强度封顶（none → 55 分）。</div>
+</div></body></html>

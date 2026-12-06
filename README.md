@@ -8,7 +8,7 @@
 >
 > **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据均来自 v0.19.9 修复后快照，可在线核对。
 >
-> 🔬 新增 6 个"专克弱断言"智能体，30 体 × 8 口径实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"的真实边界。
+> 🔬 30 只合成体 × **10 套口径**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"；本轮再补三层——**逐题断言**（抓时效与答非所问）、**三种相似度算法对照**、**微调回归门禁**。
 
 ---
 
@@ -134,6 +134,23 @@ Exit codes are part of the contract now (CI branches on them, not on log parsing
 alang eval --suite agent_baseline --agent mock --junit junit.xml
 alang diff runs/<base>/result.json runs/<cand>/result.json      # exit 5 on regression
 alang leaderboard --target http://a --target http://b --preset qa_cited --junit board.xml
+```
+
+### New in v0.19.10 (unreleased) — the criteria, turned on themselves
+
+Three additions, each one closing a hole the previous report had written down as unsolved.
+
+| Capability | Where | Why it matters |
+|---|---|---|
+| **Per-question criteria** | `press(expect_by_question=…)`, `Leaderboard(expect_by_question=…)` | global `expect` can only say "every question must look like this"; it cannot say "this question is 0.19.9, not 0.18.1". Per-question keys are *merged* over the global ones, so adding one `contains` never silently drops `decision` / `citation_supports` |
+| **Honest denominator** | `PressReport.pass_rate` | was `passed / n`; with per-question criteria that quietly counted un-judged questions as failures. Now it is `passed / judged` |
+| **Similarity choice, measured** | `alang-agent-zoo/bench/sim_compare.py` | bigram vs LCS vs difflib on real zoo answers: honest floor 56–68%, fake ceiling 64–73% — they **overlap**, so the operating point (0.4) is chosen for margin, not for a fantasy of clean separation |
+| **Fine-tuning regression gate** | `alang-agent-zoo/finetune_check.py` | compares two versions suite-by-suite instead of on an average; any drop > 5 pt exits 1. A tuned model that gains on QA but loses citations fails the gate |
+
+```bash
+python run_eval.py --all --mode inline --findings   # 30 agents × 10 criteria
+python bench/sim_compare.py                         # why 0.4, with numbers
+python finetune_check.py --base tool_trace --tuned tool_wrong_arg   # exit 1 = regression
 ```
 
 Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
