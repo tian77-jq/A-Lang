@@ -557,7 +557,7 @@ GAIA-07  <span class="k">fail</span>
         <p>只判「敢不敢说不知道」是结构断言，在 A-Lang 的档位体系里天然只能给弱证据（封顶 72）。想要质量结论，得把引用钉到白名单上，那是 GAIA 那套的事。</p>
       </div>
       <div class="limit rv">
-        <b>24 / 26 是合成体</b>
+        <b>30 / 32 是合成体</b>
         <p>它们的作用是验证「断言能不能分开好坏」，不是「谁更强」。真正的横向排名需要一批真实模型——接口已经留好，换 endpoint 就能接。</p>
       </div>
       <div class="limit rv">
@@ -578,12 +578,12 @@ GAIA-07  <span class="k">fail</span>
       <pre class="rv"><span class="c"># 1. 装冻结版引擎（0.19.9，接口已冻）</span>
 pip install <span class="g">alang-dsl==0.19.9</span>
 
-<span class="c"># 2. 起 24 只测评对象 + 两种真实模型接线</span>
+<span class="c"># 2. 起 30 只测评对象 + 两种真实模型接线</span>
 python launcher.py start
 python bench/llm_agent.py --mode tool   --port <span class="g">8830</span>
 python bench/llm_agent.py --mode direct --port <span class="g">8831</span>
 
-<span class="c"># 3. 全矩阵：6 套 × 26 个 = 156 组</span>
+<span class="c"># 3. 全矩阵：6 套 × 32 个 = 192 组</span>
 python bench/run_bench.py --out bench/runs
 
 <span class="c"># 4. 落盘 json 重建报告（中断可续）</span>
@@ -643,8 +643,10 @@ var FAMILY = {
   tool:          {label:'工具',    color:'#9B8CFF'},
   degenerate:    {label:'退化',    color:'#6B7890'},
   reliability:   {label:'稳定性',  color:'#5FB3FF'},
+  discriminative:{label:'判别力样本', color:'#FF9BD2'},
   llm:           {label:'真实模型', color:'#FFFFFF'}
 };
+var FAMILY_FALLBACK = {label:'未分类', color:'#8A93A6'};
 
 /* p: 六套通过率(%)  c: 95% 区间 */
 var AGENTS = [
@@ -703,7 +705,7 @@ function txtColor(p){ return p>=48 ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255
   head+='</div>';
   var rows='';
   AGENTS.forEach(function(a,ri){
-    var fam=FAMILY[a.f];
+    var fam=FAMILY[a.f]||FAMILY_FALLBACK;
     rows+='<div class="hm-row" data-ri="'+ri+'">';
     rows+='<div class="hm-name"><i style="background:'+fam.color+'"></i><span>'+a.n+'</span></div>';
     a.p.forEach(function(v,ci){
@@ -736,7 +738,7 @@ function txtColor(p){ return p>=48 ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255
     var parts=SUITES.map(function(s,ci){
       return '<span class="mono">'+a.p[ci]+'</span> <span style="color:#727C90">'+s.name.split(' ')[0]+'</span>';
     }).join('  ·  ');
-    detail.innerHTML='<b>'+a.n+'</b> <span style="color:#727C90">· '+a.i+' · v'+a.v+' · '+FAMILY[a.f].label+'</span><br>'+parts;
+    detail.innerHTML='<b>'+a.n+'</b> <span style="color:#727C90">· '+a.i+' · v'+a.v+' · '+(FAMILY[a.f]||FAMILY_FALLBACK).label+'</span><br>'+parts;
   });
 })();
 
