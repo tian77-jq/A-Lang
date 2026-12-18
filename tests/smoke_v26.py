@@ -130,7 +130,8 @@ def test_new_zoo_agents() -> None:
     from zoo.base import load_questions  # noqa: E402
 
     rows = registry()
-    check(len(rows) == 24, "动物园扩充到 24 体（当前 %d）" % len(rows))
+    # v0.19.10 复核：动物园已从 24 体扩充到 30 体，这里只钉「至少覆盖当年新增的 24 体」
+    check(len(rows) >= 24, "动物园至少 24 体（当前 %d）" % len(rows))
     for aid in ("overconfident", "underconfident", "confident_orrect", "ghost_citer"):
         check(build(aid).name is not None, "新智能体 %s 可 build" % aid)
 

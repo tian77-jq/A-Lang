@@ -325,7 +325,9 @@ class OntologyChunker(ChunkStrategy):
     """本体论感知切分：按句子打包，尽量避免把本体论术语切碎；记录每块命中的术语。"""
     name = "ontology"
 
-    def __init__(self, ontology_terms: Sequence[str], chunk_size: int = 256) -> None:
+    def __init__(self, ontology_terms: Sequence[str] = (), chunk_size: int = 256) -> None:
+        # 术语表缺省为空：chunk(text, "ontology") / eval_chunking(..., chunkers=["ontology"])
+        # 只靠策略名调用时不应缺参崩溃（社区封闭测试 0.18.4 F1），命中列表自然为空。
         self.terms = list(ontology_terms)
         self.chunk_size = chunk_size
 
@@ -500,13 +502,15 @@ def eval_chunking(docs: str | Sequence[str],
                   queries: Sequence[tuple[str, str]],
                   chunkers: Sequence[str | ChunkStrategy] | str | ChunkStrategy = "fixed",
                   *, k: int = 3,
-                  embed_fn: Callable[[str], list[float]] | None = None) -> list[ChunkingReport]:
+                  embed_fn: Callable[[str], list[float]] | None = None,
+                  ontology_terms: Sequence[str] | None = None) -> list[ChunkingReport]:
     """对一组文档用不同切片策略切分，并用一组 (query, gold_text) 评测检索质量。
 
     - docs: 单个文档字符串，或文档列表（合并切分）。
     - queries: [(query, gold_text)]。gold_text 是应被检索到的「标准答案片段」，
       用其 bigram 与检索块的重叠度判定命中（含嵌入语义判定见 retrieve）。
     - chunkers: 单个策略名/实例，或多个（返回多个 report 便于横向对比）。
+    - ontology_terms: 传给 "ontology" 策略的本体论术语表；省略时可写策略名而不缺参。
     - 指标：recall@k = 命中 gold 的 query 占比；precision@k = 检索块里相关块占比；
       MRR = 首个相关块排名的倒数均值。
 
@@ -523,7 +527,10 @@ def eval_chunking(docs: str | Sequence[str],
     reports: list[ChunkingReport] = []
     for ck in chunkers:
         name = ck.name if isinstance(ck, ChunkStrategy) else str(ck)
-        chunks = chunk(corpus, ck)
+        if name == "ontology" and ontology_terms is not None and isinstance(ck, str):
+            chunks = chunk(corpus, "ontology", ontology_terms=ontology_terms)
+        else:
+            chunks = chunk(corpus, ck)
         sizes = [len(c.text) for c in chunks]
         mean = sum(sizes) / len(sizes) if sizes else 0.0
         var = sum((s - mean) ** 2 for s in sizes) / len(sizes) if sizes else 0.0

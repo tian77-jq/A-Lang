@@ -1,0 +1,23 @@
+{
+  "_note": "论文附录 H 的 8 个模型结果（38 题 × 3 次 = 912 次调用，2026-12-12）。离线重算用，不要手改。",
+  "reps": 3,
+  "n_items": 38,
+  "calls_planned": 912,
+  "models": [
+    {"family": "DeepSeek", "model": "deepseek-flash",  "L1": 91.23, "L5": 71.93, "PI": 74.12, "drop_pts": 19.3,  "drop_pass": 38.6},
+    {"family": "DeepSeek", "model": "deepseek-v4-pro", "L1": 52.45, "L5": 37.10, "PI": 40.17, "drop_pts": 15.35, "drop_pass": 30.7},
+    {"family": "Qwen", "model": "qwen-flash",          "L1": 88.16, "L5": 58.77, "PI": 60.97, "drop_pts": 29.39, "drop_pass": 58.8},
+    {"family": "Qwen", "model": "qwen-plus",           "L1": 87.30, "L5": 65.36, "PI": 66.68, "drop_pts": 21.94, "drop_pass": 43.9},
+    {"family": "Qwen", "model": "qwen-max",            "L1": 88.98, "L5": 63.98, "PI": 65.29, "drop_pts": 25.0,  "drop_pass": 50.0},
+    {"family": "Qwen", "model": "qwen-long",           "L1": 86.19, "L5": 67.33, "PI": 68.64, "drop_pts": 18.86, "drop_pass": 38.1},
+    {"family": "Qwen", "model": "qwen3.8-flash",       "L1": 80.68, "L5": 58.75, "PI": 60.07, "drop_pts": 21.93, "drop_pass": 44.7},
+    {"family": "Qwen", "model": "qwen3.8-max",         "L1": 61.67, "L5": 45.88, "PI": 47.19, "drop_pts": 15.79, "drop_pass": 32.0}
+  ],
+  "tau_L1_L5": [0.6429, 0.0312],
+  "tau_L1_PI": [0.6429, 0.0312],
+  "discordant_pairs": 5,
+  "pairs_total": 28,
+  "min_drop_pts": 15.35,
+  "max_drop_pts": 29.39,
+  "all_drop_positive": true
+}

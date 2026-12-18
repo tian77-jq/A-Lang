@@ -152,7 +152,9 @@ def _run_chunking(p: dict[str, Any]) -> dict[str, Any]:
     if not docs or not queries:
         raise ValueError("切片评测需要 docs 与 queries[(q, gold)]")
     chunkers = p.get("chunkers") or ["fixed", "sentence"]
-    reports = eval_chunking(docs, queries, chunkers=chunkers, k=int(p.get("k", 3)))
+    terms = p.get("ontology_terms") or p.get("ontology")
+    reports = eval_chunking(docs, queries, chunkers=chunkers, k=int(p.get("k", 3)),
+                            ontology_terms=terms)
     return {"report": [r.to_dict() for r in reports],
             "markdown": "\n\n".join(r.to_markdown() for r in reports)}
 

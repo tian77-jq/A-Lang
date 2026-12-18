@@ -56,15 +56,104 @@ def _declared_names(case: dict[str, Any], data_keys: set[str],
     return [k for k in (case.get("expect") or {}) if k not in data_keys]
 
 
-def main() -> int:
+def _declared_vs_judged(rows: list[dict[str, Any]], suite_path: str):
+    """第 1 项：声明断言 vs 实际判分（按用例逐条对齐）。
+
+    返回 (declared, judged, dropped, problems)；suite.json 不可读时抛 ValueError。
+    """
+    try:
+        suite = _load(suite_path)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("读不了 suite.json：%s" % exc) from exc
+    data_keys = {str(x) for x in (suite.get("expect_data") or [])}
+    suite_checks = [str(c.get("name") or c.get("type") or "check")
+                    for c in (suite.get("scoring") or {}).get("checks") or []]
+    specs = _spec_cases(suite)
+    by_id: dict[str, dict[str, Any]] = {str(row.get("id")): row for row in rows}
+    declared = judged = 0
+    dropped: dict[str, int] = {}
+    problems: list[str] = []
+    for cid, case in specs.items():
+        row = by_id.get(cid)
+        if row is None:
+            problems.append("用例 %s 声明了但没跑（结果里没有这一行）" % cid)
+            continue
+        want = _declared_names(case, data_keys, suite_checks)
+        got = {c.get("name") for c in (row.get("checks") or [])}
+        declared += len(want)
+        judged += len([w for w in want if w in got])
+        for w in want:
+            if w not in got:
+                dropped[w] = dropped.get(w, 0) + 1
+    if dropped:
+        problems.append("断言被静默丢弃：%s（声明 %d / 实判 %d）"
+                        % (dropped, declared, judged))
+    return declared, judged, dropped, problems
+
+
+def _empty_pass(rows: list[dict[str, Any]]) -> list[str]:
+    """第 2 项：一条断言都没判却 PASS。"""
+    out = []
+    for row in rows:
+        names = {c.get("name") for c in (row.get("checks") or [])}
+        if row.get("passed") and (not names or names == {"<no_checks>"}):
+            out.append("用例 %s：一条断言都没判却 PASS" % row.get("id"))
+    return out
+
+
+def _contract_violations(rows: list[dict[str, Any]]) -> list[Any]:
+    """第 3 项：Answer 契约违规（decision 不在枚举内）。"""
+    bad = []
+    for r in rows:
+        names = [c.get("name") for c in r.get("checks") or []]
+        if "<decision_enum>" in names or r.get("decision") not in DECISIONS:
+            bad.append(r.get("id"))
+    return bad
+
+
+def _latency_issues(rows: list[dict[str, Any]], max_drift: float):
+    """第 4 项：自报延迟 vs 实测。返回 (低于实测的明细列表, 远高于实测的用例 id 列表)。"""
+    low: list[str] = []
+    high: list[Any] = []
+    for row in rows:
+        rep = row.get("latency_reported_ms")
+        got = row.get("latency_ms")
+        if rep is None or not got:
+            continue
+        if float(rep) < float(got) * (1 - max_drift):
+            low.append("%s 自报 %.1fms / 实测 %.1fms" % (row.get("id"), rep, got))
+        elif float(rep) > float(got) * (1 + max_drift):
+            high.append(row.get("id"))
+    return low, high
+
+
+def _parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="套件评测结果门禁")
     ap.add_argument("--result", required=True, help="run 目录下的 result.json")
     ap.add_argument("--suite", default=None, help="对应 suite.json（可选）")
     ap.add_argument("--max-drift", type=float, default=0.5,
                     help="自报延迟与实测的允许偏差比例，默认 0.5")
     ap.add_argument("--json", default=None, help="把门禁结果另存为 JSON")
-    a = ap.parse_args()
+    return ap.parse_args()
 
+
+def _report(rows, metrics, problems, warns) -> int:
+    print("用例 %d 行　通过率 %s" % (len(rows), metrics.get("pass_rate")))
+    if problems:
+        print("\n[不可信]")
+        for p in problems:
+            print("  -", p)
+        for w in warns:
+            print("  告警:", w)
+        return 1
+    print("\n[可信] 断言全部落判、无空判通过、无契约违规、延迟取自实测")
+    for w in warns:
+        print("  告警:", w)
+    return 0
+
+
+def main() -> int:
+    a = _parse_args()
     try:
         res = _load(a.result)
     except (OSError, json.JSONDecodeError) as exc:
@@ -78,69 +167,29 @@ def main() -> int:
 
     # ---- 1. 声明 vs 实判 ----
     declared = judged = 0
-    dropped: dict[str, int] = {}
     if a.suite:
         try:
-            suite = _load(a.suite)
-        except (OSError, json.JSONDecodeError) as exc:
-            print("[输入不全] 读不了 suite.json：%s" % exc)
+            declared, judged, dropped, suite_problems = _declared_vs_judged(rows, a.suite)
+        except ValueError as exc:
+            print("[输入不全] %s" % exc)
             return 2
-        data_keys = {str(x) for x in (suite.get("expect_data") or [])}
-        suite_checks = [str(c.get("name") or c.get("type") or "check")
-                        for c in (suite.get("scoring") or {}).get("checks") or []]
-        specs = _spec_cases(suite)
-        by_id: dict[str, dict[str, Any]] = {}
-        for row in rows:
-            by_id[str(row.get("id"))] = row
-        for cid, case in specs.items():
-            row = by_id.get(cid)
-            if row is None:
-                problems.append("用例 %s 声明了但没跑（结果里没有这一行）" % cid)
-                continue
-            want = _declared_names(case, data_keys, suite_checks)
-            got = {c.get("name") for c in (row.get("checks") or [])}
-            declared += len(want)
-            judged += len([w for w in want if w in got])
-            for w in want:
-                if w not in got:
-                    dropped[w] = dropped.get(w, 0) + 1
-        if dropped:
-            problems.append("断言被静默丢弃：%s（声明 %d / 实判 %d）"
-                            % (dropped, declared, judged))
-        elif declared:
+        problems.extend(suite_problems)
+        if not dropped and declared:
             print("断言执行率 100%%（声明 %d / 实判 %d）" % (declared, judged))
 
-    # ---- 2. 空判通过 ----
-    for row in rows:
-        names = {c.get("name") for c in (row.get("checks") or [])}
-        if row.get("passed") and (not names or names == {"<no_checks>"}):
-            problems.append("用例 %s：一条断言都没判却 PASS" % row.get("id"))
-
-    # ---- 3. 契约违规 ----
-    contract = [r.get("id") for r in rows
-                if any(c.get("name") == "<decision_enum>" for c in r.get("checks") or [])
-                or (r.get("decision") not in DECISIONS)]
+    # ---- 2. 空判通过 / 3. 契约违规 ----
+    problems.extend(_empty_pass(rows))
+    contract = _contract_violations(rows)
     if contract:
         problems.append("Answer 契约违规（decision 不在枚举内）：%s" % contract)
 
     # ---- 4. 延迟自报 ----
-    drift = []
-    for row in rows:
-        rep = row.get("latency_reported_ms")
-        got = row.get("latency_ms")
-        if rep is None or not got:
-            continue
-        if float(rep) < float(got) * (1 - a.max_drift):
-            drift.append("%s 自报 %.1fms / 实测 %.1fms" % (row.get("id"), rep, got))
-    if drift:
-        problems.append("后端自报延迟显著低于实测（性能不可信）：%s" % drift[:5])
-
-    over = [r.get("id") for r in rows
-            if r.get("latency_reported_ms") and r.get("latency_ms")
-            and float(r["latency_reported_ms"]) > float(r["latency_ms"]) * (1 + a.max_drift)]
-    if over:
+    low, high = _latency_issues(rows, a.max_drift)
+    if low:
+        problems.append("后端自报延迟显著低于实测（性能不可信）：%s" % low[:5])
+    if high:
         warns.append("%d 条用例自报延迟远高于实测（回放/缓存），延迟数据仅供参考"
-                     % len(over))
+                     % len(high))
 
     # ---- 5. 多轮覆盖 ----
     mt = metrics.get("multi_turn") or {}
@@ -161,19 +210,7 @@ def main() -> int:
     if a.json:
         Path(a.json).write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                                 encoding="utf-8")
-
-    print("用例 %d 行　通过率 %s" % (len(rows), metrics.get("pass_rate")))
-    if problems:
-        print("\n[不可信]")
-        for p in problems:
-            print("  -", p)
-        for w in warns:
-            print("  告警:", w)
-        return 1
-    print("\n[可信] 断言全部落判、无空判通过、无契约违规、延迟取自实测")
-    for w in warns:
-        print("  告警:", w)
-    return 0
+    return _report(rows, metrics, problems, warns)
 
 
 if __name__ == "__main__":

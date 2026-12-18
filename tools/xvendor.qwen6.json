@@ -1,0 +1,14 @@
+{
+  "_note": "论文口径的跨厂商复现：6 个 Qwen 模型 × 38 题 × 3 次 = 684 次调用。key 只放环境变量。",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "api_key_env": "DASHSCOPE_API_KEY",
+  "reps": 3,
+  "models": [
+    {"family": "Qwen", "model": "qwen-flash"},
+    {"family": "Qwen", "model": "qwen-plus"},
+    {"family": "Qwen", "model": "qwen-max"},
+    {"family": "Qwen", "model": "qwen-long"},
+    {"family": "Qwen", "model": "qwen3.8-flash"},
+    {"family": "Qwen", "model": "qwen3.8-max"}
+  ]
+}

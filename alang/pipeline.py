@@ -160,8 +160,19 @@ class PipelineReport:
         L = ["# 全流程评测报告 · %s" % self.agent, "",
              "**总分 %.1f / 100　结论：%s**" % (self.overall_score * 100, self.verdict),
              "",
-             "开始 %s，总耗时 %.1fs。" % (self.started_at, self.duration_s), "",
-             "| 环节 | 结果 | 得分 | 关键指标 |", "|---|---|---|---|"]
+             "开始 %s，总耗时 %.1fs。" % (self.started_at, self.duration_s), ""]
+        if self.meta.get("expect"):
+            from .assertions import classify
+
+            cov = classify(dict(self.meta["expect"]))
+            capped = self.meta.get("score_cap")
+            tail = ("总分已按断言强度封顶 %.0f 分" % capped if capped
+                    else "总分按环节加权、未按断言封顶")
+            L += ["> 压测断言：`%s`（强度 %s；排行榜口径封顶 %.0f 分）。%s——"
+                  "「答得对不对」只在这一口径内成立。"
+                  % (json.dumps(self.meta["expect"], ensure_ascii=False),
+                     cov.tier, cov.cap, tail), ""]
+        L += ["| 环节 | 结果 | 得分 | 关键指标 |", "|---|---|---|---|"]
         for s in self.stages:
             L.append("| %s | %s | %.0f | %s |" % (
                 s.title, "通过" if s.ok else "未通过", s.score * 100,
@@ -554,21 +565,29 @@ def run_pipeline(agent: Agent | None = None, *,
                  questions: Sequence[str] | None = None,
                  rounds: int = 8,
                  stages: Sequence[str] | None = None,
-                 out_dir: str | Path | None = None) -> PipelineReport:
+                 out_dir: str | Path | None = None,
+                 expect: dict[str, Any] | None = None,
+                 cap_score: bool = False) -> PipelineReport:
     """跑完六段链路，返回汇总报告（可选落盘 JSON + Markdown）。
 
     - agent: 被测对象；None 时用 demo_tool_agent()（自带工具，便于端到端自检）。
     - stages: 只跑指定环节（如 ["harness","healing"]），默认全跑。
     - rounds: RSI 搜索轮数。
+    - expect: 压测段用的断言；不给就是 `{"no_error": true}`（只判"没报错"，相当于阶梯 L1）。
+      「总分 0.8」在这种口径下也只能说明服务活着，说明不了答得对。
+    - cap_score: 把总分按断言强度封顶（weak 72 / medium 88 / none 55），与排行榜同一口径。
+      默认关闭：一开就会让历史分数不可比，属于口径变更，应由调用方显式选择。
     """
     target = agent or demo_tool_agent()
     qs = list(questions or [q for q, _ in TOOL_QUESTIONS] + ["你是谁", "3 月销售额是多少"])
     want = set(stages) if stages else {"brain", "hands", "knowledge",
                                        "harness", "healing", "rsi"}
+    eff_expect = dict(expect) if expect else {"no_error": True}
     rep = PipelineReport(agent=getattr(target, "name", "agent"),
                          started_at=time.strftime("%Y-%m-%dT%H:%M:%S"),
                          meta={"qps": qps, "duration": duration,
-                               "concurrency": concurrency, "rounds": rounds})
+                               "concurrency": concurrency, "rounds": rounds,
+                               "expect": eff_expect})
     t0 = time.perf_counter()
 
     if "brain" in want:
@@ -579,7 +598,7 @@ def run_pipeline(agent: Agent | None = None, *,
         rep.stages.append(stage_knowledge(rounds=rounds))
     if "harness" in want:
         rep.stages.append(stage_harness(target, qs, qps=qps, duration=duration,
-                                        concurrency=concurrency))
+                                        concurrency=concurrency, expect=eff_expect))
     if "healing" in want:
         rep.stages.append(stage_healing(target, qs, qps=qps,
                                         duration=max(1.0, duration / 2)))
@@ -590,7 +609,16 @@ def run_pipeline(agent: Agent | None = None, *,
     rep.duration_s = round(time.perf_counter() - t0, 3)
     weight = {s.name: STAGE_WEIGHTS.get(s.name, 0.1) for s in rep.stages}
     norm = sum(weight.values()) or 1.0
-    rep.overall_score = round(sum(s.score * weight[s.name] for s in rep.stages) / norm, 4)
+    raw = round(sum(s.score * weight[s.name] for s in rep.stages) / norm, 4)
+    if cap_score:
+        from .assertions import classify
+
+        cap = classify(eff_expect).cap / 100.0
+        rep.meta["score_cap"] = round(cap * 100, 1)
+        if raw > cap:
+            rep.meta["raw_overall_score"] = raw
+            raw = round(cap, 4)
+    rep.overall_score = raw
     rep.verdict = _verdict(rep.overall_score)
     if out_dir is not None:
         rep.save(out_dir)

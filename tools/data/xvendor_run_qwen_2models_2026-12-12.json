@@ -1,0 +1,33 @@
+{
+  "models": [
+    {
+      "family": "Qwen",
+      "model": "qwen-flash",
+      "L0": 100.0,
+      "L1": 94.74,
+      "L2": 89.47,
+      "L3": 50.0,
+      "L4": 47.37,
+      "L5": 42.11,
+      "PI": 44.74,
+      "drop_pts": 52.63
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen-max",
+      "L0": 100.0,
+      "L1": 73.68,
+      "L2": 63.16,
+      "L3": 39.47,
+      "L4": 39.47,
+      "L5": 39.47,
+      "PI": 42.11,
+      "drop_pts": 34.21
+    }
+  ],
+  "reps": 1,
+  "n_items": 38,
+  "calls_planned": 76,
+  "elapsed_s": 65.3,
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+}

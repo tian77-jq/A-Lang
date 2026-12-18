@@ -1,0 +1,12 @@
+{
+  "_note": "把 base_url / 模型名换成你自己的；key 放环境变量，不要写进这个文件。",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "api_key_env": "DASHSCOPE_API_KEY",
+  "reps": 3,
+  "models": [
+    {"family": "Qwen", "model": "qwen-flash"},
+    {"family": "Qwen", "model": "qwen-plus"},
+    {"family": "Qwen", "model": "qwen-max"},
+    {"family": "Qwen", "model": "qwen-long"}
+  ]
+}

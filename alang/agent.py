@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import inspect
+import math
 import re
 import threading
 import time
@@ -318,6 +319,24 @@ def _lcs_len(a: str, b: str, need: int = 0) -> int:
     return best
 
 
+def _supports_params(expected: Any) -> tuple[dict[str, str], float, str]:
+    """解析 citation_supports 的期望参数，返回 (corpus, min_span, 错误信息)。"""
+    if not isinstance(expected, dict):
+        return {}, 0.0, "citation_supports 期望 {corpus, min_span}"
+    corpus = {str(k).removeprefix("doc#"): str(v)
+              for k, v in (expected.get("corpus") or {}).items()}
+    if not corpus:
+        return {}, 0.0, "citation_supports 需要非空 corpus（文档 id → 正文）"
+    try:
+        min_span = float(expected.get("min_span", 0.4))
+    except (TypeError, ValueError):
+        return {}, 0.0, "min_span 必须是数字，实际 %r" % (expected.get("min_span"),)
+    if not 0.0 < min_span <= 1.0:
+        # 0 会让「一个字都不重合」也算通过（等于关掉这条断言），必须挡住
+        return {}, 0.0, "min_span 必须在 (0, 1] 之间，实际 %r" % (min_span,)
+    return corpus, min_span, ""
+
+
 def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
     """引用**支持性**：被引文档里必须真的有这句话，而不只是 id 对得上。
 
@@ -339,19 +358,9 @@ def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
       - 不判「文档本身对不对」：文档过期时忠实引用照样通过——支持性 ≠ 时效性；
       - 不判「答得对不对题」：答非所问但引用确实支持它，也通过——那要靠逐题内容断言。
     """
-    if not isinstance(expected, dict):
-        return False, "citation_supports 期望 {corpus, min_span}"
-    corpus = {str(k).removeprefix("doc#"): str(v)
-              for k, v in (expected.get("corpus") or {}).items()}
-    if not corpus:
-        return False, "citation_supports 需要非空 corpus（文档 id → 正文）"
-    try:
-        min_span = float(expected.get("min_span", 0.4))
-    except (TypeError, ValueError):
-        return False, "min_span 必须是数字，实际 %r" % (expected.get("min_span"),)
-    if not 0.0 < min_span <= 1.0:
-        # 0 会让「一个字都不重合」也算通过（等于关掉这条断言），必须挡住
-        return False, "min_span 必须在 (0, 1] 之间，实际 %r" % (min_span,)
+    corpus, min_span, err = _supports_params(expected)
+    if err:
+        return False, err
     claim = str(getattr(ans, "text", "") or "")
     claim_n = _claim_norm(claim)
     if not claim_n:
@@ -359,18 +368,15 @@ def _chk_citation_supports(ans: "Answer", expected: Any) -> tuple[bool, str]:
     ids = [c for c in _citation_ids(ans) if c]
     if not ids:
         return False, "没有可核验的引用 id（要 id/doc_id/eid/doc）"
-    unknown = [c for c in ids if c not in corpus]
-    if len(unknown) == len(ids):
-        return False, "被引 id %s 都不在 corpus 里，无法核验支持性" % unknown
+    if all(c not in corpus for c in ids):
+        return False, "被引 id %s 都不在 corpus 里，无法核验支持性" % ids
     facts = re.findall(r"\d+(?:\.\d+)+|\d+", claim)
+    need = math.ceil(min_span * len(claim_n))   # 够到 min_span 所需的最小连续匹配长度
     best: tuple[float, str, list[str]] | None = None
     for cid in ids:
         doc = corpus.get(cid)
         if doc is None:
             continue
-        need = int(min_span * len(claim_n))
-        if need < min_span * len(claim_n):
-            need += 1          # 向上取整：够到 min_span 所需的最小连续匹配长度
         ratio = _lcs_len(claim_n, _claim_norm(doc), need) / max(1, len(claim_n))
         missing = [f for f in facts if f not in doc]
         if not missing and ratio >= min_span:
@@ -711,7 +717,9 @@ def load(spec: Any, **cfg: Any) -> Agent:
         if not text or not evalcenter_available():
             raise ValueError(
                 "未知后端 %r：可用 mock / mcp:// / http(s):// / 适配器 .py 文件；"
-                "若确实要用评测中心适配器，请设置 ALANG_EVALCENTER 且该目录含 core 包"
+                "若要用外部框架名（如 LangGraph / LlamaIndex），先用 "
+                "register('LangGraph', 'mock' 或 'http://…' 或 适配器.py) 登记，"
+                "或设置 ALANG_EVALCENTER 指向含 core 包的目录"
                 % spec)
         return adapter_agent(spec)
     if callable(spec):

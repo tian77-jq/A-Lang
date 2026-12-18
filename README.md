@@ -111,6 +111,9 @@ not by a feature list.
 | Capability | Command / API | Why it matters |
 |---|---|---|
 | **Evidence classes** | `classify_assertions`, `alang assertions` | *counted* evidence (`citations_gte`, `tool_count`) caps at 88 and never claims quality; only *verifiable* evidence (`citation_contains`, `tool_arg`) reaches 100 |
+| **Assertion ladder** | `alang verify`, `alang.verify` | which rung (L0–L5) your assertions actually sit on, and what that rung can see: 14 mutant agents (10 defective) × 38 items, ~5 s, offline — L1 still hands a fabricator 100.00 ([docs](docs/VERIFY_LADDER.md)) |
+| **Ladder gate** | `alang pipeline --require-level L4` | the default pipeline assertion is `no_error` (L1); the gate refuses to let a 0.8-score pipeline imply `quality`, and can print that rung's MS/Det/RV as evidence |
+| **Cross-vendor check** | `tools/xvendor.py` | same ladder against 8 deployed models from 2 vendors: all drop (15.35–29.39 pts), τ(L1,L5)=0.643, p=0.031, 5/28 inversions; a live 6-model Qwen run (684 calls) drops 37.72–49.12 with ranks rewritten (flash 1→3, plus 4.5→1) |
 | **Confidence interval** | `metrics.pass_rate_ci` | Wilson 95% interval + standard error — 5/5 and 50/50 stop looking equally certain |
 | **Run fingerprint** | `RunMeta.suite_fingerprint / python / platform / alang_version` | two runs are only comparable when it is the same suite on the same stack |
 | **Regression gate** | `alang diff A B`, `alang eval --diff BASE` | exit `4` = not comparable, `5` = regression; the report states both "intervals overlap" and the per-case regressions |
@@ -152,6 +155,30 @@ python run_eval.py --all --mode inline --findings   # 30 agents × 10 criteria
 python bench/sim_compare.py                         # why 0.4, with numbers
 python finetune_check.py --base tool_trace --tuned tool_wrong_arg   # exit 1 = regression
 ```
+
+#### v0.19.10 addendum (2026-12-18) — a third-party audit, re-checked and closed
+
+A community closed-box audit of `alang-dsl 0.18.4` (isolated venv, 10 scripts, 208 checks,
+PyPI wheel/sdist SHA256 verified) raised three findings. Status on current main:
+
+| Finding (0.18.4) | Status on main (0.19.10) | Pinned by |
+|---|---|---|
+| **F1** `eval_chunking(..., chunkers=["ontology"])` raised `TypeError` (missing `ontology_terms`) | fixed: `OntologyChunker(ontology_terms=())` has an empty default, `eval_chunking(..., ontology_terms=[...])` forwards terms, and `alang serve` accepts `ontology_terms` | `tests/smoke_v37.py` |
+| **F2** README quick-start `run("帮我比较 LangGraph 和 LlamaIndex")` failed on a stock install without saying how to plug a framework in | fixed: `load()`/`run()` error now names `register(name, spec)` with examples; the README sample registers both names first | `tests/smoke_v37.py` |
+| **F3** `alang alp spec` printed "not installed" and still exited 0 | fixed: `alang/specs/{ALP,AER}_SPEC.md` ship inside the wheel (verified on a freshly built wheel); a genuinely missing spec now exits 1 | `tests/smoke_v37.py` |
+
+Code-quality self-check on main after the fixes (also cleared the 3 `tools/` debt items the audit's
+numbers would have exposed — `zoo_dashboard.py` template split into `tools/zoo_dashboard.html`,
+`suite_gate.py` main split into helpers, two unused imports removed):
+
+```text
+$ python -m alang quality
+代码质量体检：53 个文件 / 18190 行代码
+  评分 94.35（A）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=42
+```
+
+`python tests/smoke_v02.py` … `smoke_v37.py`: all green (v25/v26 assertions that had drifted from
+the 30-agent zoo were updated to match current behaviour).
 
 Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
 
@@ -217,6 +244,11 @@ $ python -m alang quality
 代码质量体检：39 个文件 / 12600 行代码
   评分 95.40（A+）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=34
 ```
+
+> Snapshot above is from the v0.18.4 checkout (alang/ + tools/). A stock wheel ships only the
+> package (no `tools/`), so an installed copy reports slightly fewer files — a 2026-12-18
+> third-party audit re-ran it and got 36 files / 12,144 lines, same 95.40 A+, error=0 warning=0.
+> For the current main snapshot see the v0.19.10 addendum below.
 
 Behaviour was held fixed on purpose: the daily report and the leaderboard markdown were snapshotted
 before/after and compared byte-for-byte (ranking shuffles aside, since latency is measured live).
@@ -491,6 +523,10 @@ eval_chunking(doc, [("首府", "银川是首府")], chunkers=["sentence", "fixed
 eval_knowledge_base([doc], ontology=["银川", "贺兰山"], domain="文旅").to_markdown()
 
 # 7. Natural language → the same DSL (DeepSeek-V4-Pro by default, local fallback)
+#    register(name, spec) makes any framework name addressable: spec can be "mock", "http://host:port",
+#    or an adapter .py / callable; bare framework names are NOT built-in backends.
+register("LangGraph", "mock")
+register("LlamaIndex", "mock")
 run("帮我比较 LangGraph 和 LlamaIndex", questions=[("预算", {"decision": "ANSWER"})])
 
 # 8. Simulate a production deployment
@@ -656,3 +692,5 @@ CHANGELOG.md  per-version changes 0.18.4 → current, plus the exit-code contrac
 A-Lang 是一门寄生在 Python 上的内嵌 DSL：把智能体当成一个「值」`load()` 进来，
 就能 `print` / `for` / `press` / `eval` —— 注册、数据集绑定、金标评测、并发压测、故障注入、判官诊断，一行一个动作。
 核心零依赖、纯标准库，MIT 开源。
+
+

@@ -326,6 +326,39 @@ def _assertions_from_suite(path: str) -> int:
     return 0 if worst == "strong" and not cov_all.unknown else 1
 
 
+def _cmd_verify(args: argparse.Namespace) -> int:
+    """L0-L5 阶梯：断言映射、变异审计、逐题评分（论文 §4.3 的实现）。"""
+    import json as _json
+
+    from .verify import format_report, level_of, run_audit
+
+    if getattr(args, "expect", None):
+        try:
+            expect = _json.loads(args.expect)
+        except _json.JSONDecodeError as exc:
+            print("断言不是合法 JSON：", exc)
+            return 2
+        if not isinstance(expect, dict):
+            print("断言必须是 JSON 对象，例如 {\"citation_contains\": \"doc#7\"}")
+            return 2
+        info = level_of(expect)
+        print("阶梯位置：%s（%s）" % (info["level"], info["name"]))
+        print("判定依据：%s" % info["why"])
+        print("对应档位：%s（封顶 %.0f 分）" % (info["tier"], info["cap"]))
+        print("质量结论：%s" % ("可对外宣称" if info["quality_claimed"] else "不成立"))
+        print("升级建议：%s" % info["advice"])
+        return 0 if info["level"] >= "L4" else 1
+
+    reps = max(1, int(getattr(args, "reps", 20) or 20))
+    report = run_audit(reps=reps)
+    print(format_report(report))
+    if getattr(args, "json", None):
+        with open(args.json, "w", encoding="utf-8") as fh:
+            _json.dump(report, fh, ensure_ascii=False, indent=2)
+        print("\n已写入 %s" % args.json)
+    return 0
+
+
 def _cmd_assertions(args: argparse.Namespace) -> int:
     """列出预设、或评估一套断言的强度（能不能支撑「质量」结论）。"""
     import json as _json
@@ -373,6 +406,36 @@ def _cmd_assertions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_pass_only(board) -> None:
+    """同一批结果再用 pass-only 口径排一遍：S = 100·p。
+
+    只做诊断，不改榜单本身：A-Lang 的 0.5p+0.3ℓ+0.2 里那 20 点是"垫底分"，
+    面板内相对延迟项会把慢而准的智能体压到快而错的下面。这张表把常数、
+    延迟项和错误率二次惩罚都拿掉，名次变化就是"排序被口径改写了多少"。
+    这也是论文表 5 的 pass-only 口径（S = 100p）。
+    """
+    from .verify import pass_only_score
+
+    rows = [r for r in board.to_dict()["rows"] if r.get("pass_rate") is not None]
+    if len(rows) < 2:
+        print("\n（pass-only 需要至少两位带断言的参赛者，已跳过）")
+        return
+    base_rank = {r["name"]: r["rank"] for r in rows}
+    ordered = sorted(rows, key=lambda r: -pass_only_score(r["pass_rate"]))
+    cap = rows[0].get("score_cap")
+    print("\npass-only 口径（S = 100·p；无 20 点常数、无相对延迟项、无错误率二次惩罚，也未按断言封顶）")
+    moved = 0
+    for i, r in enumerate(ordered, 1):
+        delta = base_rank[r["name"]] - i
+        moved += abs(delta) > 0
+        mark = "" if delta == 0 else ("  ↑%d" % delta if delta > 0 else "  ↓%d" % -delta)
+        print("%d. %s ｜ pass-only %.2f ｜ A-Lang %.2f%s"
+              % (i, r["name"], pass_only_score(r["pass_rate"]),
+                 r["score"], mark))
+    print("名次变动：%d / %d 位（A-Lang 榜封顶 %.0f 分，pass-only 不封顶，两列不可直接比大小）"
+          % (moved, len(ordered), cap if cap is not None else 100))
+
+
 def _cmd_leaderboard(args: argparse.Namespace) -> int:
     import json as _json
 
@@ -413,6 +476,8 @@ def _cmd_leaderboard(args: argparse.Namespace) -> int:
     board.run(quiet=False)
     print()
     print(board.to_markdown())
+    if getattr(args, "pass_only", False):
+        _print_pass_only(board)
     if getattr(args, "junit", None):
         from .report import junit_leaderboard
         if not _write_export(args.junit, junit_leaderboard(board), "JUnit XML"):
@@ -529,15 +594,23 @@ def _ver() -> str:
     return __version__
 
 
-def _spec_text(filename: str) -> str:
-    """优先读包内规范（装包后可用），再读仓库 docs/；都没有才给提示。"""
+def _spec_path(filename: str):
+    """规范文件路径：包内 specs/ 优先（装包后可用），其次仓库 docs/；都没有返回 None。"""
     from pathlib import Path
 
     pkg = Path(__file__).resolve().parent / "specs" / filename
     repo = Path(__file__).resolve().parents[1] / "docs" / filename
     for p in (pkg, repo):
         if p.is_file():
-            return p.read_text(encoding="utf-8")
+            return p
+    return None
+
+
+def _spec_text(filename: str) -> str:
+    """优先读包内规范（装包后可用），再读仓库 docs/；都没有才给提示。"""
+    p = _spec_path(filename)
+    if p is not None:
+        return p.read_text(encoding="utf-8")
     return "规范文件 %s 未随包安装；字段自描述见评测单 schema 字段。" % filename
 
 
@@ -656,6 +729,8 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
 
 def _cmd_pipeline(args: argparse.Namespace) -> int:
+    import json as _json
+
     from .agent import mock_agent
     from .protocol import load_agent
     from .pipeline import run_pipeline
@@ -667,16 +742,56 @@ def _cmd_pipeline(args: argparse.Namespace) -> int:
     else:
         print("--agent 只支持 mock 或 http(s)://ALP 端点")
         return 2
+
+    expect = None
+    if args.expect:
+        try:
+            expect = _json.loads(args.expect)
+        except _json.JSONDecodeError as exc:
+            print("--expect 不是合法 JSON：%s" % exc)
+            return 2
     rep = run_pipeline(agent, qps=args.qps, duration=args.duration,
                        concurrency=args.concurrency, rounds=args.rounds,
-                       stages=args.stage or None, out_dir=args.out)
+                       stages=args.stage or None, out_dir=args.out,
+                       expect=expect, cap_score=getattr(args, "cap_score", False))
     print(rep.to_markdown())
+    if rep.meta.get("score_cap") is not None and rep.meta.get("raw_overall_score"):
+        print("总分已按断言强度封顶：原始 %.1f → %.1f"
+              % (rep.meta["raw_overall_score"] * 100, rep.overall_score * 100))
     print("报告已写入：%s" % args.out)
+
+    gate_failed = False
+    if getattr(args, "require_level", None):
+        from .verify import LEVELS, level_of, run_audit
+        need = str(args.require_level).upper()
+        if need not in LEVELS:
+            print("--require-level 只接受 %s" % "/".join(LEVELS))
+            return 2
+        info = level_of(expect or {"no_error": True})
+        print("断言阶梯：%s（%s）｜要求 %s" % (info["level"], info["name"], need))
+        print("依据：%s" % info["why"])
+        ladder_ok = LEVELS.index(info["level"]) >= LEVELS.index(need)
+        if getattr(args, "ladder_audit", False):
+            rep2 = run_audit(reps=20)
+            row = rep2["levels"].get(info["level"], {})
+            print("该级分辨力（14 变异体 × 38 题 × 20 次）："
+                  "MS %.2f ｜ Det %.3f ｜ RV %.2f ｜ 最高分 %.2f"
+                  % (row.get("ms", 0.0), row.get("det", 0.0),
+                     row.get("rv", 0.0), row.get("max_defect_score", 0.0)))
+        if ladder_ok:
+            print("门禁：通过（断言强度够这一级）")
+        else:
+            gate_failed = True
+            print("门禁：未通过——当前断言只到 %s，要 %s。"
+                  % (info["level"], need))
+            print("建议：%s" % info["advice"])
     if getattr(args, "junit", None):
         from .report import junit_pipeline
         if not _write_export(args.junit, junit_pipeline(rep), "JUnit XML"):
             return 2
         print("JUnit XML 已写入：%s（一个阶段一个 testcase）" % args.junit)
+    if gate_failed:
+        return 1
     return 0 if rep.overall_score >= 0.6 else 1
 
 
@@ -687,7 +802,8 @@ def _cmd_alp(args: argparse.Namespace) -> int:
 
     if args.action == "spec":
         print(_spec_text("ALP_SPEC.md"))
-        return 0
+        # 规范没随包安装时不能假装成功（社区封闭测试 F3）
+        return 0 if _spec_path("ALP_SPEC.md") is not None else 1
     if args.action == "serve":
         agent = mock_agent() if args.agent == "mock" else load_agent(args.agent)
         srv = alp_serve(agent, port=args.port, name=args.name,
@@ -827,6 +943,8 @@ def _add_leaderboard_parser(sub: Any) -> None:
     lb.add_argument("--json", default=None, help="导出机器可读结果（.json）")
     lb.add_argument("--junit", default=None, metavar="PATH",
                     help="导出 JUnit XML（一位参赛者一个 testcase）")
+    lb.add_argument("--pass-only", action="store_true", dest="pass_only",
+                    help="再打一张 pass-only 榜（S=100p，无 20 点常数与相对延迟项）")
     lb.set_defaults(func=_cmd_leaderboard)
 
 
@@ -870,6 +988,14 @@ def _add_eval_cmds(sub: Any) -> None:
     pl.add_argument("--stage", action="append", default=None,
                     help="只跑指定环节（可重复：brain/hands/knowledge/harness/healing/rsi）")
     pl.add_argument("--out", default="reports/pipeline")
+    pl.add_argument("--expect", default=None,
+                    help='压测段断言 JSON；默认 {"no_error":true}（只判没报错，相当于 L1）')
+    pl.add_argument("--require-level", default=None, metavar="L0..L5",
+                    help="断言阶梯门禁：低于这一级退出码 1（配 --expect 使用）")
+    pl.add_argument("--ladder-audit", action="store_true",
+                    help="门禁时附带该级的变异体审计证据（MS/Det/RV，约 5 秒）")
+    pl.add_argument("--cap-score", action="store_true", dest="cap_score",
+                    help="总分按断言强度封顶（weak 72 / medium 88 / none 55），与排行榜同口径")
     pl.add_argument("--junit", default=None, metavar="PATH",
                     help="导出 JUnit XML（一个阶段一个 testcase）")
     pl.set_defaults(func=_cmd_pipeline)
@@ -902,6 +1028,12 @@ def _add_eval_cmds(sub: Any) -> None:
                       help="直接从 suite.json 生成元评测断言（不手抄 expect），"
                            "按最弱用例给出整体档位")
     asrt.set_defaults(func=_cmd_assertions)
+
+    vf = sub.add_parser("verify", help="断言阶梯：L0-L5 映射与变异审计（MS/Det/RV）")
+    vf.add_argument("--expect", default=None, help="把这串断言 JSON 映射到 L0-L5")
+    vf.add_argument("--reps", type=int, default=20, help="审计重复次数（默认 20）")
+    vf.add_argument("--json", default=None, help="把审计结果写成 JSON")
+    vf.set_defaults(func=_cmd_verify)
 
     q = sub.add_parser("quality", help="代码质量体检（AST 静态分析）")
     q.add_argument("--path", action="append", default=None)
@@ -936,3 +1068,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

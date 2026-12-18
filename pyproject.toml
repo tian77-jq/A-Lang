@@ -14,7 +14,7 @@ requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
-    { name = "Tiandesheng (田德盛)", email = "tiandesheng475@gmail.com" },
+    { name = "Tiandesheng (田德盛)", email = "3286218437@qq.com" },
 ]
 keywords = [
     "agent",
@@ -64,10 +64,12 @@ alang = "alang.__main__:main"
 alang-studio = "alang.launcher:main"
 
 [tool.setuptools]
-packages = ["alang"]
+packages = ["alang", "alang.verify"]
 
 [tool.setuptools.package-data]
 alang = ["py.typed", "suites/*/suite.json", "specs/*.md"]
+
+
 
 
 

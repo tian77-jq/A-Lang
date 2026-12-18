@@ -1,0 +1,119 @@
+{
+  "models": [
+    {
+      "family": "Qwen",
+      "model": "qwen-flash",
+      "L0": 100.0,
+      "L1": 94.74,
+      "L2": 89.47,
+      "L3": 54.38,
+      "L4": 50.0,
+      "L5": 48.25,
+      "PI": 50.88,
+      "drop_pts": 46.49
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen-plus",
+      "L0": 100.0,
+      "L1": 92.11,
+      "L2": 76.32,
+      "L3": 59.65,
+      "L4": 59.65,
+      "L5": 53.51,
+      "PI": 56.14,
+      "drop_pts": 38.6
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen-max",
+      "L0": 100.0,
+      "L1": 78.07,
+      "L2": 69.3,
+      "L3": 40.35,
+      "L4": 40.35,
+      "L5": 40.35,
+      "PI": 42.99,
+      "drop_pts": 37.72
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen-long",
+      "L0": 100.0,
+      "L1": 92.11,
+      "L2": 76.32,
+      "L3": 58.77,
+      "L4": 58.77,
+      "L5": 51.75,
+      "PI": 54.38,
+      "drop_pts": 40.36
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen3.8-flash",
+      "L0": 100.0,
+      "L1": 93.86,
+      "L2": 82.46,
+      "L3": 50.0,
+      "L4": 45.62,
+      "L5": 45.62,
+      "PI": 48.25,
+      "drop_pts": 48.24
+    },
+    {
+      "family": "Qwen",
+      "model": "qwen3.8-max",
+      "L0": 100.0,
+      "L1": 93.86,
+      "L2": 79.83,
+      "L3": 52.63,
+      "L4": 47.37,
+      "L5": 44.74,
+      "PI": 47.37,
+      "drop_pts": 49.12
+    }
+  ],
+  "reps": 3,
+  "n_items": 38,
+  "calls_planned": 684,
+  "elapsed_s": 2611.2,
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "n": 6,
+  "tau_L1_L5": [
+    0.0716,
+    1.0
+  ],
+  "tau_L1_PI": [
+    0.0716,
+    1.0
+  ],
+  "discordant_pairs": 6,
+  "pairs_total": 15,
+  "min_drop_pts": 37.72,
+  "max_drop_pts": 49.12,
+  "all_drop_positive": true,
+  "rank_L1": [
+    1.0,
+    4.5,
+    6.0,
+    4.5,
+    2.5,
+    2.5
+  ],
+  "rank_L5": [
+    3.0,
+    1.0,
+    6.0,
+    2.0,
+    4.0,
+    5.0
+  ],
+  "drop_pts": [
+    46.49,
+    38.6,
+    37.72,
+    40.36,
+    48.24,
+    49.12
+  ]
+}

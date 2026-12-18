@@ -26,6 +26,40 @@
 
 ### 新增
 
+- `verify` 子命令 + `alang.verify` 模块：**断言阶梯 L0–L5**。`assertions` 回答"这套断言
+  能不能宣称质量"，`verify` 回答"它相当于第几级、这一级抓得住什么"。
+  `python -m alang verify` 打印七行审计表（L0–L5 + 逐题 PI 的 MS / Det / RV / max / calib），
+  约 5 秒，零网络、零模型调用；`--expect '{"citation_contains":"doc#7"}'` 把一套断言映射到阶梯；
+  `--json out.json` 落盘给 CI。数字与论文表 4 逐位对齐（L1 满分 100.00、逐题 87.05 / 98.69）。
+- `alang.verify.level_of(expect)`：把断言翻译成阶梯位置并给出理由（空断言 L0、只判
+  `decision`/`no_error` L1、有内容无出处 L3、指到具体文档 L4、可执行复核 L5），
+  同时回显 `assertions` 的档位与封顶分，两套口径不打架。
+- `alang.verify.pass_only_score(p)`：论文表 5 的 `S = 100p`，**没有 20 点常数、没有延迟项、
+  也没有错误率二次惩罚**；Flaky 的 0.72 直接对应 72.00。旧参数 `e` 仅为兼容保留。
+- `alang leaderboard --pass-only`：同一批结果再排一遍 pass-only 榜，逐行标出与 A-Lang 榜的
+  名次差（↑2 / ↓1）。默认关闭，不改既有输出；两列口径不同，输出里明写不可直接比大小。
+- `alang pipeline --require-level L0..L5`：**阶梯门禁**。默认压测断言是 `{"no_error": true}`
+  （L1），所以"总分 0.8"证明不了答得对；门禁低于要求级别一律退出码 1，并在报告里写明
+  当前级别、判定依据、目标级别。`--ladder-audit` 追加该级的 MS/Det/RV（约 5 秒）。
+  新参数 `--expect` 把断言传进压测段，`run_pipeline(expect=...)` 为仅关键字带默认值。
+- `tools/xvendor.py`：**跨厂商横评**，同一套 L0–L5 打到多家真实模型；离线
+  `--from-results tools/data/xvendor_paper.json` 复算论文附录 H 的 8 个模型
+  （912 次调用、τ=0.643、精确双侧 p=0.031、5/28 反转、掉落 15.35–29.39），
+  在线模式只用标准库、逐模型隔离失败。真实两模型冒烟（qwen-flash / qwen-max，
+  38 题 × 1 次 = 76 次调用）：L1 94.74 / 78.95 → L5 44.74 / 42.11。
+- 真实 6 模型运行（`tools/data/xvendor_run_qwen6_2026-12-12.json`，684 次调用、约 40 分钟）：
+  L1→L5 全部正掉落 37.72–49.12 分；L1 第 1 的 qwen-flash 到 L5 第 3、L1 并列第 4.5 的
+  qwen-plus 到 L5 第 1；Kendall τ-b=0.072（精确双侧 p=1.000，6/15 反转）。
+  统计口径同时改成 τ-b + 并列平均名次：L1 有两组同分，按"无并列"算会把名次和 τ 一起算歪。
+- `tools/xvendor.py` 每完成一个模型就落一次盘（`partial: true`）：684 次调用跑到一半断网，
+  不该整批作废；429/5xx 退避重试，400/401/402 立即失败。
+- `pipeline --cap-score`：总分按断言强度封顶（weak 72 / medium 88 / none 55），
+  与排行榜同口径。默认关闭——封顶会让历史分数不可比，必须显式开启；开启后报告与
+  JSON 里保留 `raw_overall_score`，写明「原始 100.0 → 72.0」。
+- CI（`.github/workflows/test.yml`）新增两道检查：阶梯审计（L1 断言过 L4 门禁必须失败、
+  weak 断言总分必须被封到 72）与跨厂商离线复算（τ / p 与论文一致）。
+- `tests/smoke_v35.py`：14 条断言钉死阶梯数字、金标全通过、四级映射与 pass-only 口径。
+
 - `press(expect_by_question=...)` 与 `Leaderboard(expect_by_question=...)`：**逐题断言**。
   语义是「全局打底、逐题覆盖同名键」——逐题通常只补一条 `contains`，不该因此丢掉全局的
   `decision`/`citation_supports`。题干对不上题集时直接 `ValueError`，不静默跳过。
@@ -38,6 +72,33 @@
   `零平方惩罚`、`72`、`55`、`pipeline`、`manifest`、`银川`、`2025` …），不取知识库。
 
 ### 修复
+
+- 社区封闭测试报告（对 PyPI `alang-dsl 0.18.4` 的 208 项检查）三条 finding 逐条复核并收口：
+  **F1** `OntologyChunker.ontology_terms` 给空表默认值，`chunk(text,"ontology")` /
+  `eval_chunking(..., chunkers=["ontology"])` 不再缺参崩溃，`eval_chunking(..., ontology_terms=[...])`
+  可透传术语表（`alang serve` 的 chunking 入口同样接受 `ontology_terms`）；
+  **F2** stock 安装下裸框架名报错里直接给出 `register(name, spec)` 指引与示例，README 示例先
+  `register` 再 `run`；**F3** `alp spec` 在规范真缺失时退出码 1（规范本身自 0.19.9 起随 wheel 发布，
+  新建 wheel 实测含 `alang/specs/{ALP,AER}_SPEC.md`）。新增 `tests/smoke_v37.py` 钉死三条，
+  并覆盖 `ladder._recompute` 改受限 AST 求值后的数值等价与防注入。
+- 代码质量自检一度回落到 `alang` 73.65(C) / `tools` 60.00(D)（默认 `python -m alang quality`
+  只有 54.35 D）：`_chk_citation_supports` 分支 19>18、`alang/verify/` 1 error + 8 warning、
+  `tools/` 2 error + 36 warning。本轮按语义重构清零：`_chk_citation_supports` 拆 `_supports_params`；
+  `run_audit` 抽 `_one_rep`/`_tally`（重构前后 `run_audit(reps=3)` 输出逐字节一致）；
+  `ladder.check` 拆 `_verify_l3`/`_verify_l5`；`_recompute` 去掉 `eval()` 改受限 AST 求值；
+  `zoo_dashboard.py` 的内嵌 HTML 模板拆成 `tools/zoo_dashboard.html`；`suite_gate.py` 的 `main`
+  拆成 `_declared_vs_judged`/`_empty_pass`/`_contract_violations`/`_latency_issues`/`_report`；
+  删 `release_gate.py`、`xvendor.py` 各 1 个未用导入。`python -m alang quality` 现为
+  53 个文件 / 18190 行 / 94.35(A) / error=0 warning=0 / info=42（`suite_gate_selftest` 仍全过）。
+- 过时冒烟断言对齐现状：`smoke_v25` 规则客服（检索型）现在对知识库外问题也拒答；
+  `smoke_v26` 动物园已从 24 体扩到 30 体，改为「至少 24 体」。
+- 阶梯嵌套：`L3` 现在先过 `L2` 的主题词检查，再查金标事实。以前 `L3` 可以绕过 `L2`，
+  出现“L3 过、L2 不过”的反例，和论文 Table 1 “每一级包含所有更低级的检查”冲突；
+  `tests/test_verify_ladder.py::test_l3_contains_l2` 已钉住。表 4 的 MS/Det/RV 不变。
+- `docs/VERIFY_LADDER.md` 的 MS / RV 定义写反了：MS 不是“存活率、越低越好”，而是
+  “10 只缺陷体里至少被一题抓住的比例、越高越好”；RV 不是 Spearman 相关，而是
+  “缺陷体被排到校准体之后的比例”。已按 `audit.py` 与论文 Table 3 的 caption 改正。
+- `pyproject.toml` 作者邮箱从弃用的 Gmail 改为 `3286218437@qq.com`。
 
 - `PressReport.pass_rate` 的分母从「总请求数」改成「真正判过的题数」：
   以前逐题断言只覆盖一部分题时，没判的题会被算成不通过，分数凭空变低。
