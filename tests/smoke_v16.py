@@ -27,8 +27,8 @@ def test_actions():
     # 语言侧在 0.19.1 新增 algos（「有哪些算法」原被 list 抢走）；
     # 本地 7 类小模型没有该标签的训练样本，故模型标签空间**刻意不扩**——
     # 不假装「能识别」，只如实记录这条差异。
-    # 0.19.10 又新增 tune（知识库调参扫描+优化建议），同样不在本地 7 类小模型标签空间内。
-    assert [a for a in alang.ACTIONS if a not in INTENT_ACTIONS] == ["algos", "tune"], alang.ACTIONS
+    # 0.19.10 又新增 tune（调参扫描）与 review（架构与产品评审），同样不在本地 7 类标签空间内。
+    assert [a for a in alang.ACTIONS if a not in INTENT_ACTIONS] == ["algos", "tune", "review"], alang.ACTIONS
     assert all(a in alang.ACTIONS for a in INTENT_ACTIONS), alang.ACTIONS
 
 

@@ -192,19 +192,50 @@ Python: `tune_kb(docs, queries)` · `sweep_chunking(...)` · `sweep_vector_dims(
 deterministic ngram hashing (a reproducible baseline); pass
 `embed_fn=make_embedding("api", ...)` to sweep a real provider's dimension curve.
 
+#### Architect — from "how did it score" to "what should it become"
+
+`alang review` turns an evaluation into an architecture and product judgement. It scores an
+8-axis task profile (complexity, determinism, knowledge, tools, multi-turn, independent
+perspectives, risk, cost/latency pressure) against 9 architecture patterns and 13 domains
+(12 vertical + general), then answers three questions in one report:
+
+1. **Architecture fit — is multi-agent worth the money?** A deterministic financial-report
+   verification agent built as 4 experts is judged `over_engineered` (score 56/100) and gets
+   an executable migration path back to a workflow: rules compute, one model call per
+   judgement node, citations, human gate — plus the expected 2–5× call overhead of experts
+   and 50–80% savings from collapsing to one chain. Industry research built as a single
+   tool loop is judged `under_engineered` and told how to split into a supervisor + experts.
+2. **Technical + business + product advice** — P0/P1/P2 items across tools (contracts,
+   `eval_toolcalls`), knowledge base (`alang tune`), deterministic checks, human gates,
+   auditability, positioning ("who / what / why"), trust (conclusion → evidence → metrics),
+   pricing anchors and domain-specific risks, with per-domain KPIs and must-have controls.
+3. **Evaluation plan** — the 9 axes of agent evaluation (task success, tool use, workflow,
+   RAG, reliability, safety, efficiency, multi-agent collaboration, product experience),
+   each mapped to the A-Lang tool that measures it, plus the next commands for this agent.
+
+```bash
+alang review --preset fin_multiagent --md review.md --json review.json
+alang review --domain finance_verify --pattern workflow --purpose "核验年报" --hitl --kb --checks 6
+alang review --list domains        # also: patterns / axes
+```
+
+Python: `review_agent(profile)` → `AgentReview` (`to_markdown` / `to_dict`) ·
+`build_profile({...})` · `task_traits` · `rank_patterns` · `migration_steps` ·
+NL: `"帮我评审一下这个多智能体财报核验智能体的架构"` → `action="review"`.
+
 Code-quality self-check on main after the fixes (also cleared the 3 `tools/` debt items the audit's
 numbers would have exposed — `zoo_dashboard.py` template split into `tools/zoo_dashboard.html`,
 `suite_gate.py` main split into helpers, two unused imports removed):
 
 ```text
 $ python -m alang quality
-代码质量体检：54 个文件 / 18788 行代码
+代码质量体检：55 个文件 / 19965 行代码
   评分 94.35（A）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=42
 ```
 
-`python tests/smoke_v02.py` … `smoke_v38.py`: all green (v25/v26 assertions that had drifted from
+`python tests/smoke_v02.py` … `smoke_v39.py`: all green (v25/v26 assertions that had drifted from
 the 30-agent zoo were updated to match current behaviour; v16's action-space assertion now
-lists `tune` alongside `algos` as language-side actions outside the 7-label local model).
+lists `tune` and `review` alongside `algos` as language-side actions outside the 7-label local model).
 
 Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
 

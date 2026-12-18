@@ -85,7 +85,32 @@
   NL 新动作 `tune`（「帮我做知识库调优并给出优化建议」→ `tune_kb`），
   顶层导出 `tune_kb / sweep_chunking / sweep_vector_dims / TuneReport / SweepRow / DimRow / Advice`；
   新增 `tests/smoke_v38.py`（30 条断言覆盖两种扫描、推荐容差、P0 不误报、Markdown/JSON、CLI、NL），
-  `tests/smoke_v16.py` 同步更新「语言侧多余动作」断言为 `["algos", "tune"]`。
+  `tests/smoke_v16.py` 同步更新「语言侧多余动作」断言为 `["algos", "tune", "review"]`。
+- **`alang review` 智能体架构与产品评审（Architect：评测只是起点，报告要给「该长成什么样」）**：
+  新模块 `alang/architect.py`，内置三张知识库——**13 个业务领域**（12 垂直 + 通用兜底：财务核验/
+  客服/知识问答/产业研究/编程/数据分析/销售 CRM/教育/医疗分诊/法务/内容营销/运维自动化/通用，
+  各带默认画像、首选架构、领域 KPI、必备控制、常见坑、评测重点）、**9 种架构模式**
+  （单提示词 / 确定性工作流 / 路由+技能 / RAG 问答 / 单智能体工具循环 / 规划-执行 /
+  主管+专家多智能体 / 辩论交叉复核 / 分层多智能体，各带理想任务画像、成本时延、适用与禁用条件、
+  必备控制、失败模式）、**9 个评测维度**（任务完成度 / 工具调用 / 编排流程 / 知识与检索 /
+  稳定性 / 安全合规 / 成本时效 / 多体协作 / 产品体验，各带指标与对应 A-Lang 工具）。
+  评审流程：`task_traits()` 把领域基础画像 + 工具数/知识库/记忆/时延预算 + 自由文本关键词融成
+  8 轴 0~1 任务画像 → `rank_patterns()` 对 9 种架构打分排名 → `review_agent()` 给出结论：
+  **匹配 / 过度设计 / 架构偏轻 / 可选更优** + 迁移路径（如「财报核验 4 专家多智能体 → 确定性工作流」：
+  规则复算下沉、每个判断节点一次模型调用、逐条引用、人工复核闸门，并说明 2~5 倍调用开销与
+  收回单链路后 50%~80% 调用节省）+ 分层建议 P0/P1/P2（架构 / 技术：工具契约、知识库 tune、
+  确定性校验、多轮记忆 / 业务：人工闸门、可复核性 / 产品：定位、目标用户、产品节奏、
+  信任与解释、成本体验、商业模式、领域风险 / 评测：评测集、多体协作、RAG 评测）+
+  下一步评测命令清单 + 领域硬指标与必备控制；`AgentReview.to_markdown()` 八节报告、
+  `to_dict()` 可 JSON 落盘。CLI：`alang review --preset ... | --profile f.json | --domain ...
+  --pattern ... --purpose ... --tools N --agents N --checks N --kb --memory --hitl --md --json`，
+  `--list domains|patterns|axes` 浏览知识库。NL 新动作 `review`（「帮我评审这个多智能体财报核验
+  智能体的架构」→ `review_agent`，领域/架构关键词自动猜测兜底）。顶层导出
+  `review_agent / build_profile / SystemProfile / AgentReview / ReviewItem / task_traits /
+  rank_patterns / migration_steps / DOMAINS / PATTERNS / EVAL_AXES / PRESETS / list_*`；
+  新增 `tests/smoke_v39.py`（50+ 断言覆盖知识库完整性、过度设计/匹配/偏轻三种判定、
+  技术/产品/业务/评测四层建议、产品就绪度扣分公式、Markdown 八节、CLI、NL），
+  `tests/smoke_v16.py` 断言同步为 `["algos", "tune", "review"]`。
 
 ### 修复
 

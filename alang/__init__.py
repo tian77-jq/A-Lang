@@ -15,6 +15,10 @@ from .algos import (ALGORITHMS, STAGE_OF_CATEGORY, Algorithm, BM25Index,
                     build_index, compare_retrieval, cosine, describe_algorithm,
                     fit_reducer, kmeans, list_algorithms, pca_reduce,
                     random_projection, reduce_dims, rrf_fuse, tokenize)
+from .architect import (AgentReview, DOMAINS, EVAL_AXES, PATTERNS, PRESETS,
+                        ReviewItem, SystemProfile, build_profile,
+                        list_domains, list_eval_axes, list_patterns,
+                        migration_steps, rank_patterns, review_agent, task_traits)
 from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
                     label_intents, latency_stats, trust_report, verify_code,
                     verify_across_environments)
@@ -99,6 +103,11 @@ __all__ = [
     # 调参扫描与优化建议（tune）
     "tune_kb", "sweep_chunking", "sweep_vector_dims", "TuneReport",
     "SweepRow", "DimRow", "Advice",
+    # 架构与产品评审（architect）：12 领域 × 9 架构 × 9 评测维度
+    "review_agent", "build_profile", "SystemProfile", "AgentReview", "ReviewItem",
+    "task_traits", "rank_patterns", "migration_steps",
+    "DOMAINS", "PATTERNS", "EVAL_AXES", "PRESETS",
+    "list_domains", "list_patterns", "list_eval_axes",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
     "INTENT_ACTIONS", "build_intent_prompt", "parse_intent_label", "local_intent",

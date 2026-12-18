@@ -35,6 +35,7 @@ ACTIONS: tuple[str, ...] = (
     "diagnose",  # 排错
     "algos",     # 算法目录（「有哪些算法」不该被 list 抢走）
     "tune",      # 知识库调参扫描 + 优化建议
+    "review",    # 架构与产品评审（选型/过度设计/产品建议）
     "list",      # 列出套件/适配器
 )
 
@@ -51,6 +52,8 @@ _COMPARE_DEFAULT_QUESTIONS = (
 _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
     ("compare", ["比较", "对比", "横向", "谁好", "谁更", "pk", "compare", "vs", "versus"]),
     ("press", ["压测", "并发", "压力", "吞吐", "qps", "stress", "press", "load"]),
+    ("review", ["架构", "评审", "产品建议", "产品定位", "商业化", "过度设计",
+                "review", "blueprint"]),
     ("tune", ["调优", "调参", "优化建议", "怎么优化", "如何优化", "扫描", "sweep", "tune"]),
     ("chunk", ["切片", "切块", "分块", "切分", "切成", "小块", "分段",
                "chunk", "split"]),
@@ -232,7 +235,8 @@ def _heuristic_intent(text: str) -> NLIntent:
             params["suite"] = targets[0]
 
     return NLIntent(action=action, targets=targets, params=params,
-                    confidence=0.7 if targets else 0.5, source="heuristic")
+                    confidence=0.7 if targets else 0.5, source="heuristic",
+                    raw={"text": text})
 
 
 # --------------------------------------------------------------------------
@@ -241,7 +245,7 @@ def _heuristic_intent(text: str) -> NLIntent:
 _SYS = (
     "你是 A语言 的自然语言意图解析器。把用户对「智能体评测」的口语需求，"
     "解析成一个 JSON 对象，字段："
-    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|algos|tune|list>", '
+    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|algos|tune|review|list>", '
     '"targets": ["<目标名1>", ...], "params": {"<key>": <value>}, "confidence": <0~1>}。'
     "只输出 JSON，不要解释。动作定义：compare=对比多个后端/框架（targets 是后端名）；"
     "press=并发压测（params 用 qps/duration/concurrency）；chunk=文本切片（params 用 "
@@ -249,7 +253,8 @@ _SYS = (
     "kb_eval=知识库/知识图谱/本体论评测；eval=套件评测（params 用 agent 与 suite，"
     "targets 给被测对象名）；"
     "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源；"
-    "tune=知识库调参扫描（切片方式/向量维度）并给出优化建议（params 可给 docs/queries）。"
+    "tune=知识库调参扫描（切片方式/向量维度）并给出优化建议（params 可给 docs/queries）；"
+    "review=智能体架构与产品评审（params 可给 domain/pattern/purpose/tool_count/agent_count 等）。"
 )
 
 
@@ -465,6 +470,25 @@ def _act_diagnose(it: Any, params: dict[str, Any], cloud: bool | None) -> Any:
     return diagnose(use_cloud=cloud, **params)
 
 
+def _act_review(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .architect import build_profile, guess_domain, guess_pattern, review_agent
+    data = dict(params)
+    raw = " ".join([str(it.raw.get("text") if isinstance(it.raw, dict) else "")] + list(it.targets))
+    if not data.get("purpose"):
+        data["purpose"] = it.targets[0] if it.targets else raw.strip()
+    if not data.get("domain"):
+        data["domain"] = guess_domain(raw + " " + str(data.get("purpose", "")))
+    if not data.get("pattern"):
+        data["pattern"] = guess_pattern(raw)
+    for k in ("agents", "tools", "checks"):
+        if k in data:
+            try:
+                data[k] = int(data[k])
+            except (TypeError, ValueError):
+                data.pop(k, None)
+    return review_agent(build_profile(data))
+
+
 def _act_tune(_it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
     from .pipeline import KB_DOCS, KB_QUERIES
     from .tune import tune_kb
@@ -488,6 +512,7 @@ _ACTIONS = {
     "diagnose": _act_diagnose,
     "algos": _act_algos,
     "tune": _act_tune,
+    "review": _act_review,
     "list": _act_list,
 }
 

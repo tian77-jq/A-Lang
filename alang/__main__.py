@@ -1104,6 +1104,104 @@ def _add_eval_cmds(sub: Any) -> None:
     q.add_argument("--strict", action="store_true")
     q.set_defaults(func=_cmd_quality)
     _add_tune_cmd(sub)
+    _add_review_cmd(sub)
+
+
+def _review_listing(kind: str) -> int:
+    from .architect import list_domains, list_eval_axes, list_patterns
+
+    if kind == "domains":
+        for d in list_domains():
+            print("%-20s %-16s 首选架构=%-12s 指标：%s"
+                  % (d["key"], d["name"], d["preferred"], " / ".join(d["kpis"][:3])))
+        print("\n共 %d 个领域。用 --list patterns 看架构，--list axes 看评测维度。" % len(list_domains()))
+        return 0
+    if kind == "patterns":
+        for p in list_patterns():
+            print("%-13s %-14s 可控性=%-6s 成本=%d/5  %s"
+                  % (p["key"], p["name"], p["control"], p["cost"], p["summary"]))
+        print("\n共 %d 种架构。" % len(list_patterns()))
+        return 0
+    for a in list_eval_axes():
+        print("%-13s %-10s %s" % (a["key"], a["name"], a["question"]))
+        print("              指标：%s" % " / ".join(a["metrics"]))
+        print("              工具：%s" % a["alang_tool"])
+    print("\n共 %d 个评测维度。" % len(list_eval_axes()))
+    return 0
+
+
+def _review_data(args: argparse.Namespace) -> dict[str, Any]:
+    from pathlib import Path
+    import json
+    from .architect import PRESETS
+
+    data: dict[str, Any] = {}
+    if args.preset:
+        data.update(PRESETS[args.preset])
+    if args.profile:
+        data.update(json.loads(Path(args.profile).read_text(encoding="utf-8")))
+    flags = {"name": args.name, "domain": args.domain, "pattern": args.pattern,
+             "purpose": args.purpose, "tool_count": args.tools,
+             "agent_count": args.agents, "deterministic_checks": args.checks,
+             "users": args.users, "stage": args.stage,
+             "business_model": args.business_model,
+             "latency_budget_ms": args.latency_budget,
+             "has_kb": args.kb, "has_memory": args.memory, "has_hitl": args.hitl}
+    data.update({k: v for k, v in flags.items() if v is not None})
+    return data
+
+
+def _cmd_review(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    import json
+    from .architect import build_profile, review_agent
+
+    if args.list:
+        return _review_listing(args.list)
+    data = _review_data(args)
+    if not data:
+        print("请给出画像：--preset fin_multiagent / --profile profile.json / "
+              "--domain finance_verify --pattern workflow --purpose ...")
+        print("可用预设：fin_multiagent（财报核验多智能体）、fin_workflow、"
+              "research_team（研究专家团）、support_bot（客服）")
+        return 2
+    rep = review_agent(build_profile(data))
+    md = rep.to_markdown()
+    print(md)
+    if args.md:
+        Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
+    return 0
+
+
+def _add_review_cmd(sub: Any) -> None:
+    """架构与产品评审子命令（单独成函数，控制 _add_eval_cmds 长度）。"""
+    rv = sub.add_parser("review", help="智能体架构与产品评审：13 领域 × 9 架构 → 技术/产品建议")
+    rv.add_argument("--list", choices=["domains", "patterns", "axes"], default=None,
+                    help="浏览内置知识库：领域 / 架构模式 / 评测维度")
+    rv.add_argument("--preset", choices=["fin_multiagent", "fin_workflow",
+                                         "research_team", "support_bot"], default=None)
+    rv.add_argument("--profile", default=None, help="画像 JSON 文件")
+    rv.add_argument("--name", default=None)
+    rv.add_argument("--domain", default=None, help="领域 key（见 --list domains）")
+    rv.add_argument("--pattern", default=None, help="当前架构 key（见 --list patterns）")
+    rv.add_argument("--purpose", default=None, help="一句话：帮谁解决什么问题")
+    rv.add_argument("--tools", type=int, default=None, help="工具数量")
+    rv.add_argument("--agents", type=int, default=None, help="智能体数量（多体时 >1）")
+    rv.add_argument("--checks", type=int, default=None, help="确定性校验/复算节点数")
+    rv.add_argument("--kb", action="store_true", default=None, help="有知识库")
+    rv.add_argument("--memory", action="store_true", default=None, help="有长期记忆")
+    rv.add_argument("--hitl", action="store_true", default=None, help="有人工复核入口")
+    rv.add_argument("--users", default=None, help="目标用户")
+    rv.add_argument("--stage", default=None, help="idea / mvp / growth / scale")
+    rv.add_argument("--business-model", default=None, help="收费方式")
+    rv.add_argument("--latency-budget", type=int, default=None, help="时延预算 ms")
+    rv.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    rv.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    rv.set_defaults(func=_cmd_review)
 
 
 def _add_tune_cmd(sub: Any) -> None:
