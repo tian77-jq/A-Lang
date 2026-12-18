@@ -70,6 +70,22 @@
 - `alang-agent-zoo/finetune_check.py`：微调回归门禁，逐套口径对比两个版本，掉超过容差即退出码 1。
 - 套件 `per_question`：12 道题各带一条 `contains`，真值取自仓库与公开事实（`0.19.9`、`MIT`、
   `零平方惩罚`、`72`、`55`、`pipeline`、`manifest`、`银川`、`2025` …），不取知识库。
+- **`alang tune` 调参扫描 + 优化建议（评测只是手段，建议才是交付物）**：新模块 `alang/tune.py`
+  （纯标准库、确定性、库模块无 print）。`sweep_chunking()` 扫「切片策略 × 块大小 × 重叠」
+  （fixed / recursive / sentence / parent_child / ontology，逐行给块数、平均块长、句尾完整性、
+  recall@k、precision、MRR、平均上下文（≈token 成本）、耗时）；`sweep_vector_dims()` 扫向量维度
+  （召回 / MRR / 平均与 p95 延迟 / float32 内存估算 / 建索引耗时，内存随维度严格线性）；
+  `recommend_chunking()` / `recommend_dim()` 在召回/MRR 容差内取最省配置；`advise()` 输出
+  P0/P1/P2 建议（低召回→加 top_k/本体论术语/RRF；同召回上下文省 1.5× 以上→换配置；
+  低维持平→降维省内存与延迟；overlap 零增益、fixed 句尾完整性低、召回饱和各有对应建议）。
+  CLI：`alang tune [--docs F] [--queries F] [--strategies ...] [--sizes ...] [--dims ...] [--k N]
+  [--repeats N] [--md F] [--json F]`；查询集文件支持 JSON 列表 / JSONL / `问题\t标准片段`；
+  缺省用内置 `KB_DOCS` / `KB_QUERIES`。默认 ngram hashing 向量作确定性基线，传
+  `embed_fn=make_embedding("api", ...)` 可扫真实 embedding 的维度曲线。
+  NL 新动作 `tune`（「帮我做知识库调优并给出优化建议」→ `tune_kb`），
+  顶层导出 `tune_kb / sweep_chunking / sweep_vector_dims / TuneReport / SweepRow / DimRow / Advice`；
+  新增 `tests/smoke_v38.py`（30 条断言覆盖两种扫描、推荐容差、P0 不误报、Markdown/JSON、CLI、NL），
+  `tests/smoke_v16.py` 同步更新「语言侧多余动作」断言为 `["algos", "tune"]`。
 
 ### 修复
 

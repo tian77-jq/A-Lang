@@ -68,6 +68,8 @@ from .swarm import (AgentNode, ConsistencyReport, Mesh, MeshReport, Router,
 from .tooling import (MockTool, Toolbox, ToolCall, ToolCaseResult, ToolReport,
                       eval_toolcalls, tool_calls_of)
 from .trace import Span, TraceRecorder, tracer
+from .tune import (Advice, DimRow, SweepRow, TuneReport, sweep_chunking,
+                   sweep_vector_dims, tune_kb)
 from .venv import DeployEnv, virtual_env
 
 __version__ = "0.19.10"
@@ -94,6 +96,9 @@ __all__ = [
     "ParentChildChunker", "OntologyChunker",
     "eval_chunking", "ChunkingReport",
     "extract_triples", "eval_knowledge_base", "KBReport",
+    # 调参扫描与优化建议（tune）
+    "tune_kb", "sweep_chunking", "sweep_vector_dims", "TuneReport",
+    "SweepRow", "DimRow", "Advice",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
     "INTENT_ACTIONS", "build_intent_prompt", "parse_intent_label", "local_intent",

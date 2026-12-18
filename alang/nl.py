@@ -34,6 +34,7 @@ ACTIONS: tuple[str, ...] = (
     "eval",      # 套件评测
     "diagnose",  # 排错
     "algos",     # 算法目录（「有哪些算法」不该被 list 抢走）
+    "tune",      # 知识库调参扫描 + 优化建议
     "list",      # 列出套件/适配器
 )
 
@@ -50,6 +51,7 @@ _COMPARE_DEFAULT_QUESTIONS = (
 _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
     ("compare", ["比较", "对比", "横向", "谁好", "谁更", "pk", "compare", "vs", "versus"]),
     ("press", ["压测", "并发", "压力", "吞吐", "qps", "stress", "press", "load"]),
+    ("tune", ["调优", "调参", "优化建议", "怎么优化", "如何优化", "扫描", "sweep", "tune"]),
     ("chunk", ["切片", "切块", "分块", "切分", "切成", "小块", "分段",
                "chunk", "split"]),
     ("kb_eval", ["知识库", "知识图谱", "本体论", "向量", "向量索引", "切片策略", "rag",
@@ -239,14 +241,15 @@ def _heuristic_intent(text: str) -> NLIntent:
 _SYS = (
     "你是 A语言 的自然语言意图解析器。把用户对「智能体评测」的口语需求，"
     "解析成一个 JSON 对象，字段："
-    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|list>", '
+    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|algos|tune|list>", '
     '"targets": ["<目标名1>", ...], "params": {"<key>": <value>}, "confidence": <0~1>}。'
     "只输出 JSON，不要解释。动作定义：compare=对比多个后端/框架（targets 是后端名）；"
     "press=并发压测（params 用 qps/duration/concurrency）；chunk=文本切片（params 用 "
     "strategy（fixed/sentence/recursive/semantic/parent_child/ontology 之一）和 chunk_size/overlap）；"
     "kb_eval=知识库/知识图谱/本体论评测；eval=套件评测（params 用 agent 与 suite，"
     "targets 给被测对象名）；"
-    "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源。"
+    "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源；"
+    "tune=知识库调参扫描（切片方式/向量维度）并给出优化建议（params 可给 docs/queries）。"
 )
 
 
@@ -462,6 +465,14 @@ def _act_diagnose(it: Any, params: dict[str, Any], cloud: bool | None) -> Any:
     return diagnose(use_cloud=cloud, **params)
 
 
+def _act_tune(_it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .pipeline import KB_DOCS, KB_QUERIES
+    from .tune import tune_kb
+    docs = params.pop("docs", None) or KB_DOCS
+    queries = params.pop("queries", None) or KB_QUERIES
+    return tune_kb(docs, queries, **params)
+
+
 def _act_list(it: Any, _params: dict[str, Any], _cloud: bool | None) -> Any:
     from .eval import list_agents, list_suites
     return {"suites": list_suites(), "agents": list_agents()}
@@ -476,6 +487,7 @@ _ACTIONS = {
     "eval": _act_eval,
     "diagnose": _act_diagnose,
     "algos": _act_algos,
+    "tune": _act_tune,
     "list": _act_list,
 }
 

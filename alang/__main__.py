@@ -847,6 +847,68 @@ def _cmd_algos(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_text(path: str) -> str:
+    from pathlib import Path
+
+    return Path(path).read_text(encoding="utf-8")
+
+
+def _load_queries(path: str | None) -> list[tuple[str, str]]:
+    """读查询集：缺省用内置 KB_QUERIES；文件支持 JSON 列表、JSONL 或「问题\\t标准片段」。"""
+    if not path:
+        from .pipeline import KB_QUERIES
+
+        return [(str(q), str(g)) for q, g in KB_QUERIES]
+    from pathlib import Path
+    import json
+
+    raw = Path(path).read_text(encoding="utf-8").strip()
+    if raw.startswith("["):
+        return [(str(row[0]), str(row[1])) for row in json.loads(raw)]
+    out: list[tuple[str, str]] = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("{"):
+            row = json.loads(line)
+            out.append((str(row.get("query") or row.get("q") or ""),
+                        str(row.get("gold") or row.get("answer") or "")))
+            continue
+        sep = "\t" if "\t" in line else "|"
+        parts = line.split(sep, 1)
+        if len(parts) == 2 and parts[0].strip():
+            out.append((parts[0].strip(), parts[1].strip()))
+    return out
+
+
+def _cmd_tune(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    import json
+    from .tune import tune_kb
+
+    docs = _read_text(args.docs) if args.docs else None
+    if docs is None:
+        from .pipeline import KB_DOCS
+
+        docs = KB_DOCS
+    queries = _load_queries(args.queries)
+    strategies = tuple(s.strip() for s in args.strategies.split(",") if s.strip())
+    sizes = tuple(int(x) for x in args.sizes.split(",") if x.strip())
+    dims = tuple(int(x) for x in args.dims.split(",") if x.strip())
+    rep = tune_kb(docs, queries, strategies=strategies, sizes=sizes, dims=dims,
+                  k=args.k, repeats=args.repeats)
+    md = rep.to_markdown()
+    print(md)
+    if args.md:
+        Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1041,6 +1103,24 @@ def _add_eval_cmds(sub: Any) -> None:
     q.add_argument("--json", default=None)
     q.add_argument("--strict", action="store_true")
     q.set_defaults(func=_cmd_quality)
+    _add_tune_cmd(sub)
+
+
+def _add_tune_cmd(sub: Any) -> None:
+    """知识库调参扫描子命令（与评测命令同组，单独成函数控制 _add_eval_cmds 长度）。"""
+    tn = sub.add_parser("tune", help="知识库调参扫描：切片方式 × 向量维度 → 可执行优化建议")
+    tn.add_argument("--docs", default=None, help="语料文件（缺省用内置 KB_DOCS）")
+    tn.add_argument("--queries", default=None,
+                    help="查询集文件（JSON 列表 / JSONL / 每行「问题\\t标准片段」，缺省用内置 KB_QUERIES）")
+    tn.add_argument("--strategies", default="fixed,recursive,sentence",
+                    help="逗号分隔切片策略：fixed,recursive,sentence,parent_child,ontology")
+    tn.add_argument("--sizes", default="128,256,512", help="逗号分隔块大小候选")
+    tn.add_argument("--dims", default="32,64,128,256,512", help="逗号分隔向量维度候选")
+    tn.add_argument("--k", type=int, default=3, help="检索 top_k（默认 3）")
+    tn.add_argument("--repeats", type=int, default=3, help="向量维度扫描每查询重复次数（默认 3）")
+    tn.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    tn.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    tn.set_defaults(func=_cmd_tune)
 
 
 def build_parser() -> Any:

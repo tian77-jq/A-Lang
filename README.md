@@ -167,18 +167,44 @@ PyPI wheel/sdist SHA256 verified) raised three findings. Status on current main:
 | **F2** README quick-start `run("帮我比较 LangGraph 和 LlamaIndex")` failed on a stock install without saying how to plug a framework in | fixed: `load()`/`run()` error now names `register(name, spec)` with examples; the README sample registers both names first | `tests/smoke_v37.py` |
 | **F3** `alang alp spec` printed "not installed" and still exited 0 | fixed: `alang/specs/{ALP,AER}_SPEC.md` ship inside the wheel (verified on a freshly built wheel); a genuinely missing spec now exits 1 | `tests/smoke_v37.py` |
 
+#### Tune — an evaluation that ends in an actionable suggestion
+
+`alang tune` sweeps the two knobs that quietly decide retrieval quality, latency and token
+bill, then turns the measurements into prioritized advice instead of leaving a table to read:
+
+- **Chunking sweep** — strategy × size × overlap (`fixed` / `recursive` / `sentence` /
+  `parent_child` / `ontology`): chunks, mean size, sentence-boundary integrity, recall@k,
+  precision, MRR, average context chars (a token-cost proxy) and per-query ms.
+- **Vector-dimension sweep** — recall / MRR / mean & p95 latency / float32 memory estimate /
+  index build time per dimension, so "64 dims is enough here" is a measurement, not a guess.
+- **Advice, not just numbers** — `recommend_chunking()` / `recommend_dim()` pick the cheapest
+  configuration that loses at most `tolerance` recall, and `advise()` emits P0 / P1 / P2 items:
+  low recall → raise `top_k` / add ontology terms / switch to RRF; same recall at ≥1.5× less
+  context → switch config; smaller dim with equal recall → cut memory and latency.
+
+```bash
+alang tune --k 3 --md tune.md --json tune.json       # built-in KB: 9 chunk configs × 5 dims
+alang tune --docs corpus.txt --queries qa.tsv        # your corpus; TSV = question<TAB>gold
+```
+
+Python: `tune_kb(docs, queries)` · `sweep_chunking(...)` · `sweep_vector_dims(...)` ·
+`alang nl`: `"帮我做知识库调优"` routes to the same path (`action="tune"`). Default vectors are
+deterministic ngram hashing (a reproducible baseline); pass
+`embed_fn=make_embedding("api", ...)` to sweep a real provider's dimension curve.
+
 Code-quality self-check on main after the fixes (also cleared the 3 `tools/` debt items the audit's
 numbers would have exposed — `zoo_dashboard.py` template split into `tools/zoo_dashboard.html`,
 `suite_gate.py` main split into helpers, two unused imports removed):
 
 ```text
 $ python -m alang quality
-代码质量体检：53 个文件 / 18190 行代码
+代码质量体检：54 个文件 / 18788 行代码
   评分 94.35（A）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=42
 ```
 
-`python tests/smoke_v02.py` … `smoke_v37.py`: all green (v25/v26 assertions that had drifted from
-the 30-agent zoo were updated to match current behaviour).
+`python tests/smoke_v02.py` … `smoke_v38.py`: all green (v25/v26 assertions that had drifted from
+the 30-agent zoo were updated to match current behaviour; v16's action-space assertion now
+lists `tune` alongside `algos` as language-side actions outside the 7-label local model).
 
 Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
 
