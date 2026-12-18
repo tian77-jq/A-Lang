@@ -53,7 +53,7 @@ _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
     ("compare", ["比较", "对比", "横向", "谁好", "谁更", "pk", "compare", "vs", "versus"]),
     ("press", ["压测", "并发", "压力", "吞吐", "qps", "stress", "press", "load"]),
     ("review", ["架构", "评审", "产品建议", "产品定位", "商业化", "过度设计",
-                "review", "blueprint"]),
+                "职责漂移", "规则过载", "踩坑", "review", "blueprint"]),
     ("tune", ["调优", "调参", "优化建议", "怎么优化", "如何优化", "扫描", "sweep", "tune"]),
     ("chunk", ["切片", "切块", "分块", "切分", "切成", "小块", "分段",
                "chunk", "split"]),
@@ -254,7 +254,8 @@ _SYS = (
     "targets 给被测对象名）；"
     "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源；"
     "tune=知识库调参扫描（切片方式/向量维度）并给出优化建议（params 可给 docs/queries）；"
-    "review=智能体架构与产品评审（params 可给 domain/pattern/purpose/tool_count/agent_count 等）。"
+    "review=智能体架构与产品评审（params 可给 domain/pattern/purpose/tool_count/agent_count/"
+    "symptoms（已踩的坑）/rule_count 等），会匹配真实项目踩坑案例与规则分层建议。"
 )
 
 
@@ -476,11 +477,13 @@ def _act_review(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
     raw = " ".join([str(it.raw.get("text") if isinstance(it.raw, dict) else "")] + list(it.targets))
     if not data.get("purpose"):
         data["purpose"] = it.targets[0] if it.targets else raw.strip()
+    if not data.get("description"):
+        data["description"] = raw.strip()
     if not data.get("domain"):
         data["domain"] = guess_domain(raw + " " + str(data.get("purpose", "")))
     if not data.get("pattern"):
         data["pattern"] = guess_pattern(raw)
-    for k in ("agents", "tools", "checks"):
+    for k in ("agents", "tools", "checks", "rules"):
         if k in data:
             try:
                 data[k] = int(data[k])

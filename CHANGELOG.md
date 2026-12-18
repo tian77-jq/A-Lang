@@ -101,7 +101,7 @@
   收回单链路后 50%~80% 调用节省）+ 分层建议 P0/P1/P2（架构 / 技术：工具契约、知识库 tune、
   确定性校验、多轮记忆 / 业务：人工闸门、可复核性 / 产品：定位、目标用户、产品节奏、
   信任与解释、成本体验、商业模式、领域风险 / 评测：评测集、多体协作、RAG 评测）+
-  下一步评测命令清单 + 领域硬指标与必备控制；`AgentReview.to_markdown()` 八节报告、
+  下一步评测命令清单 + 领域硬指标与必备控制；`AgentReview.to_markdown()` 九节报告、
   `to_dict()` 可 JSON 落盘。CLI：`alang review --preset ... | --profile f.json | --domain ...
   --pattern ... --purpose ... --tools N --agents N --checks N --kb --memory --hitl --md --json`，
   `--list domains|patterns|axes` 浏览知识库。NL 新动作 `review`（「帮我评审这个多智能体财报核验
@@ -111,6 +111,24 @@
   新增 `tests/smoke_v39.py`（50+ 断言覆盖知识库完整性、过度设计/匹配/偏轻三种判定、
   技术/产品/业务/评测四层建议、产品就绪度扣分公式、Markdown 八节、CLI、NL），
   `tests/smoke_v16.py` 断言同步为 `["algos", "tune", "review"]`。
+- **真实项目踩坑案例库（Lessons）+ 规则/模型/工具分层（`alang/lessons.py`）**：
+  把 D 盘真实做过的项目（衡鉴·金析财报核验、FDE 产业研究专家团、小浣熊专家团真机实测）
+  踩过的坑做成 11 条可复用、可对照的 `Lesson`（症状关键词 / 表现 / 根因 / 做法 / 验收 / 反坑）：
+  `role_drift` 多智能体职责漂移、`rule_overload` 确定性规则过载模型只剩填空、
+  `number_from_model` 无来源数字与口径漂移、`intent_taxonomy_mismatch` 通用意图模型标签空间
+  不对（0.6B 迁移到财报 24 条 holdout 仅 70.8%）、`multi_agent_timeout` 多子任务收口/超时、
+  `human_gate` 人工发布权、`progressive_disclosure` 渐进披露、`doc_impl_drift` 文档口径漂移、
+  `eval_gaming` 自评口径夸大、`single_entry_first` 先单入口后专家团、`eval_sets_and_honesty`
+  缺数据/拒答当一等公民。另有 5 层分工 `RULE_MODEL_LAYERS`（safety → computation → judgment →
+  verification → presentation）：规则只负责「不能做什么」、工具负责「算得对不对」、模型负责
+  「用户想做什么与怎么判断」，每层带反模式。`match_lessons(profile, limit=6)` 按
+  **症状词命中(3) > 同领域高发(2) > 同架构相关(1)** 排序且结果确定；`review_agent()` 自动挂入
+  `lessons` 并新增 Markdown 第九节「真实项目踩坑对照」+ P1「真实踩坑」聚合条目；
+  `SystemProfile` 新增 `symptoms` 与 `rule_count`（≥30 条手写规则触发 P1「规则负荷」）、
+  新预设 `fin_drift_case`。CLI：`--list lessons|layers`、`--symptoms`、`--rules`；
+  NL 的 review 关键词补「职责漂移 / 规则过载 / 踩坑」并把原句带入描述参与匹配。
+  新增 `tests/smoke_v40.py`（覆盖库完整性、匹配权重/limit/确定性、评审集成与产品分公式、
+  CLI、NL）；`tests/smoke_v39.py` 同步第九节标题。
 
 ### 修复
 

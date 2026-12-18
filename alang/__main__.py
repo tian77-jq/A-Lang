@@ -1122,6 +1122,25 @@ def _review_listing(kind: str) -> int:
                   % (p["key"], p["name"], p["control"], p["cost"], p["summary"]))
         print("\n共 %d 种架构。" % len(list_patterns()))
         return 0
+    if kind == "lessons":
+        from .lessons import list_lessons
+
+        for x in list_lessons():
+            print("%-24s %-4s %-4s %s" % (x["key"], x["priority"], x["layer"], x["title"]))
+            print("              来源：%s" % x["source"])
+        print("\n共 %d 条真实踩坑案例；用 --symptoms 或画像描述里的关键词匹配。"
+              % len(list_lessons()))
+        return 0
+    if kind == "layers":
+        from .lessons import list_rule_layers
+
+        for x in list_rule_layers():
+            print("%-12s %-14s 归属=%s" % (x["key"], x["name"], x["owner"]))
+            print("              问题：%s" % x["question"])
+            print("              例：%s" % " / ".join(x["examples"]))
+            print("              反模式：%s" % x["anti_pattern"])
+        print("\n共 %d 层规则/模型分工。" % len(list_rule_layers()))
+        return 0
     for a in list_eval_axes():
         print("%-13s %-10s %s" % (a["key"], a["name"], a["question"]))
         print("              指标：%s" % " / ".join(a["metrics"]))
@@ -1146,7 +1165,8 @@ def _review_data(args: argparse.Namespace) -> dict[str, Any]:
              "users": args.users, "stage": args.stage,
              "business_model": args.business_model,
              "latency_budget_ms": args.latency_budget,
-             "has_kb": args.kb, "has_memory": args.memory, "has_hitl": args.hitl}
+             "has_kb": args.kb, "has_memory": args.memory, "has_hitl": args.hitl,
+             "symptoms": args.symptoms, "rule_count": args.rules}
     data.update({k: v for k, v in flags.items() if v is not None})
     return data
 
@@ -1163,7 +1183,8 @@ def _cmd_review(args: argparse.Namespace) -> int:
         print("请给出画像：--preset fin_multiagent / --profile profile.json / "
               "--domain finance_verify --pattern workflow --purpose ...")
         print("可用预设：fin_multiagent（财报核验多智能体）、fin_workflow、"
-              "research_team（研究专家团）、support_bot（客服）")
+              "research_team（研究专家团）、support_bot（客服）、fin_drift_case（踩坑版）")
+        print("也可先 --list domains / patterns / axes / lessons / layers 浏览内置知识库。")
         return 2
     rep = review_agent(build_profile(data))
     md = rep.to_markdown()
@@ -1180,10 +1201,11 @@ def _cmd_review(args: argparse.Namespace) -> int:
 def _add_review_cmd(sub: Any) -> None:
     """架构与产品评审子命令（单独成函数，控制 _add_eval_cmds 长度）。"""
     rv = sub.add_parser("review", help="智能体架构与产品评审：13 领域 × 9 架构 → 技术/产品建议")
-    rv.add_argument("--list", choices=["domains", "patterns", "axes"], default=None,
-                    help="浏览内置知识库：领域 / 架构模式 / 评测维度")
+    rv.add_argument("--list", choices=["domains", "patterns", "axes", "lessons", "layers"],
+                    default=None, help="浏览内置知识库：领域 / 架构 / 评测维度 / 踩坑案例 / 规则分层")
     rv.add_argument("--preset", choices=["fin_multiagent", "fin_workflow",
-                                         "research_team", "support_bot"], default=None)
+                                         "research_team", "support_bot", "fin_drift_case"],
+                    default=None)
     rv.add_argument("--profile", default=None, help="画像 JSON 文件")
     rv.add_argument("--name", default=None)
     rv.add_argument("--domain", default=None, help="领域 key（见 --list domains）")
@@ -1199,6 +1221,9 @@ def _add_review_cmd(sub: Any) -> None:
     rv.add_argument("--stage", default=None, help="idea / mvp / growth / scale")
     rv.add_argument("--business-model", default=None, help="收费方式")
     rv.add_argument("--latency-budget", type=int, default=None, help="时延预算 ms")
+    rv.add_argument("--symptoms", default=None,
+                    help="已踩过的坑/症状，逗号分隔（如「职责漂移,规则太多」），用于匹配踩坑案例")
+    rv.add_argument("--rules", type=int, default=None, help="手写确定性规则条数（>=30 提示规则过载）")
     rv.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     rv.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     rv.set_defaults(func=_cmd_review)

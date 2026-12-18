@@ -24,6 +24,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from .lessons import match_lessons
+
 # 任务画像 8 轴（0~1）：架构选择的输入
 TRAIT_AXES: tuple[str, ...] = (
     "complexity",     # 任务复杂度：步骤/分支多不多
@@ -386,6 +388,8 @@ class SystemProfile:
     stage: str = "mvp"              # idea / mvp / growth / scale
     business_model: str = ""
     latency_budget_ms: int = 0
+    symptoms: tuple[str, ...] = ()   # 已踩过的坑/症状（如「职责漂移」「规则太多」）
+    rule_count: int = 0              # 手写确定性规则条数（用于规则过载体检）
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "domain": self.domain, "purpose": self.purpose,
@@ -395,7 +399,8 @@ class SystemProfile:
                 "has_hitl": self.has_hitl, "deterministic_checks": self.deterministic_checks,
                 "users": self.users, "stage": self.stage,
                 "business_model": self.business_model,
-                "latency_budget_ms": self.latency_budget_ms}
+                "latency_budget_ms": self.latency_budget_ms,
+                "symptoms": list(self.symptoms), "rule_count": self.rule_count}
 
 
 _PROFILE_ALIASES: dict[str, str] = {
@@ -403,7 +408,17 @@ _PROFILE_ALIASES: dict[str, str] = {
     "tools": "tool_count", "agents": "agent_count", "checks": "deterministic_checks",
     "kb": "has_kb", "memory": "has_memory", "hitl": "has_hitl",
     "user": "users", "business": "business_model", "model": "business_model",
+    "症状": "symptoms", "rules": "rule_count",
 }
+
+
+def _coerce_symptoms(raw: Any) -> tuple[str, ...]:
+    if isinstance(raw, str):
+        parts = raw.replace("，", ",").replace("、", ",").replace(";", ",").split(",")
+        return tuple(p.strip() for p in parts if p.strip())
+    if isinstance(raw, (list, tuple, set)):
+        return tuple(str(x).strip() for x in raw if str(x).strip())
+    return ()
 
 
 def build_profile(data: Mapping[str, Any]) -> SystemProfile:
@@ -416,12 +431,15 @@ def build_profile(data: Mapping[str, Any]) -> SystemProfile:
         k = _PROFILE_ALIASES.get(str(raw_k), str(raw_k))
         if k in fields:
             clean[k] = raw_v
-    for k in ("tool_count", "agent_count", "deterministic_checks", "latency_budget_ms"):
+    for k in ("tool_count", "agent_count", "deterministic_checks", "latency_budget_ms",
+              "rule_count"):
         if k in clean:
             clean[k] = int(clean[k])
     for k in ("has_kb", "has_memory", "has_hitl"):
         if k in clean and not isinstance(clean[k], bool):
             clean[k] = str(clean[k]).strip().lower() in ("1", "true", "yes", "y", "是", "有")
+    if "symptoms" in clean:
+        clean["symptoms"] = _coerce_symptoms(clean["symptoms"])
     return SystemProfile(**clean)
 
 
@@ -457,6 +475,17 @@ PRESETS: dict[str, dict[str, Any]] = {
         "has_kb": True, "has_memory": True, "has_hitl": True,
         "deterministic_checks": 2, "users": "电商商家", "stage": "growth",
         "business_model": "按坐席/月订阅",
+    },
+    "fin_drift_case": {
+        "name": "财报核验专家团（踩坑版）", "domain": "finance_verify",
+        "purpose": "核验上市公司年报并给投研初稿",
+        "pattern": "supervisor", "agent_count": 4, "tool_count": 2,
+        "has_kb": True, "has_memory": False, "has_hitl": False,
+        "deterministic_checks": 1, "users": "券商研究员", "stage": "mvp",
+        "symptoms": ("职责漂移", "规则太多"),
+        "rule_count": 42,
+        "description": "专家开始替别人下结论、写估值判断；规则越加越多，模型只剩填空，"
+                       "长尾问法被硬拦；规则冲突后改一条坏一条",
     },
 }
 
@@ -647,6 +676,7 @@ class AgentReview:
     evaluation_plan: list[str] = field(default_factory=list)
     domain_kpis: list[str] = field(default_factory=list)
     domain_controls: list[str] = field(default_factory=list)
+    lessons: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -663,6 +693,7 @@ class AgentReview:
             "evaluation_plan": list(self.evaluation_plan),
             "domain_kpis": list(self.domain_kpis),
             "domain_controls": list(self.domain_controls),
+            "lessons": [dict(x) for x in self.lessons],
         }
 
     def to_markdown(self) -> str:
@@ -673,6 +704,7 @@ class AgentReview:
         lines += self._md_migration()
         lines += self._md_items()
         lines += self._md_eval_plan()
+        lines += self._md_lessons()
         lines += self._md_domain()
         return "\n".join(lines)
 
@@ -741,6 +773,23 @@ class AgentReview:
         if not self.evaluation_plan:
             return []
         return ["## 八、下一步评测清单", ""] + ["- " + s for s in self.evaluation_plan] + [""]
+
+    def _md_lessons(self) -> list[str]:
+        if not self.lessons:
+            return []
+        lines = ["## 九、真实项目踩坑对照（可借鉴）", ""]
+        for m in self.lessons:
+            lines.append("### %s（%s · %s｜来源：%s）"
+                         % (m["title"], m["priority"], m["layer"], m["source"]))
+            lines.append("- **为什么相关**：%s" % m["reason"])
+            lines.append("- **表现**：%s" % m["symptom"])
+            lines.append("- **根因**：%s" % m["root_cause"])
+            lines.append("- **做法**：")
+            lines += ["  %d. %s" % (i, s) for i, s in enumerate(m["fix"], 1)]
+            lines.append("- **验收**：%s" % m["verify"])
+            lines.append("- **别踩反坑**：%s" % m["trap"])
+            lines.append("")
+        return lines
 
     def _md_domain(self) -> list[str]:
         lines = ["## 附：本领域硬指标与必备控制", "",
@@ -917,6 +966,31 @@ def _plan_items(profile: SystemProfile, dom: Domain, rec: str) -> list[ReviewIte
     return items
 
 
+def _rule_load_items(profile: SystemProfile) -> list[ReviewItem]:
+    if profile.rule_count < 30:
+        return []
+    return [ReviewItem(
+        "P1", "技术", "规则负荷",
+        "手写规则 %d 条：规则越多，长尾误杀与规则互相冲突越可能出现" % profile.rule_count,
+        "按「规则只管不能做什么、模型管判断、工具管计算」做规则体检：逐条统计命中率与误杀样本，"
+        "把判断类规则降级为提示/清单，只保留安全边界与可判定校验（见第九节「规则过载」）")]
+
+
+_PRIORITY_RANK = {"P0": 0, "P1": 1, "P2": 2}
+
+
+def _symptom_item(matches: list[dict[str, Any]]) -> ReviewItem | None:
+    strong = [m for m in matches if m.get("weight") == 3]
+    if not strong:
+        return None
+    top = min(strong, key=lambda m: _PRIORITY_RANK.get(m["priority"], 9))
+    layer = top["layer"] if top["layer"] in ("架构", "技术", "产品", "业务") else "技术"
+    return ReviewItem(
+        top["priority"], layer, "真实踩坑",
+        "命中历史踩坑症状：%s（详见第九节对照）" % "、".join(m["title"] for m in strong[:3]),
+        "先按案例做法逐条自检：%s" % strong[0]["fix"][0])
+
+
 def _evaluation_plan(profile: SystemProfile, dom: Domain, rec: str) -> list[str]:
     plan = ["任务完成度：python -m alang eval --suite <你的套件> --agent <被测>；"
             "断言至少到 L3（内容），有出处的要求到 L4（引用到文档）",
@@ -957,6 +1031,11 @@ def review_agent(profile: SystemProfile | Mapping[str, Any]) -> AgentReview:
     items += _product_trust(profile, traits)
     items += _product_business(profile, dom)
     items += _plan_items(profile, dom, rec)
+    items += _rule_load_items(profile)
+    matched = match_lessons(profile)
+    symptom = _symptom_item(matched)
+    if symptom is not None:
+        items.append(symptom)
     items.sort(key=lambda it: it.priority)
     product_items = [it for it in items if it.layer in ("产品", "业务")]
     pen = sum({"P0": 12, "P1": 6}.get(it.priority, 2) for it in product_items)
@@ -968,7 +1047,8 @@ def review_agent(profile: SystemProfile | Mapping[str, Any]) -> AgentReview:
         product_score=product_score, pattern_ranking=ranking,
         migration=migration_steps(profile.pattern, rec), items=items,
         evaluation_plan=_evaluation_plan(profile, dom, rec),
-        domain_kpis=list(dom.kpis), domain_controls=list(dom.must_have))
+        domain_kpis=list(dom.kpis), domain_controls=list(dom.must_have),
+        lessons=matched)
 
 
 # --------------------------------------------------------------------------
