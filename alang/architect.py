@@ -358,7 +358,7 @@ EVAL_AXES: tuple[EvalAxis, ...] = (
              "assertions 预设（拒答/禁词/工具白名单）+ 注入用例"),
     EvalAxis("efficiency", "成本与时效", "一次任务花多少钱？慢在哪？",
              ("tokens/任务", "成本/任务", "p50/p95 延迟", "并发吞吐"),
-             "alang press / estimate_cost / alang algos --bench"),
+             "alang press / observe（trace 归因）/ estimate_cost"),
     EvalAxis("multi_agent", "多体协作", "多个专家是各干各的，还是互相复读？",
              ("职责区分度", "重复覆盖率", "冲突识别率", "相对单体的净增益"),
              "alang.swarm：eval_mesh / eval_routing / eval_consistency"),
@@ -999,6 +999,8 @@ def _evaluation_plan(profile: SystemProfile, dom: Domain, rec: str) -> list[str]
         plan.append("RAG 调参：python -m alang tune --md tune.md --json tune.json（切片 × 维度 → 建议）")
     plan.append("稳定性与成本：python -m alang press --agent <被测> --qps 5 --duration 10 "
                 "（看 p95、错误率与单任务成本）")
+    plan.append("可观测性体检：python -m alang observe --trace spans.jsonl --md observe.md "
+                "（慢在哪/错在哪/成本去向 + 7 维成熟度评分）")
     if rec in MULTI_PATTERNS or profile.agent_count > 1:
         plan.append("多体协作：alang.swarm eval_mesh / eval_routing / eval_consistency，"
                     "并和单智能体基线比较净增益")

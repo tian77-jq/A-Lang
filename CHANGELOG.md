@@ -129,6 +129,28 @@
   NL 的 review 关键词补「职责漂移 / 规则过载 / 踩坑」并把原句带入描述参与匹配。
   新增 `tests/smoke_v40.py`（覆盖库完整性、匹配权重/limit/确定性、评审集成与产品分公式、
   CLI、NL）；`tests/smoke_v39.py` 同步第九节标题。
+- **可观测性体检 `alang observe`（`alang/observe.py`）：trace 进来 → 慢在哪/错在哪/钱花在哪/还缺什么**：
+  读取 `trace.py` 落盘的 JSONL（兼容 OTel 风格：`start_time_unix_nano`、`status_code`、
+  attributes key-value 列表；也接受 JSON 数组、内存 `list[dict]`、`Span` 对象）。输出先给
+  人话结论（healthy/degraded/failing/empty + 可观测性成熟度 X/100 + SLO 是否达标），再给：
+  ① 延迟：span P50/P90/P95/P99、trace 端到端延迟与吞吐、最慢 span、自身耗时归因
+  （总耗时 − 直接子 span 耗时，注明并行时低估）、每条 trace 的关键路径；
+  ② 失败：按「span 名 + 错误签名」归一（数字/哈希替换为 N/#）的失败聚类、根因候选
+  （最深且最早失败的叶子 span）、同一 trace 同名 span 重复 ≥ 阈值的循环告警；
+  ③ 成本：token/成本合计并按模型与环节归因（没有记录就明说缺这一层，不编数字）；
+  ④ 7 维成熟度评分：关联完整性 / 链路完整性 / 错误可见性 / 延迟可诊断 / 成本可见性 /
+  失败可归因 / 容量披露（权重 20/15/20/15/10/10/10），输出 P0/P1/P2 可执行建议并复用
+  `architect.ReviewItem`；⑤ 健壮性：空输入、坏行/非对象、缺 trace_id/span_id、孤立 span、
+  重复 span_id、负耗时、未结束 span 全部计数披露并转成对应建议，不崩溃；非法 source 类型
+  抛 TypeError。CLI：`alang observe --demo | --trace f.jsonl [--name --top --loop-threshold
+  --slo-p95-ms --slo-error-rate --md --json]`；无参数/文件不存在/写盘失败均友好报错退出 2。
+  NL 新动作 `observe`（「分析 trace 的可观测性」「用演示 trace 分析可观测性」→ `observe`，
+  自动从话语里找 `.jsonl/.json` 路径），`alang review` 的评测清单与 efficiency 维度接入
+  `alang observe`。顺带修复 `parse_intent` 启发式兜底丢失原始话语（`it.raw` 现在始终含
+  `text`，review 症状匹配与 observe 路径提取都依赖它），并为 `alang review` 的画像读取/
+  未知架构/写盘失败补上友好报错退出 2（不再抛 traceback）。顶层导出
+  `observe / ObserveReport / demo_trace`；新增 `tests/smoke_v41.py`，`tests/smoke_v16.py`
+  动作空间断言同步为 `["algos", "tune", "review", "observe"]`。
 
 ### 修复
 

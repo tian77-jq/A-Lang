@@ -1105,6 +1105,7 @@ def _add_eval_cmds(sub: Any) -> None:
     q.set_defaults(func=_cmd_quality)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
+    _add_observe_cmd(sub)
 
 
 def _review_listing(kind: str) -> int:
@@ -1178,7 +1179,11 @@ def _cmd_review(args: argparse.Namespace) -> int:
 
     if args.list:
         return _review_listing(args.list)
-    data = _review_data(args)
+    try:
+        data = _review_data(args)
+    except (OSError, ValueError) as exc:
+        print("读取画像失败：%s" % exc)
+        return 2
     if not data:
         print("请给出画像：--preset fin_multiagent / --profile profile.json / "
               "--domain finance_verify --pattern workflow --purpose ...")
@@ -1186,15 +1191,23 @@ def _cmd_review(args: argparse.Namespace) -> int:
               "research_team（研究专家团）、support_bot（客服）、fin_drift_case（踩坑版）")
         print("也可先 --list domains / patterns / axes / lessons / layers 浏览内置知识库。")
         return 2
-    rep = review_agent(build_profile(data))
+    try:
+        rep = review_agent(build_profile(data))
+    except (TypeError, ValueError) as exc:
+        print("评审失败：%s" % exc)
+        return 2
     md = rep.to_markdown()
     print(md)
-    if args.md:
-        Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
-    if args.json:
-        Path(args.json).write_text(
-            json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8", newline="\n")
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
     return 0
 
 
@@ -1227,6 +1240,62 @@ def _add_review_cmd(sub: Any) -> None:
     rv.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     rv.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     rv.set_defaults(func=_cmd_review)
+
+
+def _cmd_observe(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    import json
+    from .observe import demo_trace, observe
+
+    if args.demo:
+        rep = observe(demo_trace(), name=args.name or "演示样例（慢检索 + 工具重复 + 限流）",
+                      slo_p95_ms=args.slo_p95_ms or 0.0,
+                      slo_error_rate=args.slo_error_rate or 0.0,
+                      top=args.top, loop_threshold=args.loop_threshold)
+    elif not args.trace:
+        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组），"
+              "或加 --demo 直接看演示样例。")
+        return 2
+    else:
+        try:
+            rep = observe(args.trace, name=args.name or Path(args.trace).stem,
+                          slo_p95_ms=args.slo_p95_ms or 0.0,
+                          slo_error_rate=args.slo_error_rate or 0.0,
+                          top=args.top, loop_threshold=args.loop_threshold)
+        except (OSError, ValueError, TypeError) as exc:
+            print("读取 trace 失败：%s" % exc)
+            return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    return 0
+
+
+def _add_observe_cmd(sub: Any) -> None:
+    """可观测性体检子命令（单独成函数，控制 _add_eval_cmds 长度）。"""
+    ob = sub.add_parser("observe",
+                        help="可观测性体检：trace → 慢在哪/错在哪/成本去向/成熟度评分")
+    ob.add_argument("--trace", default=None, help="trace 文件：JSONL 或 JSON 数组")
+    ob.add_argument("--demo", action="store_true", help="用内置演示 trace 直接看报告")
+    ob.add_argument("--name", default=None, help="报告标题 / 批次名")
+    ob.add_argument("--top", type=int, default=5, help="失败聚类/根因/最慢显示条数（默认 5）")
+    ob.add_argument("--loop-threshold", type=int, default=4,
+                    help="同一 trace 内同名 span 重复多少次算循环告警（默认 4）")
+    ob.add_argument("--slo-p95-ms", type=float, default=0.0, help="P95 延迟目标 ms")
+    ob.add_argument("--slo-error-rate", type=float, default=0.0,
+                    help="错误 trace 率目标（0~1），超过即 SLO 不达标")
+    ob.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    ob.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    ob.set_defaults(func=_cmd_observe)
 
 
 def _add_tune_cmd(sub: Any) -> None:

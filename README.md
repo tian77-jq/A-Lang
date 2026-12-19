@@ -259,19 +259,55 @@ alang review --domain general --pattern workflow --purpose "客服回复" --symp
 "rule load" P1 item); `match_lessons(profile, limit=6)` is usable standalone and
 exported at package top level together with `LESSONS`, `RULE_MODEL_LAYERS`, `get_lesson`.
 
+#### Observe — runtime observability checkup (traces in, bottlenecks + fixes out)
+
+Evaluation tells you whether the agent got the right answer; `alang observe` tells you what
+actually happened while it ran. It ingests the JSONL written by `alang.trace` (or tolerant
+OTel-shaped spans: `start_time_unix_nano`, `status_code`, key/value attribute lists, JSON array
+files, or in-memory `Span` objects) and produces a human-first report:
+
+1. **Where it is slow** — span P50/P90/P95/P99, trace-level end-to-end latency, the slowest
+   spans, self-time attribution by span name (inclusive minus direct children, labelled as an
+   approximation), and the longest root-to-leaf critical path per trace.
+2. **Where it fails** — failure clusters normalised by span name + error signature
+   (`timeout: HTTP 504 for request 12345` → `timeout: HTTP N for request N`), root-cause
+   candidates (deepest, earliest failing leaf), and repeated-call loop warnings (same span
+   name ≥ N times in one trace).
+3. **Where the money goes** — token and cost totals by model and by span name when attributes
+   carry `tokens` / `prompt_tokens` / `completion_tokens` / `cost_usd`; if nothing is recorded
+   it says so explicitly instead of inventing numbers.
+4. **Observability maturity** — a 7-dimension scorecard (correlation, completeness, error
+   visibility, latency diagnosability, cost visibility, failure attribution, capacity/parse
+   honesty) plus a health verdict (healthy / degraded / failing / empty) and optional SLO
+   checks (`--slo-p95-ms`, `--slo-error-rate`).
+5. **Robustness** — empty files, malformed lines, non-object records, missing trace/span ids,
+   orphans, duplicate span ids, negative durations and unfinished spans never crash the
+   report; they are counted, disclosed in section 五 and turned into prioritized advice.
+
+```bash
+alang observe --demo --md observe.md --json observe.json
+alang observe --trace spans.jsonl --slo-p95-ms 3000 --slo-error-rate 0.05
+```
+
+Python: `observe(source, name=..., slo_p95_ms=..., slo_error_rate=...)` → `ObserveReport`
+(`to_markdown` / `to_dict`) · `demo_trace()` for a deterministic sample ·
+NL: `"用演示 trace 分析可观测性"` → `action="observe"`. `alang review` now also lists
+`alang observe` in its evaluation plan, and CLI failures in `review` / `observe` exit 2 with a
+one-line reason instead of a traceback.
+
 Code-quality self-check on main after the fixes (also cleared the 3 `tools/` debt items the audit's
 numbers would have exposed — `zoo_dashboard.py` template split into `tools/zoo_dashboard.html`,
 `suite_gate.py` main split into helpers, two unused imports removed):
 
 ```text
 $ python -m alang quality
-代码质量体检：56 个文件 / 20424 行代码
+代码质量体检：57 个文件 / 21487 行代码
   评分 94.35（A）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=42
 ```
 
-`python tests/smoke_v02.py` … `smoke_v40.py`: all green (v25/v26 assertions that had drifted from
+`python tests/smoke_v02.py` … `smoke_v41.py`: all green (v25/v26 assertions that had drifted from
 the 30-agent zoo were updated to match current behaviour; v16's action-space assertion now
-lists `tune` and `review` alongside `algos` as language-side actions outside the 7-label local model).
+lists `tune`, `review` and `observe` alongside `algos` as language-side actions outside the 7-label local model).
 
 Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.{0..9}.md`
 

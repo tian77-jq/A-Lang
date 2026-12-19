@@ -36,6 +36,7 @@ ACTIONS: tuple[str, ...] = (
     "algos",     # 算法目录（「有哪些算法」不该被 list 抢走）
     "tune",      # 知识库调参扫描 + 优化建议
     "review",    # 架构与产品评审（选型/过度设计/产品建议）
+    "observe",   # 可观测性体检（trace → 慢/错/成本/成熟度）
     "list",      # 列出套件/适配器
 )
 
@@ -59,6 +60,8 @@ _ACTION_PATTERNS: list[tuple[str, list[str]]] = [
                "chunk", "split"]),
     ("kb_eval", ["知识库", "知识图谱", "本体论", "向量", "向量索引", "切片策略", "rag",
                  "knowledge base", "knowledge graph", "ontology"]),
+    ("observe", ["可观测", "观测", "trace", "span", "链路", "关键路径", "p95", "慢在哪",
+                 "瓶颈", "错误聚类", "失败聚类", "observability"]),
     ("diagnose", ["诊断", "排错", "定位", "debug", "diagnose", "报错"]),
     ("algos", ["算法", "algorithm", "algos"]),
     ("list", ["列出", "有哪些", "清单", "list", "show"]),
@@ -245,7 +248,7 @@ def _heuristic_intent(text: str) -> NLIntent:
 _SYS = (
     "你是 A语言 的自然语言意图解析器。把用户对「智能体评测」的口语需求，"
     "解析成一个 JSON 对象，字段："
-    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|algos|tune|review|list>", '
+    '{"action": "<compare|press|chunk|kb_eval|eval|diagnose|algos|tune|review|observe|list>", '
     '"targets": ["<目标名1>", ...], "params": {"<key>": <value>}, "confidence": <0~1>}。'
     "只输出 JSON，不要解释。动作定义：compare=对比多个后端/框架（targets 是后端名）；"
     "press=并发压测（params 用 qps/duration/concurrency）；chunk=文本切片（params 用 "
@@ -255,7 +258,9 @@ _SYS = (
     "diagnose=排错诊断；algos=算法目录（问「有哪些算法」）；list=列出可用资源；"
     "tune=知识库调参扫描（切片方式/向量维度）并给出优化建议（params 可给 docs/queries）；"
     "review=智能体架构与产品评审（params 可给 domain/pattern/purpose/tool_count/agent_count/"
-    "symptoms（已踩的坑）/rule_count 等），会匹配真实项目踩坑案例与规则分层建议。"
+    "symptoms（已踩的坑）/rule_count 等），会匹配真实项目踩坑案例与规则分层建议；"
+    "observe=可观测性体检（params 可给 trace（JSONL/JSON 路径）、name、top、loop_threshold、"
+    "slo_p95_ms、slo_error_rate），分析延迟/错误/成本/成熟度。"
 )
 
 
@@ -364,7 +369,9 @@ def parse_intent(text: str, *, base_url: str | None = None, api_key: str | None 
     # 「无 key 跳过云端」是正常本地路径，保持 source=heuristic。
     real_fail = bool(local_err) or (api_attempted and bool(api_err))
     it.source = "heuristic(fallback)" if real_fail else "heuristic"
-    it.raw = {**(api_err or {}), **(local_err or {})}
+    # 保留原始话语：下游动作（review 症状匹配 / observe 找 trace 路径）都要用，
+    # 之前这里只放了错误信息，导致自然语言里的路径和症状词被丢掉。
+    it.raw = {"text": text, **(api_err or {}), **(local_err or {})}
     return it
 
 
@@ -492,6 +499,45 @@ def _act_review(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
     return review_agent(build_profile(data))
 
 
+def _find_trace_path(text: str) -> str | None:
+    from pathlib import Path
+    for tok in re.split(r"[\s\"'“”‘’，,;；]+", text):
+        cand = tok.strip().strip("()[]{}<>")
+        if not cand:
+            continue
+        if cand.lower().endswith((".jsonl", ".json")) or "/" in cand or "\\" in cand:
+            if Path(cand).is_file():
+                return cand
+    return None
+
+
+def _act_observe(it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
+    from .observe import demo_trace, observe
+    raw = " ".join([str(it.raw.get("text") if isinstance(it.raw, dict) else "")] + list(it.targets))
+    data = dict(params)
+    trace = data.pop("trace", None) or data.pop("path", None) or _find_trace_path(raw)
+    if not trace:
+        for t in it.targets:
+            s = str(t).strip()
+            if s.lower().endswith((".jsonl", ".json")) or "/" in s or "\\" in s:
+                trace = s
+                break
+    allowed = ("name", "slo_p95_ms", "slo_error_rate", "top", "loop_threshold")
+    opts = {k: data[k] for k in allowed if k in data}
+    for k in ("slo_p95_ms", "slo_error_rate", "top", "loop_threshold"):
+        if k in opts:
+            try:
+                opts[k] = float(opts[k]) if "slo" in k else int(opts[k])
+            except (TypeError, ValueError):
+                opts.pop(k, None)
+    if trace:
+        return observe(trace, **opts)
+    if any(w in raw.lower() for w in ("演示", "示例", "demo", "样例")):
+        return observe(demo_trace(), **opts)
+    raise ValueError("observe 需要一个 trace 文件（JSONL/JSON）：在话里给出路径，"
+                     "或说「用演示 trace 分析可观测性」")
+
+
 def _act_tune(_it: Any, params: dict[str, Any], _cloud: bool | None) -> Any:
     from .pipeline import KB_DOCS, KB_QUERIES
     from .tune import tune_kb
@@ -516,6 +562,7 @@ _ACTIONS = {
     "algos": _act_algos,
     "tune": _act_tune,
     "review": _act_review,
+    "observe": _act_observe,
     "list": _act_list,
 }
 

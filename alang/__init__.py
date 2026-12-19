@@ -19,6 +19,7 @@ from .architect import (AgentReview, DOMAINS, EVAL_AXES, PATTERNS, PRESETS,
                         ReviewItem, SystemProfile, build_profile,
                         list_domains, list_eval_axes, list_patterns,
                         migration_steps, rank_patterns, review_agent, task_traits)
+from .observe import ObserveReport, demo_trace, observe
 from .lessons import (LESSONS, RULE_MODEL_LAYERS, Lesson, RuleLayer, get_lesson,
                       list_lessons, list_rule_layers, match_lessons)
 from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
@@ -113,6 +114,8 @@ __all__ = [
     # 真实项目踩坑案例库（lessons）+ 规则/模型/工具三层分工
     "Lesson", "RuleLayer", "LESSONS", "RULE_MODEL_LAYERS",
     "match_lessons", "list_lessons", "list_rule_layers", "get_lesson",
+    # 可观测性体检（observe）：trace → 慢/错/成本/成熟度
+    "observe", "ObserveReport", "demo_trace",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
     "INTENT_ACTIONS", "build_intent_prompt", "parse_intent_label", "local_intent",
