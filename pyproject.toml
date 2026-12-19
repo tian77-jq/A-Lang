@@ -53,7 +53,8 @@ dependencies = []
 qr = ["qrcode>=7.4"]
 
 [project.urls]
-Homepage = "https://github.com/tian77-jq/A-Lang"
+Homepage = "https://tian77-jq.github.io/A-Lang/"
+Documentation = "https://github.com/tian77-jq/A-Lang/blob/main/docs/FIRST_USER.md"
 Repository = "https://github.com/tian77-jq/A-Lang"
 Issues = "https://github.com/tian77-jq/A-Lang/issues"
 Changelog = "https://github.com/tian77-jq/A-Lang/releases"

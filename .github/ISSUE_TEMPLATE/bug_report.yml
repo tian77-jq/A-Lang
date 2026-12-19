@@ -1,0 +1,52 @@
+name: Bug report
+description: 报告一个可复现的问题（崩溃、结果不对、CLI 异常等）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的最小信息；涉及密钥、业务数据请先脱敏。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 实际结果 + 期望结果
+      placeholder: 运行 `alang observe --trace spans.jsonl` 报错 ...
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / 最小代码
+      description: 命令、输入文件片段或可运行的最小 Python 代码
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: alang-dsl 版本
+      placeholder: 0.19.10
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: Python 3.12 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 完整报错 / 报告片段
+      description: 请去掉密钥与隐私数据
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 我已在最新版本（0.19.10）上复现
+        - label: 我搜索过现有 Issues，没有重复报告

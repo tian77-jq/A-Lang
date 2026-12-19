@@ -1,26 +1,46 @@
-# 🚀 A-Lang — One internal DSL for Agent Dev, Eval, Chaos & Diagnosis
+# 🚀 A-Lang — 把智能体评测做成「可执行的优化建议」
 
-> ### 🧪 A-Lang Bench · 智能体评测首页
->
-> **把「看起来答对了」，做成证据站得住。** 6 套公开判据 / 44 条可机检用例 / 32 个被测（30 只合成体 + 2 个真实接线）/ 192 组运行 / 1408 次判定——分数之外，直接看见它分不分得开、错在哪。
->
-> <a href="https://tian77-jq.github.io/A-Lang/"><img src="docs/assets/bench-preview.png" alt="A-Lang Bench 评测首页预览" width="720"></a>
->
-> **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据均来自 v0.19.9 修复后快照，可在线核对。
->
-> 🔬 30 只合成体 × **10 套口径**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"；本轮再补三层——**逐题断言**（抓时效与答非所问）、**三种相似度算法对照**、**微调回归门禁**。
+<p align="center">
+  <a href="https://tian77-jq.github.io/A-Lang/">在线评测首页</a> ·
+  <a href="docs/QUICKSTART_CN.md">5 分钟上手</a> ·
+  <a href="docs/PRODUCT_BRIEF_CN.md">产品说明</a> ·
+  <a href="https://github.com/tian77-jq/A-Lang/issues">问题反馈</a>
+</p>
 
----
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.19.10-blue" alt="version">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
+  <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.10-success" alt="release"></a>
+</p>
 
-## 三句话：这是给谁的、解决什么、拿到什么
+**一句话**：`pip install alang-dsl`，把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
+知识库调参 + 可观测性体检」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟**。
 
-1. **给谁**：已经把问答 / Agent 跑起来，却说不清"换模型、改提示词之后到底好了多少"的人——
-   做毕设、大创、课设的学生，和要交付的小团队。
-2. **什么问题**：没有同一套题、同一套判据、能进 CI 的结论。于是"感觉好多了"当成结论，
-   改完不知道有没有退步，排行榜还能被一个自信编造的答案骗到第一。
-3. **拿到什么**：`pip install alang-dsl`，把任意 Agent 包成 ALP 服务，一条命令跑同一套题，
-   出**分数 + 95% 区间 + JUnit + 两次运行的回归对比**；口径不够硬时它**拒绝给"质量"结论**
-   （只数引用条数封顶 88，只看结构封顶 72，没有断言封顶 55），而不是给你一个好看的分。
+**English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
+observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
+
+### 30 秒跑通（离线、无需 API Key）
+
+```bash
+pip install alang-dsl==0.19.10
+alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
+alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
+alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
+alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
+```
+
+每条命令都输出 Markdown + JSON（可接 CI），报告结构统一为「先结论、再证据、再建议」。
+
+### 和常见工具的区别（定位差异，不是优劣）
+
+| 你可能已经用过 | 它擅长的 | A-Lang 多走的一步 |
+|---|---|---|
+| Ragas / DeepEval | RAG / LLM 指标计算 | 指标之上做断言强度审计（L0–L5）、压测与故障注入、输出优化建议 |
+| OpenAI Evals / 自写脚本 | 跑数据集、算通过率 | Python 内嵌 DSL、金标/逐题断言、回归 diff、JUnit 与 CI 门禁 |
+| LangSmith / 托管平台 | 线上观测与协作 | 纯标准库本地可跑、零依赖、trace 可离线体检，不绑平台 |
+| AgentBench / 论文基准 | 统一榜单与模型对比 | 面向「你自己的 Agent」：架构评审、知识库调参、真实踩坑库 |
 
 > **接口自 0.19.9 起冻结**（[`docs/API_FREEZE_v1.md`](docs/API_FREEZE_v1.md)）：198 个公开导出、
 > 21 个核心签名、17 个 CLI 子命令有机器门禁 [`tests/smoke_v32.py`](tests/smoke_v32.py)，
@@ -50,13 +70,15 @@
 > MIT 开源；默认接入 DeepSeek-V4-Pro，也支持本地微调小模型与离线启发式。
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-0.19.9-blue" alt="version">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
-  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
-  <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.9-success" alt="release"></a>
-</p>
+> ### 🧪 A-Lang Bench · 智能体评测首页
+>
+> **把「看起来答对了」，做成证据站得住。** 6 套公开判据 / 44 条可机检用例 / 32 个被测（30 只合成体 + 2 个真实接线）/ 192 组运行 / 1408 次判定——分数之外，直接看见它分不分得开、错在哪。
+>
+> <a href="https://tian77-jq.github.io/A-Lang/"><img src="docs/assets/bench-preview.png" alt="A-Lang Bench 评测首页预览" width="720"></a>
+>
+> **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据来自公开快照，可在线核对。
+>
+> 🔬 30 只合成体 × **10 套口径**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"；并补齐**逐题断言**（抓时效与答非所问）、**三种相似度算法对照**、**微调回归门禁**。
 
 ---
 
@@ -561,15 +583,15 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 # 方式一：PyPI（推荐）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 
-# 方式一·锁版：钉在接口冻结的那一版
-pip install alang-dsl==0.19.9
+# 方式一·锁版：钉在最新稳定版
+pip install alang-dsl==0.19.10
 
 # 方式二：先从 PyPI 取源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
-pip download --no-deps --no-binary :all: alang-dsl==0.19.9 -d wheelhouse
-pip install wheelhouse/alang_dsl-0.19.9.tar.gz
+pip download --no-deps --no-binary :all: alang-dsl==0.19.10 -d wheelhouse
+pip install wheelhouse/alang_dsl-0.19.10.tar.gz
 
-# 方式三：从本仓库自己构建当前版本（0.19.9 就是这样产出的）
-python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.9-py3-none-any.whl
+# 方式三：从本仓库自己构建当前版本（0.19.10 就是这样产出的）
+python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.10-py3-none-any.whl
 
 # 注：v0.18.4 及更早的 GitHub Release 挂过成品附件；v0.19.9 起改由 GitHub Actions 发到 PyPI，release 不挂附件
 
