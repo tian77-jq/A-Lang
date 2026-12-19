@@ -35,7 +35,9 @@ python -m alang pipeline --agent mock --require-level L4
 - [x] 微信公众号首发文章已发布：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`（2026-12-19 13:51）。
 - [ ] B 站动态 / 专栏二次曝光：B 站动态提示账号等级不足，暂无法发送；视频已正常发布。
 - [~] 微信公众号第二篇文章：`《别再给智能体只打一个分数：用 30 个「坏 Agent」测出评测盲区》` 已排版、配好封面并保存草稿，已进入发表流程，当前停在管理员微信扫码验证（内容见 `docs/WECHAT_ARTICLE_2_wechat.html`）。
-- [ ] 知乎 / 掘金 / CSDN / V2EX / Linux.do / 小红书分发。
+- [~] 知乎 / 掘金 / 小红书：已生成平台专稿与 6 张 3:4 图文配图（`docs/platform_drafts/`）；已检查本机 Chrome，三平台均处于未登录状态（需手机号验证码或扫码），未执行发布。
+- [~] 量子位投稿：已按官网公开投稿邮箱 `ai@qbitai.com` 写好投稿邮件草稿 `docs/platform_drafts/qbitai_pitch.md`；本机 QQ 邮箱未登录，尚未发送。
+- [ ] 其他渠道：CSDN / V2EX / Linux.do / B 站专栏。
 - [ ] PyPI 0.19.10 发布：GitHub Actions `pypa/gh-action-pypi-publish` 报 `invalid-publisher`，需在 PyPI 项目 Settings → Publishing 添加 Trusted Publisher（owner `tian77-jq`、repo `A-Lang`、workflow `publish.yml`、environment `pypi`），或使用 PyPI API token 上传。
 
 ## 2. 短文案（可直接复制）
@@ -132,6 +134,18 @@ python -m alang pipeline --agent mock --require-level L4
 - 一条命令：`alang observe --demo`
 - 一句行动：官网 / GitHub 自取（评论置顶）
 标签：`#AI智能体 #大模型评测 #开源项目 #Python #程序员 #AI工具`
+
+### 2.8 平台成稿文件（已落盘）
+
+| 平台 | 成稿文件 | 说明 |
+|---|---|---|
+| 掘金 | `docs/platform_drafts/juejin_article.md` | 技术实践长文：30 个坏 Agent、L0–L5 断言阶梯、四件套命令与边界 |
+| 知乎 | `docs/platform_drafts/zhihu_article.md` | 问题导向长文：为什么很多 Agent 评测的 100 分没有意义 |
+| 小红书 | `docs/platform_drafts/xiaohongshu_note.md` | 笔记正文、标题、标签、6 页配图脚本 |
+| 小红书配图 | `docs/platform_drafts/xiaohongshu/01_cover.png` … `06_cta.png` | 1080×1440，3:4，由 `docs/platform_drafts/make_xiaohongshu_cards.py` 生成 |
+| 量子位 | `docs/platform_drafts/qbitai_pitch.md` | 投稿邮件草稿，收件人 `ai@qbitai.com` |
+
+> 登录检查（2026-12-19）：本机 Chrome 中掘金、知乎、小红书均未登录，B 站会话也已失效；无法无人值守自动发布。补齐登录后可直接使用上述成稿发布。量子位邮件可在登录邮箱后发送，发送前需补联系方式。
 
 ## 3. 发布节奏建议
 
