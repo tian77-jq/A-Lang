@@ -35,9 +35,12 @@ python -m alang pipeline --agent mock --require-level L4
 - [x] 微信公众号首发文章已发布：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`（2026-12-19 13:51）。
 - [ ] B 站动态 / 专栏二次曝光：B 站动态提示账号等级不足，暂无法发送；视频已正常发布。
 - [~] 微信公众号第二篇文章：`《别再给智能体只打一个分数：用 30 个「坏 Agent」测出评测盲区》` 已排版、配好封面并保存草稿，已进入发表流程，当前停在管理员微信扫码验证（内容见 `docs/WECHAT_ARTICLE_2_wechat.html`）。
-- [~] 知乎 / 掘金 / 小红书：已生成平台专稿与 6 张 3:4 图文配图（`docs/platform_drafts/`）；已检查本机 Chrome，三平台均处于未登录状态（需手机号验证码或扫码），未执行发布。
-- [~] 量子位投稿：已按官网公开投稿邮箱 `ai@qbitai.com` 写好投稿邮件草稿 `docs/platform_drafts/qbitai_pitch.md`；本机 QQ 邮箱未登录，尚未发送。
-- [ ] 其他渠道：CSDN / V2EX / Linux.do / B 站专栏。
+- [x] 知乎文章已发布：`《为什么很多 Agent 评测的 100 分，其实没有意义？》`，2026-12-19，https://zhuanlan.zhihu.com/p/2117758109557040581
+- [x] 小红书图文笔记已发布：`《智能体评测的 100 分，可能是假的？》`，6 张 3:4 配图已上传，2026-12-19，https://www.xiaohongshu.com/explore/6b269f06000000000f02aa5b?xsec_token=YBs6hQX1xlyua6SCpdMNlL-n20XaHB93CqKEsWcekaVZU=&xsec_source=pc_creatormng
+- [x] 量子位投稿邮件已发送：收件人 `ai@qbitai.com`，本机 QQ 邮箱确认“邮件已发送”；正文末尾联系方式填写为发件 QQ 邮箱。
+- [~] 掘金：账号已登录，但提示“需要绑定手机号后才可在社区内发布内容”；已停在绑定手机弹窗，待绑定手机后发布 `docs/platform_drafts/juejin_article.md`。
+- [~] CSDN：Chrome 标签页仍停在登录页，待登录后发布。
+- [ ] V2EX / Linux.do：当前系统直连（FlClash 已关闭）访问超时，待网络可达时再发。
 - [ ] PyPI 0.19.10 发布：GitHub Actions `pypa/gh-action-pypi-publish` 报 `invalid-publisher`，需在 PyPI 项目 Settings → Publishing 添加 Trusted Publisher（owner `tian77-jq`、repo `A-Lang`、workflow `publish.yml`、environment `pypi`），或使用 PyPI API token 上传。
 
 ## 2. 短文案（可直接复制）
@@ -145,7 +148,7 @@ python -m alang pipeline --agent mock --require-level L4
 | 小红书配图 | `docs/platform_drafts/xiaohongshu/01_cover.png` … `06_cta.png` | 1080×1440，3:4，由 `docs/platform_drafts/make_xiaohongshu_cards.py` 生成 |
 | 量子位 | `docs/platform_drafts/qbitai_pitch.md` | 投稿邮件草稿，收件人 `ai@qbitai.com` |
 
-> 登录检查（2026-12-19）：本机 Chrome 中掘金、知乎、小红书均未登录，B 站会话也已失效；无法无人值守自动发布。补齐登录后可直接使用上述成稿发布。量子位邮件可在登录邮箱后发送，发送前需补联系方式。
+> 登录检查（2026-12-19 更新）：本机 Chrome 中知乎、小红书、QQ 邮箱已登录；已据此发布知乎、小红书并发送量子位投稿邮件。掘金账号已登录但需先绑定手机号才能发布；CSDN 仍停在登录页；V2EX / Linux.do 当前直连超时。
 
 ## 3. 发布节奏建议
 
