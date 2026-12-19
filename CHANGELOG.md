@@ -3,9 +3,9 @@
 本文件按版本倒序记录 `alang-dsl` 的对外变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
-> **状态说明（2026-12-19）**：**0.19.10 已创建 GitHub Release `v0.19.10`**（附 wheel + sdist）；
-> PyPI 上传待完成（仓库的 trusted publisher 尚未配置，可运行 `publish_01910.ps1` 用 API token 上传，
-> 或先在 PyPI 配置 trusted publisher 后重跑失败的 publish workflow）。上传后即可 `pip install alang-dsl==0.19.10`。
+> **状态说明（2026-12-19）**：**0.19.10 已创建 GitHub Release `v0.19.10`**（附 wheel + sdist）。
+> PyPI 上传已暂缓（当前 PyPI 仍为 0.19.9）；请先从 GitHub Release 安装 0.19.10：
+> `pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl`
 > 0.19.0 ~ 0.19.8 只在本仓库内部迭代，未单独发包；接口自 0.19.9 起冻结（见 `docs/API_FREEZE_v1.md`），
 > 0.19.10 只做增量能力与修复，不删既有导出。每版完整发布说明见 `docs/RELEASE_NOTES_v0.19.0.md` ~ `v0.19.10.md`。
 
@@ -178,6 +178,11 @@
   `register` 再 `run`；**F3** `alp spec` 在规范真缺失时退出码 1（规范本身自 0.19.9 起随 wheel 发布，
   新建 wheel 实测含 `alang/specs/{ALP,AER}_SPEC.md`）。新增 `tests/smoke_v37.py` 钉死三条，
   并覆盖 `ladder._recompute` 改受限 AST 求值后的数值等价与防注入。
+- `tools/wechat_export.py` 表格解析加固：支持行内代码中的 `|`（如 `` `a|b` ``）与
+  转义竖线 `\|`，不再误切列；`tests/smoke_v42.py` 增加回归断言。
+- `virtual_env().qr()` 未安装可选依赖 `qrcode` 时改为返回纯文本占位文件的真实路径
+  （说明写入 `env.qr_note`），不再把提示语拼进路径导致 `Path(env.qr())` 打不开；
+  `tests/smoke_v03.py` 同时覆盖 PNG 与文本降级两条路径。
 - 代码质量自检一度回落到 `alang` 73.65(C) / `tools` 60.00(D)（默认 `python -m alang quality`
   只有 54.35 D）：`_chk_citation_supports` 分支 19>18、`alang/verify/` 1 error + 8 warning、
   `tools/` 2 error + 36 warning。本轮按语义重构清零：`_chk_citation_supports` 拆 `_supports_params`；

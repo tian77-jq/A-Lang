@@ -15,8 +15,9 @@
   <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.10-success" alt="release"></a>
 </p>
 
-**一句话**：`pip install alang-dsl`，把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
+**一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
 知识库调参 + 可观测性体检」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟**。
+安装入口见下方 Quick start：当前 **0.19.10 从 GitHub Release 的 wheel 安装**（PyPI 仍为 0.19.9，0.19.10 暂缓上传）。
 
 **English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
 observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
@@ -24,7 +25,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 ### 30 秒跑通（离线、无需 API Key）
 
 ```bash
-pip install alang-dsl==0.19.10                           # 或装 GitHub Release 附件（见 Quick start）
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
 alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
@@ -580,23 +581,20 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ## 📦 Quick start
 
 ```bash
-# 方式一：PyPI（推荐）
-pip install alang-dsl    # distribution name on PyPI; import it as `alang`
-
-# 方式一·备用：直接从 GitHub Release 附件安装（PyPI 同步前可用）
+# 方式一：从 GitHub Release 安装当前版 0.19.10（暂未上传 PyPI）
 pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
 
-# 方式一·锁版：钉在最新稳定版
-pip install alang-dsl==0.19.10
+# 方式一·备用：PyPI（目前是 0.19.9；0.19.10 同步后再改以版本号安装）
+pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 
-# 方式二：先从 PyPI 取源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
-pip download --no-deps --no-binary :all: alang-dsl==0.19.10 -d wheelhouse
-pip install wheelhouse/alang_dsl-0.19.10.tar.gz
+# 方式二：取 0.19.10 源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
+# 从 GitHub Release 下载 alang_dsl-0.19.10.tar.gz 后：
+pip install alang_dsl-0.19.10.tar.gz
 
 # 方式三：从本仓库自己构建当前版本（0.19.10 就是这样产出的）
 python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.10-py3-none-any.whl
 
-# 注：v0.18.4 及更早的 GitHub Release 挂过成品附件；v0.19.9 起改由 GitHub Actions 发到 PyPI，release 不挂附件
+# 注：v0.19.10 的 GitHub Release 附 wheel + sdist；v0.19.9 只发布到 PyPI，release 不挂附件
 
 # 一条命令跑完全流程（离线可跑，出 Markdown + JSON 报告）
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline

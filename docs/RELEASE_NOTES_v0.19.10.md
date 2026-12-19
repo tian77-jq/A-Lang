@@ -57,7 +57,8 @@
 ## 升级方式
 
 ```bash
-pip install -U alang-dsl==0.19.10
+# PyPI 目前为 0.19.9；0.19.10 请从 GitHub Release 安装
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
 alang observe --demo
 alang review --preset fin_multiagent --md review.md
 alang tune --k 3 --md tune.md --json tune.json

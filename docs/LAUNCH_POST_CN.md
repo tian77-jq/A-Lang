@@ -20,12 +20,13 @@
 而是一条从**评测 → 诊断 → 建议 → 回归门禁**的完整链路。
 
 这就是我开源 **A-Lang（`alang-dsl`）** 的原因：一个 Python 内嵌 DSL（不需要编译器、不学新语法），
-核心零第三方依赖，离线就能跑。0.19.10 刚刚发布到 PyPI。
+核心零第三方依赖，离线就能跑。0.19.10 已在 GitHub Release 发布（附 wheel + sdist；PyPI 暂缓同步，当前仍是 0.19.9）。
 
 #### 30 秒先看它能做什么
 
 ```bash
-pip install alang-dsl==0.19.10
+# 0.19.10 请从 GitHub Release 安装：
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
 
 # 1) trace 可观测性体检：慢在哪、错在哪、钱花在哪，然后给 P0/P1/P2 建议
 alang observe --demo

@@ -78,6 +78,7 @@ class DeployEnv:
         self.manifest: dict[str, Any] = {}
         self._server: ThreadingHTTPServer | None = None
         self._base_url: str | None = None
+        self.qr_note = ""
 
     def __enter__(self) -> "DeployEnv":
         self.deploy()
@@ -148,7 +149,7 @@ class DeployEnv:
         return self._base_url
 
     def qr(self, path: str | Path | None = None) -> str:
-        """生成接入二维码，指向已 serve 的本地地址；未 serve 则落部署清单文本。"""
+        """生成接入二维码文件的路径；未安装 qrcode 时落文本占位并设置 qr_note。"""
         if self._base_url:
             payload = self._base_url
         else:
@@ -157,6 +158,7 @@ class DeployEnv:
                 "agent": self.agent.name, "version": self.agent.version,
                 "profile": self.profile,
             }, ensure_ascii=False)
+        self.qr_note = ""
         try:
             import qrcode  # type: ignore
             img = qrcode.make(payload)
@@ -166,7 +168,8 @@ class DeployEnv:
         except ImportError:
             p = Path(path) if path else self.out_dir / "deploy.qr.txt"
             p.write_text(payload + "\n", encoding="utf-8")
-            return "%s（未安装 qrcode 库，仅输出扫码内容文本，非可扫描二维码）" % p
+            self.qr_note = "未安装 qrcode 库，仅输出扫码内容文本，非可扫描二维码"
+            return str(p)
 
     def summary(self) -> dict[str, Any]:
         return {"deploy_id": self.deploy_id, "agent": self.agent.name,

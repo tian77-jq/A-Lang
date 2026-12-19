@@ -23,13 +23,22 @@ def test_qr_png():
     agent = mock_agent()
     env = virtual_env(agent, "prod-like")
     base = env.serve()
-    png = env.qr()
-    assert str(png).endswith(".png"), png
-    data = Path(png).read_bytes()
-    assert data[:8] == b"\x89PNG\r\n\x1a\n", "非 PNG 文件"
-    assert len(data) > 100, "PNG 过小"
+    qr = env.qr()
+    if qr.endswith(".png"):
+        data = Path(qr).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", "非 PNG 文件"
+        assert len(data) > 100, "PNG 过小"
+        assert env.qr_note == "", env.qr_note
+        detail = "有效 PNG（%d bytes）" % len(data)
+    else:
+        # qrcode 是本仓库的可选依赖；未安装时应优雅降级为可读文本占位，不伪装成 PNG
+        assert qr.endswith(".qr.txt"), qr
+        text = Path(qr).read_text(encoding="utf-8")
+        assert base in text, text
+        assert "未安装 qrcode" in env.qr_note, env.qr_note
+        detail = "文本占位（qrcode 未安装）"
     env.stop()
-    print("[PASS] qr_png: 有效 PNG（%d bytes），内容指向 %s" % (len(data), base))
+    print("[PASS] qr_png: %s，内容指向 %s" % (detail, base))
 
 
 def test_ratelimit():

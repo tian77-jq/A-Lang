@@ -25,6 +25,11 @@ deploy.png
 out/
 runs/
 state/
+/reports/
+
+# ---- 本地评测运行产物（旧快照 / 动物日志；需要留档时手工复制到 docs/assets）----
+alang-agent-zoo/runtime/logs/
+alang-agent-zoo/reports/zoo_before_*/
 
 # ---- 密钥与本地配置（key 绝不入库）----
 .env
