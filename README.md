@@ -1,9 +1,12 @@
-# 🚀 A-Lang — 把智能体评测做成「可执行的优化建议」
+# A-Lang — 别再给智能体只打一个分数
+
+**从「打分器」到「修改器」**：把评测、压测、诊断、架构评审与知识库调参接成一条链，让评测交付物从一个分数变成一份可执行的修改方案。
 
 <p align="center">
-  <a href="https://tian77-jq.github.io/A-Lang/">在线评测首页</a> ·
-  <a href="docs/QUICKSTART_CN.md">5 分钟上手</a> ·
-  <a href="docs/PRODUCT_BRIEF_CN.md">产品说明</a> ·
+  <a href="https://tian77-jq.github.io/A-Lang/">产品官网</a> ·
+  <a href="https://www.bilibili.com/video/BV1QPULzvEVW">3 分钟视频</a> ·
+  <a href="https://tian77-jq.github.io/A-Lang/bench/">Bench 评测页</a> ·
+  <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md">5 分钟上手</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/issues">问题反馈</a>
 </p>
 
@@ -13,14 +16,26 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
   <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.10-success" alt="release"></a>
+  <a href="https://pypi.org/project/alang-dsl/"><img src="https://img.shields.io/pypi/v/alang-dsl?label=pypi" alt="pypi"></a>
 </p>
 
 **一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
 知识库调参 + 可观测性体检」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟**。
-安装入口见下方 Quick start：当前 **0.19.10 从 GitHub Release 的 wheel 安装**（PyPI 仍为 0.19.9，0.19.10 暂缓上传）。
 
 **English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
 observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
+
+> **安装说明**：当前 **0.19.10 从 GitHub Release 的 wheel 安装**；PyPI 上的 `alang-dsl` 最新为 **0.19.9**（发布流水线待修复，修复后同步）。
+
+**为什么是 A-Lang**
+
+- **断言阶梯 L0–L5**：先问结论需要哪一级，再问断言够不够那一级；`alang verify` 约 5 秒离线审计，`pipeline --require-level L4` 可直接做 CI 门禁。
+- **判据先要被判**：Agent Zoo 30 个体 × 10 套判据强度；`citation_supports` 让「引用张冠李戴」从 100% 掉到 0%，而诚实样本保持 100%。
+- **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
+
+<p align="center">
+  <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>
+</p>
 
 ### 30 秒跑通（离线、无需 API Key）
 
@@ -71,13 +86,13 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 > MIT 开源；默认接入 DeepSeek-V4-Pro，也支持本地微调小模型与离线启发式。
 > 看到能力全貌 👉 [中文宣传册](docs/PRODUCT_BRIEF_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md)
 
-> ### 🧪 A-Lang Bench · 智能体评测首页
+> ### 🧪 A-Lang Bench · 独立评测页
 >
 > **把「看起来答对了」，做成证据站得住。** 6 套公开判据 / 44 条可机检用例 / 32 个被测（30 只合成体 + 2 个真实接线）/ 192 组运行 / 1408 次判定——分数之外，直接看见它分不分得开、错在哪。
 >
-> <a href="https://tian77-jq.github.io/A-Lang/"><img src="docs/assets/bench-preview.png" alt="A-Lang Bench 评测首页预览" width="720"></a>
+> <a href="https://tian77-jq.github.io/A-Lang/bench/"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/bench-preview.png" alt="A-Lang Bench 评测页预览" width="720"></a>
 >
-> **[👉 打开在线评测首页](https://tian77-jq.github.io/A-Lang/)** · 数据来自公开快照，可在线核对。
+> **[👉 打开 Bench 评测页](https://tian77-jq.github.io/A-Lang/bench/)** · 数据来自公开快照，可在线核对。
 >
 > 🔬 30 只合成体 × **10 套口径**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"；并补齐**逐题断言**（抓时效与答非所问）、**三种相似度算法对照**、**微调回归门禁**。
 

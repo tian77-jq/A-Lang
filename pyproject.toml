@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "alang-dsl"
 version = "0.19.10"
-description = "A-Lang: a Python-embedded internal DSL unifying agent registration, evaluation, fault-injection stress testing, and diagnosis."
+description = "A-Lang: a zero-dependency Python DSL that turns agent evaluation into prioritized, executable fixes — L0–L5 assertion ladder, stress testing, trace diagnosis, architecture review and retrieval tuning."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -34,6 +34,11 @@ keywords = [
     "knowledge-graph",
     "natural-language",
     "framework-comparison",
+    "agent-evaluation",
+    "llm-evaluation",
+    "observability",
+    "assertion-ladder",
+    "citation-verification",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -58,6 +63,8 @@ Documentation = "https://github.com/tian77-jq/A-Lang/blob/main/docs/FIRST_USER.m
 Repository = "https://github.com/tian77-jq/A-Lang"
 Issues = "https://github.com/tian77-jq/A-Lang/issues"
 Changelog = "https://github.com/tian77-jq/A-Lang/releases"
+Video = "https://www.bilibili.com/video/BV1QPULzvEVW"
+Bench = "https://tian77-jq.github.io/A-Lang/bench/"
 
 # 安装后可用的命令（pip 会生成对应可执行脚本）
 [project.scripts]

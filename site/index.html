@@ -1,281 +1,979 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-lang="zh">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A-Lang 是一门寄生在 Python 上的内嵌 DSL，把智能体当成一个 Python「值」来写、来测、来压、来诊断。零依赖、98.7% 意图识别准确率、MIT 开源。">
-  <meta name="keywords" content="A-Lang, 智能体评测, 压力测试, 混沌工程, 排行榜, ALP 协议, 意图识别, Python DSL, 开源">
-  <title>A-Lang — 把智能体当 Python 值来写、测、压、诊断</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>A-Lang — 智能体评测的下一层｜从「打分器」到「修改器」</title>
+  <meta name="description" content="A-Lang（alang-dsl）是一套零第三方依赖的 Python 内嵌 DSL：把智能体评测、压测、诊断、架构评审和知识库调参接成一条链，把评测交付物从一个分数变成一份可执行的修改方案。">
+  <meta name="keywords" content="A-Lang, alang-dsl, 智能体评测, AI Agent, 大模型评测, LLM evaluation, agent evaluation, 断言阶梯, Agent Zoo, Python DSL, 开源">
+  <meta name="author" content="Tiandesheng (田德盛)">
+  <meta name="theme-color" content="#05070d">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="A-Lang — 别再给智能体只打一个分数">
+  <meta property="og:description" content="从「打分器」到「修改器」：一个零依赖的开源智能体评测框架。">
+  <meta property="og:url" content="https://tian77-jq.github.io/A-Lang/">
+  <meta property="og:image" content="https://tian77-jq.github.io/A-Lang/assets/og-card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="A-Lang — Stop grading agents. Start fixing them.">
+  <meta name="twitter:description" content="A zero-dependency Python DSL that turns agent evaluation into an executable fix plan.">
+  <meta name="twitter:image" content="https://tian77-jq.github.io/A-Lang/assets/og-card.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235ee7ff'/%3E%3Cpath d='M18 47 30 16h5l12 31h-8l-2.2-6H27.6L25.5 47H18Zm11-13h6.4L32.3 25 29 34Z' fill='%2305080f'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+  <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <style>
+    /* ============ Design tokens ============ */
+    :root {
+      color-scheme: dark;
+      --bg: #05070d;
+      --bg-2: #080c17;
+      --bg-3: #0b1120;
+      --surface: rgba(255, 255, 255, .048);
+      --surface-strong: rgba(17, 26, 48, .72);
+      --line: rgba(255, 255, 255, .105);
+      --line-strong: rgba(255, 255, 255, .18);
+      --text: #f4f7ff;
+      --muted: #95a1bb;
+      --muted-2: #6f7c98;
+      --cyan: #62e8ff;
+      --cyan-2: #2bb7ff;
+      --lime: #c4ff7a;
+      --amber: #ffc56e;
+      --violet: #9b8cff;
+      --danger: #ff7a90;
+      --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --display: "Space Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max: 1180px;
+      --radius: 26px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      pointer-events: none;
+      opacity: .22;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+    img, svg { display: block; max-width: 100%; }
+    ::selection { background: rgba(98, 232, 255, .28); color: #fff; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+
+    .container { width: min(var(--max), calc(100% - 48px)); margin: 0 auto; }
+    .mono { font-family: var(--mono); }
+    .grad-text {
+      background: linear-gradient(105deg, #ffffff 0%, #b6f3ff 32%, #6be8ff 58%, #c4ff7a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .accent-line { color: var(--cyan); }
+
+    /* Language switch: Chinese is default, English is one click away */
+    .lang-en { display: none !important; }
+    html[data-lang="en"] .lang-zh { display: none !important; }
+    html[data-lang="en"] .lang-en { display: inline !important; }
+    html[data-lang="en"] .lang-en.lang-block { display: block !important; }
+
+    /* ============ Skip link ============ */
+    .skip-link {
+      position: fixed; top: 10px; left: 10px; z-index: 200;
+      padding: 10px 16px; border-radius: 10px;
+      background: var(--cyan); color: #041018; font-weight: 700;
+      transform: translateY(-160%); transition: transform .2s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    /* ============ Header ============ */
+    .site-header {
+      position: sticky; top: 0; z-index: 60;
+      padding: 16px 0;
+      background: rgba(5, 7, 13, .35);
+      border-bottom: 1px solid transparent;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: background .25s ease, border-color .25s ease, padding .25s ease;
+    }
+    .site-header.scrolled {
+      padding: 11px 0;
+      background: rgba(5, 7, 13, .84);
+      border-bottom-color: var(--line);
+    }
+    .nav-wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; flex-shrink: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--cyan) 0%, #7ef1c4 54%, var(--lime) 100%);
+      color: #041018; font-family: var(--display); font-size: 21px; font-weight: 700;
+      box-shadow: 0 0 32px rgba(98, 232, 255, .22);
+    }
+    .brand-name { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -.02em; }
+    .brand-tag { font-family: var(--mono); font-size: 10px; color: var(--muted-2); display: block; line-height: 1.2; letter-spacing: .12em; }
+    .nav-links { display: flex; align-items: center; gap: 27px; }
+    .nav-links a {
+      font-size: 14px; color: var(--muted); font-weight: 500;
+      transition: color .18s ease;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .lang-btn {
+      height: 38px; min-width: 46px; padding: 0 12px;
+      border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .035); cursor: pointer;
+      font-family: var(--mono); font-size: 12px; font-weight: 600;
+      transition: border-color .2s ease, background .2s ease;
+    }
+    .lang-btn:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, .07); }
+    .gh-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 38px; padding: 0 15px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(255, 255, 255, .045);
+      font-size: 13px; font-weight: 600; transition: all .2s ease;
+    }
+    .gh-btn:hover { border-color: rgba(98, 232, 255, .45); background: rgba(98, 232, 255, .08); }
+    .menu-btn {
+      display: none; height: 38px; width: 38px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(255,255,255,.045); cursor: pointer;
+      font-size: 18px; line-height: 1;
+    }
+
+    /* ============ Hero ============ */
+    .hero { position: relative; padding: 112px 0 76px; overflow: hidden; }
+    .hero::before {
+      content: ""; position: absolute; inset: -15% -10% auto -10%; height: 980px;
+      background:
+        radial-gradient(42% 48% at 12% 25%, rgba(60, 147, 255, .24), transparent 64%),
+        radial-gradient(34% 40% at 84% 28%, rgba(155, 140, 255, .19), transparent 68%),
+        radial-gradient(30% 34% at 63% 78%, rgba(196, 255, 122, .085), transparent 70%);
+      filter: blur(10px); pointer-events: none;
+    }
+    .hero::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: linear-gradient(rgba(255,255,255,.042) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.042) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.68), transparent 82%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.68), transparent 82%);
+    }
+    .hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: 64px; align-items: center; }
+    .hero-grid > * { min-width: 0; }
+    .eyebrow {
+      display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 100%;
+      padding: 7px 13px; border-radius: 999px;
+      border: 1px solid rgba(98, 232, 255, .22);
+      background: rgba(98, 232, 255, .065);
+      font-family: var(--mono); font-size: 11px; line-height: 1.5; letter-spacing: .09em; text-transform: uppercase;
+      color: #b9eefc;
+    }
+    .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 14px var(--lime); }
+    .hero h1 {
+      margin: 26px 0 24px;
+      font-family: var(--display); font-weight: 700;
+      font-size: clamp(3.2rem, 6.2vw, 6.2rem);
+      line-height: 1.03; letter-spacing: -.055em;
+    }
+    .hero h1 em { font-style: normal; background: linear-gradient(110deg, #83efff 2%, #d3ff9a 76%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero-lead { max-width: 620px; margin: 0; color: #aebbd4; font-size: 17px; line-height: 1.85; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; padding: 0 21px; border-radius: 999px;
+      font-size: 14px; font-weight: 700; border: 1px solid transparent; cursor: pointer;
+      transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { color: #031018; background: linear-gradient(110deg, var(--cyan) 0%, #8ef0c6 55%, var(--lime) 100%); box-shadow: 0 14px 40px rgba(70, 217, 247, .2); }
+    .btn-primary:hover { box-shadow: 0 18px 52px rgba(70, 217, 247, .34); }
+    .btn-ghost { color: var(--text); border-color: var(--line-strong); background: rgba(255,255,255,.035); }
+    .btn-ghost:hover { background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.28); }
+    .btn-outline-cyan { color: var(--cyan); border-color: rgba(98, 232, 255, .3); background: rgba(98, 232, 255, .055); }
+    .btn-outline-cyan:hover { background: rgba(98, 232, 255, .11); }
+    .hero-proof { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 28px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+    .hero-proof li { display: inline-flex; align-items: center; gap: 7px; }
+    .hero-proof .tick { color: var(--lime); font-weight: 700; }
+
+    .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 66px; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--line); overflow: hidden; position: relative; z-index: 1; }
+    .stat { padding: 22px 24px; background: rgba(7, 11, 22, .88); }
+    .stat strong { display: block; font-family: var(--display); font-size: 30px; line-height: 1.1; letter-spacing: -.04em; }
+    .stat span { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .stat em { display: block; font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--muted-2); letter-spacing: .04em; margin-top: 2px; }
+
+    /* Hero audit card */
+    .verdict-wrap { position: relative; perspective: 1300px; display: flex; flex-direction: column; }
+    .verdict {
+      position: relative; padding: 22px; border-radius: 28px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: linear-gradient(155deg, rgba(21, 33, 60, .92) 0%, rgba(8, 12, 24, .96) 56%, rgba(7, 10, 18, .98) 100%);
+      box-shadow: 0 40px 100px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.07);
+      transition: transform .18s ease-out, border-color .25s ease;
+      will-change: transform;
+    }
+    .verdict::before {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+      background: linear-gradient(135deg, rgba(98,232,255,.55), rgba(155,140,255,.12) 34%, transparent 60%, rgba(196,255,122,.20));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+    }
+    .verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .verdict-dots { display: flex; gap: 6px; }
+    .verdict-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #43506b; }
+    .verdict-dots i:first-child { background: #ff7f87; }
+    .verdict-dots i:nth-child(2) { background: #ffcc69; }
+    .verdict-dots i:nth-child(3) { background: #79e29e; }
+    .verdict-title { font-family: var(--mono); font-size: 10px; color: var(--muted-2); letter-spacing: .09em; }
+    .verdict-chip { border: 1px solid rgba(255, 197, 110, .28); color: var(--amber); background: rgba(255, 197, 110, .08); padding: 3px 9px; border-radius: 999px; font-family: var(--mono); font-size: 10px; }
+    .score-block { padding: 24px 2px 19px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
+    .score-big { font-family: var(--display); font-weight: 700; font-size: clamp(4rem, 7vw, 5.6rem); line-height: .88; letter-spacing: -.07em; color: var(--amber); }
+    .score-meta { padding-bottom: 4px; }
+    .score-meta b { display: block; font-size: 13px; font-weight: 600; color: #d7e1f7; }
+    .score-meta span { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted-2); margin-top: 4px; }
+    .score-caption { margin: 0 2px 16px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .ladder-mini { display: grid; gap: 8px; padding: 14px; border-radius: 17px; background: rgba(0,0,0,.22); border: 1px solid var(--line); }
+    .mini-row { display: grid; grid-template-columns: 32px 100px 1fr; gap: 10px; align-items: center; font-size: 11px; }
+    .mini-row .lv { font-family: var(--mono); font-size: 10px; color: var(--muted-2); }
+    .mini-row .nm { color: #cad5eb; }
+    .mini-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .mini-bar i { display: block; height: 100%; width: var(--vis, 50%); border-radius: inherit; background: linear-gradient(90deg, rgba(98,232,255,.44), rgba(196,255,122,.9)); }
+    .mini-row.l1 .nm { color: var(--amber); }
+    .mini-row.l1 .mini-bar i { background: linear-gradient(90deg, rgba(255,197,110,.34), var(--amber)); }
+    .verdict-foot { display: flex; align-items: flex-start; gap: 11px; margin-top: 16px; color: #d9e4f7; font-size: 12px; line-height: 1.6; }
+    .verdict-foot .signal { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: rgba(98,232,255,.12); color: var(--cyan); flex-shrink: 0; font-family: var(--mono); font-size: 12px; }
+    .float-note {
+      position: relative; margin: 14px 6px 0 auto; width: 260px;
+      padding: 14px 16px; border-radius: 16px;
+      background: rgba(8, 13, 25, .94); border: 1px solid rgba(98,232,255,.25);
+      box-shadow: 0 24px 60px rgba(0,0,0,.34); backdrop-filter: blur(14px);
+    }
+    .float-note small { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--cyan); text-transform: uppercase; }
+    .float-note b { display: block; margin-top: 5px; font-size: 12px; line-height: 1.5; color: #e6efff; }
+    .float-note span { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); }
+
+    /* ============ Shared section ============ */
+    .section { position: relative; padding: 118px 0; }
+    .section-alt { background: linear-gradient(180deg, rgba(255,255,255,.015), rgba(255,255,255,.035) 48%, rgba(255,255,255,.015)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .section-head { max-width: 810px; margin-bottom: 54px; }
+    .kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 16px; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--cyan); text-transform: uppercase; }
+    .kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; opacity: .65; }
+    .section h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 4.2rem); line-height: 1.13; letter-spacing: -.05em; }
+    .section h2 em { font-style: normal; color: var(--cyan); }
+    .section-sub { max-width: 720px; margin: 20px 0 0; color: var(--muted); font-size: 16px; line-height: 1.86; }
+    .en-sub { display: block; margin-top: 14px; max-width: 760px; color: var(--muted-2); font-family: var(--mono); font-size: 11px; line-height: 1.75; letter-spacing: .015em; }
+
+    /* ============ The shift: grader -> fixer ============ */
+    .shift { display: grid; grid-template-columns: 1fr 82px 1fr; align-items: stretch; gap: 0; margin-top: 12px; }
+    .shift-card { padding: 30px; border-radius: var(--radius); border: 1px solid var(--line); background: rgba(255,255,255,.032); }
+    .shift-card.grader { position: relative; overflow: hidden; }
+    .shift-card.grader::after { content: ""; position: absolute; right: -80px; top: -80px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.06), transparent 68%); }
+    .shift-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--muted-2); text-transform: uppercase; }
+    .shift-label .tag { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); color: var(--muted); }
+    .grader-num { margin: 24px 0 6px; font-family: var(--display); font-weight: 700; font-size: clamp(4rem, 7vw, 6rem); line-height: 1; letter-spacing: -.07em; color: #d8e0f0; }
+    .grader-num small { font-size: 18px; color: var(--muted-2); font-weight: 500; letter-spacing: -.02em; }
+    .grader-rows { display: grid; gap: 9px; margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
+    .grader-rows div { display: flex; justify-content: space-between; gap: 10px; }
+    .grader-rows em { color: #cbd6eb; font-style: normal; }
+    .grader-rows .dead { color: var(--muted-2); }
+    .shift-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--cyan); }
+    .shift-arrow .line { width: 1px; height: 52px; background: linear-gradient(transparent, rgba(98,232,255,.45)); }
+    .shift-arrow .arrow { font-family: var(--display); font-size: 30px; line-height: 1; }
+    .shift-arrow .arrow-text { writing-mode: vertical-rl; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; color: var(--muted-2); text-transform: uppercase; }
+    .shift-card.fixer { border-color: rgba(98,232,255,.22); background: linear-gradient(145deg, rgba(98,232,255,.075), rgba(255,255,255,.028) 52%); }
+    .fix-list { display: grid; gap: 10px; margin: 22px 0 0; }
+    .fix-item { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(3,7,14,.28); }
+    .fix-item .p { display: inline-grid; place-items: center; height: 24px; border-radius: 8px; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+    .p.p0 { color: #1a0b0d; background: var(--danger); }
+    .p.p1 { color: #2a1b00; background: var(--amber); }
+    .p.p2 { color: #102207; background: var(--lime); }
+    .fix-item b { display: block; color: #e6efff; font-size: 13px; font-weight: 600; line-height: 1.55; }
+    .fix-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .fix-foot { margin-top: 17px; color: var(--cyan); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
+
+    .pain-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
+    .pain-card { padding: 25px 24px 24px; border-radius: 21px; border: 1px solid var(--line); background: rgba(255,255,255,.026); }
+    .pain-card .n { font-family: var(--mono); font-size: 10px; color: var(--cyan); letter-spacing: .1em; }
+    .pain-card h3 { margin: 12px 0 8px; font-size: 18px; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; }
+    .pain-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+
+    /* ============ Ladder ============ */
+    .ladder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+    .rung {
+      --c: 120, 138, 170;
+      position: relative; display: flex; flex-direction: column; min-height: 236px;
+      padding: 20px 17px 18px; border-radius: 19px;
+      border: 1px solid rgba(var(--c), .22);
+      background: linear-gradient(155deg, rgba(var(--c), .10), rgba(255,255,255,.018) 56%);
+      transition: transform .25s ease, border-color .25s ease, background .25s ease;
+      overflow: hidden;
+    }
+    .rung::before { content: ""; position: absolute; left: 17px; right: 17px; top: 0; height: 2px; background: linear-gradient(90deg, transparent, rgb(var(--c)), transparent); opacity: .75; }
+    .rung:hover { transform: translateY(-6px); border-color: rgba(var(--c), .65); background: linear-gradient(155deg, rgba(var(--c), .16), rgba(255,255,255,.026) 62%); }
+    .rung .level { font-family: var(--display); font-weight: 700; font-size: 38px; line-height: 1; letter-spacing: -.05em; color: rgb(var(--c)); }
+    .rung .name { margin-top: 10px; font-family: var(--display); font-size: 15px; line-height: 1.25; font-weight: 600; color: #edf3ff; letter-spacing: -.01em; }
+    .rung .zd { margin-top: 8px; font-size: 12px; color: #c7d4ec; line-height: 1.55; }
+    .rung .desc { margin-top: auto; padding-top: 17px; font-size: 11px; color: var(--muted); line-height: 1.65; }
+    .rung .num { position: absolute; right: 13px; top: 12px; font-family: var(--mono); font-size: 9px; color: rgba(var(--c), .55); }
+    .ladder-note { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; margin-top: 24px; }
+    .note-box { padding: 26px 28px; border-radius: 21px; border: 1px solid var(--line); background: rgba(255,255,255,.026); }
+    .note-box.quote { position: relative; }
+    .note-box.quote::before { content: "“"; position: absolute; top: 10px; right: 24px; font-family: Georgia, serif; font-size: 90px; line-height: 1; color: rgba(98,232,255,.10); }
+    .note-box .mini-title { font-family: var(--mono); font-size: 10px; color: var(--cyan); letter-spacing: .09em; text-transform: uppercase; }
+    .note-box p { margin: 10px 0 0; color: #d9e5fa; font-size: 20px; line-height: 1.55; font-weight: 600; letter-spacing: -.02em; }
+    .note-box .hint { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .hint span { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .note-box ul { list-style: none; padding: 0; margin: 13px 0 0; display: grid; gap: 9px; color: var(--muted); font-size: 13px; }
+    .note-box li { display: grid; grid-template-columns: 18px 1fr; gap: 9px; align-items: start; }
+    .note-box li::before { content: "→"; color: var(--lime); font-family: var(--mono); }
+
+    /* ============ Toolkit ============ */
+    .tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .tool-card {
+      --c: 98, 232, 255;
+      position: relative; padding: 29px 29px 26px; border-radius: 25px;
+      border: 1px solid rgba(255,255,255,.105);
+      background: linear-gradient(152deg, rgba(255,255,255,.055), rgba(255,255,255,.016) 62%);
+      overflow: hidden; transition: transform .25s ease, border-color .25s ease;
+    }
+    .tool-card::before { content: ""; position: absolute; left: -10%; top: -60%; width: 60%; height: 110%; background: radial-gradient(ellipse, rgba(var(--c), .14), transparent 68%); pointer-events: none; opacity: .75; }
+    .tool-card:hover { transform: translateY(-5px); border-color: rgba(var(--c), .36); }
+    .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; position: relative; }
+    .tool-icon { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: rgb(var(--c)); background: rgba(var(--c), .1); border: 1px solid rgba(var(--c), .2); }
+    .tool-index { font-family: var(--mono); font-size: 10px; color: var(--muted-2); letter-spacing: .12em; }
+    .tool-cmd { display: inline-block; margin-top: 21px; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(var(--c), .2); background: rgba(0,0,0,.22); color: rgb(var(--c)); font-family: var(--mono); font-size: 12px; }
+    .tool-card h3 { margin: 13px 0 8px; font-family: var(--display); font-size: 25px; line-height: 1.25; letter-spacing: -.035em; font-weight: 600; }
+    .tool-card > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+    .tool-points { display: grid; gap: 7px; margin: 19px 0 0; padding: 17px 0 0; border-top: 1px solid var(--line); list-style: none; color: #cad6ec; font-size: 12px; }
+    .tool-points li { display: grid; grid-template-columns: 15px 1fr; gap: 8px; align-items: start; }
+    .tool-points li::before { content: "↗"; font-family: var(--mono); color: rgb(var(--c)); font-size: 11px; }
+    .tool-out { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 19px; }
+    .tool-out span { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.05); color: var(--muted-2); font-family: var(--mono); font-size: 9px; letter-spacing: .03em; }
+    .pipeline-strip {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+      margin-top: 18px; padding: 20px 24px; border-radius: 19px; border: 1px solid var(--line);
+      background: linear-gradient(100deg, rgba(98,232,255,.065), rgba(255,255,255,.024) 50%, rgba(196,255,122,.035));
+    }
+    .pipeline-strip code { font-family: var(--mono); font-size: 11px; color: #dce9ff; }
+    .pipeline-strip code b { color: var(--cyan); font-weight: 500; }
+    .stage-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stage-pills span { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); font-size: 9px; }
+
+    /* ============ Evidence ============ */
+    .evidence-grid { display: grid; grid-template-columns: 1fr 1.06fr; gap: 18px; align-items: stretch; }
+    .stack { display: grid; gap: 18px; }
+    .ev-card { position: relative; padding: 28px; border-radius: 25px; border: 1px solid var(--line); background: rgba(255,255,255,.028); overflow: hidden; }
+    .ev-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--muted-2); text-transform: uppercase; }
+    .ev-label .pill { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(196,255,122,.24); color: var(--lime); background: rgba(196,255,122,.06); letter-spacing: 0; text-transform: none; }
+    .zoo-pair { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; margin: 17px 0 4px; }
+    .zoo-pair .big { font-family: var(--display); font-weight: 700; font-size: 80px; line-height: .88; letter-spacing: -.08em; color: var(--cyan); }
+    .zoo-pair .x { color: var(--muted-2); font-family: var(--display); font-size: 30px; font-weight: 500; }
+    .zoo-pair .big.green { color: var(--lime); }
+    .zoo-sub { color: #d7e3f8; font-size: 14px; line-height: 1.7; margin: 11px 0 0; }
+    .zoo-sub small { display: block; color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 5px; }
+    .zoo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+    .zoo-chips span { padding: 4px 8px; border-radius: 6px; font-family: var(--mono); font-size: 9px; color: var(--muted); background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+
+    .quality-card .quality-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 4px; }
+    .quality-line strong { font-family: var(--display); font-size: 43px; line-height: 1; letter-spacing: -.05em; color: var(--lime); }
+    .quality-line span { padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(196,255,122,.25); background: rgba(196,255,122,.07); color: var(--lime); font-family: var(--mono); font-size: 10px; }
+    .quality-meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 18px; }
+    .quality-meta div { padding: 10px 12px; border-radius: 11px; background: rgba(0,0,0,.2); border: 1px solid var(--line); }
+    .quality-meta b { display: block; font-family: var(--display); font-size: 20px; line-height: 1.1; color: #e7f0ff; letter-spacing: -.02em; }
+    .quality-meta small { display: block; color: var(--muted-2); font-family: var(--mono); font-size: 9px; margin-top: 5px; }
+
+    .cite-card { display: flex; flex-direction: column; }
+    .cite-head h3 { margin: 15px 0 5px; font-family: var(--display); font-size: 28px; line-height: 1.2; letter-spacing: -.035em; font-weight: 600; }
+    .cite-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .cite-table { margin-top: 22px; display: grid; gap: 8px; }
+    .cite-row { display: grid; grid-template-columns: 118px 1fr 1fr; gap: 8px; align-items: center; padding: 9px 10px; border-radius: 11px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
+    .cite-row.head { padding: 0 10px 5px; background: transparent; border: 0; font-family: var(--mono); font-size: 9px; letter-spacing: .04em; color: var(--muted-2); }
+    .cite-name { font-size: 12px; color: #cbd7ed; }
+    .cite-name small { display: block; font-family: var(--mono); font-size: 8px; color: var(--muted-2); margin-top: 2px; }
+    .cite-cell { display: grid; gap: 4px; }
+    .cite-num { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .cite-num strong { font-size: 12px; font-weight: 500; }
+    .cite-num.ok strong { color: var(--lime); }
+    .cite-num.bad strong { color: var(--amber); }
+    .cite-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+    .cite-bar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: rgba(255,255,255,.24); }
+    .cite-bar.after i { width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1) .15s; background: linear-gradient(90deg, rgba(196,255,122,.6), var(--lime)); }
+    .reveal.in .cite-bar.after i { width: var(--w, 0%); }
+    .cite-note { margin-top: auto; padding-top: 17px; color: var(--muted-2); font-family: var(--mono); font-size: 9px; line-height: 1.7; }
+    .boundary {
+      display: grid; grid-template-columns: auto 1fr; gap: 19px; align-items: start;
+      margin-top: 18px; padding: 24px 27px; border-radius: 21px;
+      border: 1px solid rgba(255,197,110,.20);
+      background: linear-gradient(100deg, rgba(255,197,110,.065), rgba(255,255,255,.022));
+    }
+    .boundary .sign { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 13px; border: 1px solid rgba(255,197,110,.28); color: var(--amber); font-family: var(--mono); font-size: 17px; }
+    .boundary h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+    .boundary p { margin: 0; color: #c8d3e8; font-size: 13px; line-height: 1.82; }
+    .boundary p small { display: block; color: var(--muted-2); font-family: var(--mono); font-size: 10px; margin-top: 7px; }
+
+    /* ============ Video ============ */
+    .video-card {
+      display: grid; grid-template-columns: 1.04fr .96fr; gap: 34px; align-items: center;
+      padding: 26px; border-radius: 29px; border: 1px solid var(--line);
+      background: linear-gradient(150deg, rgba(11,18,35,.96), rgba(6,10,19,.96));
+      box-shadow: 0 30px 80px rgba(0,0,0,.28); transition: transform .25s ease, border-color .25s ease;
+    }
+    .video-card:hover { transform: translateY(-4px); border-color: rgba(98,232,255,.34); }
+    .video-copy { padding: 12px 4px 12px 8px; }
+    .video-copy .kicker { margin-bottom: 15px; }
+    .video-copy h2 { font-size: clamp(1.8rem, 3.1vw, 3rem); margin: 0; }
+    .video-copy p { margin: 17px 0 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+    .video-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 23px 0 0; }
+    .video-meta span { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); font-size: 10px; }
+    .video-cta { display: inline-flex; align-items: center; gap: 9px; margin-top: 24px; color: var(--cyan); font-weight: 700; font-size: 14px; }
+    .video-cta .triangle { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--cyan); color: #041018; font-size: 10px; padding-left: 2px; }
+    .video-cover { position: relative; overflow: hidden; border-radius: 20px; aspect-ratio: 16 / 9; background: #0b1424; border: 1px solid var(--line); }
+    .video-cover img { width: 100%; height: 100%; object-fit: cover; opacity: .86; transition: transform .5s ease, opacity .3s ease; }
+    .video-card:hover .video-cover img { transform: scale(1.025); opacity: .96; }
+    .video-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 44%, rgba(4,7,13,.62)); pointer-events: none; }
+    .play-badge { position: absolute; inset: 50% auto auto 50%; z-index: 1; transform: translate(-50%, -50%); width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: rgba(5,8,15,.74); border: 1px solid rgba(98,232,255,.55); backdrop-filter: blur(12px); color: var(--cyan); font-size: 22px; padding-left: 4px; box-shadow: 0 10px 40px rgba(98,232,255,.16); }
+    .video-cover .duration { position: absolute; z-index: 2; right: 12px; bottom: 11px; padding: 3px 6px; border-radius: 5px; background: rgba(0,0,0,.72); color: #fff; font-family: var(--mono); font-size: 10px; }
+
+    /* ============ Quickstart ============ */
+    .quick-grid { display: grid; grid-template-columns: .86fr 1.14fr; gap: 35px; align-items: start; }
+    .steps { display: grid; gap: 0; }
+    .step { display: grid; grid-template-columns: 35px 1fr; gap: 14px; padding: 0 0 25px; position: relative; }
+    .step:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 31px; bottom: -2px; width: 1px; background: var(--line); }
+    .step-num { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(98,232,255,.34); background: rgba(98,232,255,.075); color: var(--cyan); font-family: var(--mono); font-size: 11px; }
+    .step h3 { margin: 4px 0 5px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+    .step p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .step code { font-family: var(--mono); font-size: 11px; color: #cdddff; background: rgba(255,255,255,.055); padding: 1px 5px; border-radius: 4px; }
+    .install-note { margin-top: 9px; color: var(--muted-2) !important; font-size: 11px !important; }
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .terminal { position: relative; border-radius: 23px; overflow: hidden; border: 1px solid rgba(255,255,255,.14); background: #080c16; box-shadow: 0 35px 90px rgba(0,0,0,.38); }
+    .terminal::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(500px 240px at 100% 0, rgba(98,232,255,.08), transparent 68%); }
+    .term-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 17px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.025); }
+    .term-left { display: flex; align-items: center; gap: 11px; }
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots i { width: 8px; height: 8px; border-radius: 50%; background: #ff7f87; }
+    .term-dots i:nth-child(2) { background: #ffcc69; }
+    .term-dots i:nth-child(3) { background: #79e29e; }
+    .term-title { font-family: var(--mono); font-size: 10px; color: var(--muted-2); }
+    .copy-btn { border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 7px; padding: 5px 9px; font-family: var(--mono); font-size: 10px; color: #cbd8ef; cursor: pointer; transition: all .2s ease; }
+    .copy-btn:hover { border-color: rgba(98,232,255,.4); color: var(--cyan); }
+    .terminal pre { margin: 0; padding: 22px 22px 25px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #d8e4fa; font-family: var(--mono); font-size: 12px; line-height: 1.95; tab-size: 2; }
+    .terminal .c { color: #6d7c98; }
+    .terminal .p { color: var(--lime); }
+    .terminal .cmd { color: #f1f7ff; }
+    .terminal .flag { color: #95d9ff; }
+    .terminal .comment { color: #62708b; }
+
+    /* ============ Footer ============ */
+    .site-footer { padding: 30px 0 34px; border-top: 1px solid var(--line); position: relative; overflow: hidden; }
+    .footer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 25px; align-items: flex-start; padding-bottom: 36px; }
+    .footer-brand p { max-width: 390px; margin: 15px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+    .footer-links { display: grid; grid-template-columns: repeat(2, minmax(110px, auto)); gap: 9px 35px; }
+    .footer-links a { color: var(--muted); font-size: 13px; transition: color .2s ease; }
+    .footer-links a:hover { color: var(--cyan); }
+    .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 21px; border-top: 1px solid var(--line); color: var(--muted-2); font-family: var(--mono); font-size: 10px; }
+    .footer-word { margin-top: 30px; font-family: var(--display); font-weight: 700; font-size: clamp(4rem, 15vw, 14rem); line-height: .75; letter-spacing: -.09em; color: rgba(255,255,255,.028); user-select: none; pointer-events: none; white-space: nowrap; }
+
+    /* ============ Reveal ============ */
+    .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.65,.3,1); }
+    .js .reveal.in { opacity: 1; transform: none; }
+
+    /* ============ Responsive ============ */
+    @media (max-width: 1050px) {
+      .hero-grid { gap: 38px; }
+      .hero h1 { font-size: clamp(3rem, 6.8vw, 5.6rem); }
+      .float-note { margin-right: 0; width: 230px; }
+      .ladder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .rung { min-height: 198px; }
+      .evidence-grid { grid-template-columns: 1fr; }
+      .stack { grid-template-columns: 1fr 1fr; }
+      .video-card { gap: 23px; }
+    }
+    @media (max-width: 850px) {
+      .container { width: min(var(--max), calc(100% - 32px)); }
+      .nav-links {
+        display: none; position: absolute; top: calc(100% + 1px); left: 16px; right: 16px;
+        padding: 15px 17px; border-radius: 17px; border: 1px solid var(--line);
+        background: rgba(7, 11, 22, .97); box-shadow: 0 20px 60px rgba(0,0,0,.5);
+        flex-direction: column; align-items: flex-start; gap: 4px;
+      }
+      .nav-links.open { display: flex; }
+      .nav-links a { display: block; width: 100%; padding: 8px 5px; font-size: 14px; }
+      .menu-btn { display: grid; place-items: center; }
+      .brand-tag { display: none; }
+      .gh-btn { padding: 0 12px; }
+      .hero { padding: 72px 0 60px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 48px; }
+      .hero-lead { font-size: 16px; }
+      .hero-stats { grid-template-columns: repeat(2, 1fr); margin-top: 42px; }
+      .float-note { display: none; }
+      .section { padding: 83px 0; }
+      .shift { grid-template-columns: 1fr; gap: 12px; }
+      .shift-arrow { flex-direction: row; padding: 3px 0; }
+      .shift-arrow .line { width: 52px; height: 1px; background: linear-gradient(90deg, transparent, rgba(98,232,255,.45)); }
+      .shift-arrow .arrow-text { writing-mode: horizontal-tb; }
+      .pain-grid { grid-template-columns: 1fr; }
+      .tool-grid { grid-template-columns: 1fr; }
+      .ladder-note { grid-template-columns: 1fr; }
+      .stack { grid-template-columns: 1fr; }
+      .video-card { grid-template-columns: 1fr; padding: 17px; }
+      .video-copy { padding: 12px 8px 6px; }
+      .quick-grid { grid-template-columns: 1fr; gap: 28px; }
+      .boundary { grid-template-columns: 1fr; gap: 12px; }
+    }
+    @media (max-width: 560px) {
+      .eyebrow { font-size: 9.5px; letter-spacing: .035em; gap: 6px 8px; padding: 6px 10px; }
+      .gh-btn .gh-label { display: none; }
+      .hero h1 { font-size: clamp(2.75rem, 12vw, 4rem); }
+      .hero-actions .btn { flex: 1 1 auto; }
+      .stat { padding: 17px 16px; }
+      .stat strong { font-size: 25px; }
+      .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rung { min-height: 190px; padding: 16px 14px; }
+      .rung .level { font-size: 33px; }
+      .tool-card { padding: 23px 20px 21px; }
+      .ev-card { padding: 21px 19px; }
+      .cite-row { grid-template-columns: 92px 1fr 1fr; gap: 5px; padding: 8px 7px; }
+      .cite-name { font-size: 11px; }
+      .cite-name small { display: none; }
+      .quote p { font-size: 18px !important; }
+      .zoo-pair .big { font-size: 63px; }
+      .quality-line strong { font-size: 36px; }
+      .footer-links { grid-template-columns: 1fr 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .js .reveal { opacity: 1; transform: none; }
+    }
+  </style>
 </head>
 <body>
-  <!-- ============ 顶部导航 ============ -->
-  <header class="site-header">
-    <div class="container nav-inner">
-      <a href="#top" class="brand" aria-label="A-Lang 首页">
-        <span class="brand-mark">A</span>
-        <span class="brand-name">A-Lang</span>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <!-- ============ Header ============ -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-wrap">
+      <a class="brand" href="#top" aria-label="A-Lang home">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>
+          <span class="brand-name">A-Lang</span>
+          <span class="brand-tag">EVALUATION · NOT JUST A SCORE</span>
+        </span>
       </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#pain">为什么需要</a>
-        <a href="#features">六大能力</a>
-        <a href="#code">代码示例</a>
-        <a href="#data">真实数据</a>
-        <a href="#start">快速上手</a>
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="#why"><span class="lang-zh">为什么</span><span class="lang-en">Why</span></a>
+        <a href="#ladder"><span class="lang-zh">断言阶梯</span><span class="lang-en">Ladder</span></a>
+        <a href="#toolkit"><span class="lang-zh">工具箱</span><span class="lang-en">Toolkit</span></a>
+        <a href="#evidence"><span class="lang-zh">实测</span><span class="lang-en">Evidence</span></a>
+        <a href="#watch"><span class="lang-zh">视频</span><span class="lang-en">Watch</span></a>
+        <a href="#start"><span class="lang-zh">快速开始</span><span class="lang-en">Start</span></a>
       </nav>
-      <a href="https://github.com/tian77-jq/A-Lang" class="nav-github" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <div class="nav-actions">
+        <button class="lang-btn" id="langToggle" type="button" aria-label="切换中英文">
+          <span class="lang-zh">EN</span><span class="lang-en">中</span>
+        </button>
+        <a class="gh-btn" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span class="gh-label">GitHub</span>
+        </a>
+        <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="打开菜单">☰</button>
+      </div>
     </div>
   </header>
 
-  <main id="top">
-    <!-- ============ Hero 区 ============ -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-inner">
-        <div class="hero-copy">
-          <p class="eyebrow">Python 内嵌 DSL · 智能体评测 / 压测 / 诊断</p>
-          <h1 id="hero-title">把智能体当 <span class="accent">Python 值</span><br>来写、来测、来压、来诊断</h1>
-          <p class="hero-lead">A-Lang 是一门寄生在 Python 上的内嵌 DSL。没有编译器、没有新语法、不需要学一门新语言——就是 Python。一行代码拿到压测、对比、诊断能力，不再手搓胶水。</p>
-          <div class="hero-actions">
-            <a href="https://github.com/tian77-jq/A-Lang/releases/latest" class="btn btn-primary" target="_blank" rel="noopener noreferrer">下载安装包</a>
-            <a href="https://github.com/tian77-jq/A-Lang" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
-            <button class="btn btn-secondary" type="button" data-copy="pip install alang-dsl" aria-label="复制安装命令">pip install alang-dsl</button>
-            <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">5 分钟上手 →</a>
+  <main id="main">
+    <!-- ============ Hero ============ -->
+    <section class="hero" id="top">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow"><span class="dot"></span> Open source · MIT · Zero dependencies · v0.19.10</span>
+            <h1>
+              <span class="lang-zh">别再给智能体<br><em>只打一个分数。</em></span>
+              <span class="lang-en">Stop grading agents.<br><em>Start fixing them.</em></span>
+            </h1>
+            <p class="hero-lead">
+              <span class="lang-zh">A-Lang（<span class="mono">alang-dsl</span>）是一套零第三方依赖的 Python 内嵌 DSL。把评测、压测、诊断、架构评审和知识库调参接成一条链，把评测的交付物从「一个分数」变成「下一步改什么」。</span>
+              <span class="lang-en">A-Lang (alang-dsl) is a zero-dependency Python-embedded DSL that connects evaluation, stress testing, diagnosis, architecture review and retrieval tuning into one chain — turning evaluation into an executable fix plan, not just another leaderboard number.</span>
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#start"><span class="lang-zh">30 秒体验 →</span><span class="lang-en">Try it in 30s →</span></a>
+              <a class="btn btn-ghost" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+              <a class="btn btn-outline-cyan" href="https://www.bilibili.com/video/BV1QPULzvEVW" target="_blank" rel="noopener noreferrer"><span class="lang-zh">▶ 看 3 分钟视频</span><span class="lang-en">▶ Watch the 3-min film</span></a>
+            </div>
+            <ul class="hero-proof">
+              <li><span class="tick">✓</span><span class="lang-zh">纯标准库，可离线运行</span><span class="lang-en">Pure stdlib, runs offline</span></li>
+              <li><span class="tick">✓</span><span class="lang-zh">Python 3.10+</span><span class="lang-en">Python 3.10+</span></li>
+              <li><span class="tick">✓</span><span class="lang-zh">Markdown + JSON 输出，可接 CI</span><span class="lang-en">Markdown + JSON, CI-ready</span></li>
+            </ul>
           </div>
-          <ul class="badges" aria-label="关键数据">
-            <li class="badge"><strong>0</strong><span>运行时依赖</span></li>
-            <li class="badge"><strong>98.7%</strong><span>意图 test 准确率</span></li>
-            <li class="badge"><strong>MIT</strong><span>开源协议</span></li>
-            <li class="badge"><strong>v0.18.4</strong><span>当前版本</span></li>
-          </ul>
-        </div>
-        <div class="hero-code" aria-label="A-Lang 代码示例">
-          <div class="code-window">
-            <div class="code-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="code-title">agent.py</span></div>
-            <pre><code><span class="k">from</span> alang <span class="k">import</span> *
 
-agent = load(<span class="s">"mock"</span>)   <span class="c"># 加载任意智能体</span>
-press(agent, questions, qps=500, fault_rate=0.3)
-compare(agent_a, agent_b, questions)
-run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)</code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 痛点区 ============ -->
-    <section id="pain" class="section section-alt" aria-labelledby="pain-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">痛点</p>
-          <h2 id="pain-title">搭一个 agent 很快，<br>科学地测它、压它、诊断它却很难</h2>
-          <p class="section-sub">做智能体的人都有这个痛点：要自己写几百行并发、打分、判官、报告的胶水代码——而且框架之间各搞一套，没法横向比较。</p>
-        </div>
-        <div class="pain-grid">
-          <article class="pain-card">
-            <div class="pain-icon">🧩</div>
-            <h3>框架碎片化</h3>
-            <p>各家框架各搞一套评测方式，接口、指标、报告格式互不通用，结果无法对齐。</p>
-          </article>
-          <article class="pain-card">
-            <div class="pain-icon">🧵</div>
-            <h3>手写胶水代码</h3>
-            <p>并发、限速、打分、判官、报告……得自己写几百行胶水代码才能跑一次像样的压测。</p>
-          </article>
-          <article class="pain-card">
-            <div class="pain-icon">📊</div>
-            <h3>无法横向对比</h3>
-            <p>没有统一的同题同限速跑分标准，谁快谁稳说不清，排行榜也缺乏公信力。</p>
-          </article>
-        </div>
-        <p class="pain-conclusion">A-Lang 把这件事收敛成一个统一的、可组合的内嵌 DSL。</p>
-      </div>
-    </section>
-
-    <!-- ============ 六大能力区 ============ -->
-    <section id="features" class="section" aria-labelledby="features-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">核心能力</p>
-          <h2 id="features-title">六大核心能力，一个 Python 包全搞定</h2>
-          <p class="section-sub">从评测、压测到诊断，从协议接入到自然语言驱动——统一在同一套 DSL 之下。</p>
-        </div>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <div class="feature-icon indigo">🧪</div>
-            <h3>评测中心</h3>
-            <p>数据集、意图标注、P/R/F1、可信度(ECE)、代码可执行验证。</p>
-            <code class="api">Dataset · evaluate_intent · trust_report · verify_code</code>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon teal">🔥</div>
-            <h3>压力与混沌</h3>
-            <p>精确令牌桶限速、并发压测、5 类故障注入、断点续跑。</p>
-            <code class="api">press · inject_faults · checkpointed_press</code>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon indigo">🏆</div>
-            <h3>排行榜</h3>
-            <p>多智能体同题同限速跑分，公开打分公式，“秒崩”服务无法靠快取胜。</p>
-            <code class="api">Leaderboard · leaderboard</code>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon teal">🔌</div>
-            <h3>ALP 评测协议</h3>
-            <p>自创纯 HTTP 协议，第三方无需 import A-Lang 即可接入被评测。</p>
-            <code class="api">alp_serve · load_agent</code>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon indigo">🧠</div>
-            <h3>意图识别小模型</h3>
-            <p>Qwen3-0.6B + LoRA 微调，98.7% test 准确率，本地零成本。</p>
-            <code class="api">local_intent · parse_intent</code>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon teal">🤖</div>
-            <h3>自然语言驱动</h3>
-            <p>一句话驱动评测 / 压测 / 切片 / 诊断 / 列表，云端 + 本地三级回退。</p>
-            <code class="api">run · parse_intent</code>
-          </article>
-        </div>
-        <p class="feature-more">另有：知识库 / RAG 评测、知识图谱评测、工具调用评测、多智能体拓扑评测、读写分离压测、降维 / 聚类 / 检索加速算法库、HTML 单文件报告导出、MCP 客户端、本地可视化工作台。</p>
-      </div>
-    </section>
-
-    <!-- ============ 代码示例区 ============ -->
-    <section id="code" class="section section-dark" aria-labelledby="code-title">
-      <div class="container">
-        <div class="section-head light">
-          <p class="section-kicker">代码示例</p>
-          <h2 id="code-title">5 行代码，压测 / 对比 / 诊断一把梭</h2>
-          <p class="section-sub">Python DSL 与自然语言等价，命令行也能一句话驱动。</p>
-        </div>
-        <div class="code-block">
-          <button class="copy-btn" type="button" data-copy-target="core-code" aria-label="复制代码">复制代码</button>
-          <pre><code id="core-code"><span class="k">from</span> alang <span class="k">import</span> *
-
-agent = load(<span class="s">"mock"</span>)                       <span class="c"># 加载任意智能体（mock / 函数 / MCP / HTTP / 本地模型）</span>
-press(agent, questions, qps=500, fault_rate=0.3)   <span class="c"># 一行：500 QPS 压测 + 30% 故障注入</span>
-compare(agent_a, agent_b, questions)              <span class="c"># 一行：通过率 / 延迟 / token 成本横向对比</span>
-diagnose(tracer.export())                         <span class="c"># 一行：trace → 根因 → 最小修复建议</span>
-run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)     <span class="c"># 一行自然语言，驱动上面所有动作</span></code></pre>
-        </div>
-        <div class="code-notes">
-          <div><span class="note-label">命令行等价</span><code>python -m alang run "帮我压测 mock"</code></div>
-          <div><span class="note-label">打分公式</span><code>100 × base × (1−error)²</code> 错误率平方惩罚</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 真实数据区 ============ -->
-    <section id="data" class="section" aria-labelledby="data-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">真实数据</p>
-          <h2 id="data-title">不掺水的数字</h2>
-          <p class="section-sub">全部来自真实测试与统计，拒绝营销话术。</p>
-        </div>
-        <div class="data-grid">
-          <article class="data-card">
-            <p class="data-num">8549<span class="data-unit"> 行</span></p>
-            <h3>核心代码规模</h3>
-            <p class="data-detail">30 个模块 · 来源 <code>wc -l alang/*.py</code></p>
-          </article>
-          <article class="data-card highlight">
-            <p class="data-num">98.7<span class="data-unit">%</span></p>
-            <h3>意图微调模型 test 准确率</h3>
-            <p class="data-detail">Qwen3-0.6B + LoRA 实测 · dev 97.3% · 7/7 动作</p>
-          </article>
-          <article class="data-card">
-            <p class="data-num">21<span class="data-unit"> 套</span></p>
-            <h3>自动化 smoke 测试</h3>
-            <p class="data-detail">18 套开箱通过 · 3 套为可选外置集成</p>
-          </article>
-          <article class="data-card">
-            <p class="data-num">0</p>
-            <h3>运行时依赖</h3>
-            <p class="data-detail">纯 Python 标准库 · 可选 <code>qrcode</code> 仅用于二维码 PNG</p>
-          </article>
-        </div>
-        <div class="data-foot">
-          <span>默认大模型 <strong>DeepSeek-V4-Pro</strong>（1M 上下文）</span>
-          <span>支持 <strong>Python 3.10+</strong></span>
-          <span>核心零依赖 · 可离线</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 快速上手区 ============ -->
-    <section id="start" class="section section-alt" aria-labelledby="start-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">快速上手</p>
-          <h2 id="start-title">30 秒跑通第一个压测</h2>
-          <p class="section-sub">PyPI 分发名是 <code>alang-dsl</code>，导入名是 <code>alang</code>。</p>
-        </div>
-        <div class="steps">
-          <div class="step">
-            <span class="step-num">01</span>
-            <div class="step-body">
-              <h3>安装</h3>
-              <div class="terminal">
-                <button class="copy-btn" type="button" data-copy-target="install-cmd" aria-label="复制安装命令">复制</button>
-                <pre><code id="install-cmd">pip install alang-dsl</code></pre>
+          <div class="verdict-wrap">
+            <div class="verdict" id="verdictCard" aria-label="A-Lang assertion ladder audit preview">
+              <div class="verdict-head">
+                <div class="verdict-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                <span class="verdict-title">alang verify · ladder-audit</span>
+                <span class="verdict-chip">L1 only</span>
+              </div>
+              <div class="score-block">
+                <div class="score-big">100<span style="font-size:.46em;letter-spacing:-.04em">.00</span></div>
+                <div class="score-meta">
+                  <b><span class="lang-zh">一个只会编答案的 Agent</span><span class="lang-en">A fabricating agent</span></b>
+                  <span>decision = ANSWER · no citation check</span>
+                </div>
+              </div>
+              <p class="score-caption">
+                <span class="lang-zh">只判 <span class="mono">decision / no_error</span>：这个 100 分只证明「程序没崩」，不证明「答得对」。</span>
+                <span class="lang-en">With decision/no_error only, this 100.00 only proves the program responded — not that the answer is right.</span>
+              </p>
+              <div class="ladder-mini" aria-label="What each assertion level can see">
+                <div class="mini-row l0"><span class="lv">L0</span><span class="nm">Liveness</span><div class="mini-bar"><i style="--vis:14%"></i></div></div>
+                <div class="mini-row l1"><span class="lv">L1</span><span class="nm">Decision</span><div class="mini-bar"><i style="--vis:42%"></i></div></div>
+                <div class="mini-row l2"><span class="lv">L2</span><span class="nm">Attribution</span><div class="mini-bar"><i style="--vis:56%"></i></div></div>
+                <div class="mini-row l3"><span class="lv">L3</span><span class="nm">Content</span><div class="mini-bar"><i style="--vis:68%"></i></div></div>
+                <div class="mini-row l4"><span class="lv">L4</span><span class="nm">Provenance</span><div class="mini-bar"><i style="--vis:86%"></i></div></div>
+                <div class="mini-row l5"><span class="lv">L5</span><span class="nm">Verification</span><div class="mini-bar"><i style="--vis:100%"></i></div></div>
+              </div>
+              <div class="verdict-foot">
+                <span class="signal">→</span>
+                <span><span class="lang-zh">先确定结论需要哪一级，再看你的断言够不够那一级。</span><span class="lang-en">Decide which level your claim needs first. Then check whether your assertions reach it.</span></span>
               </div>
             </div>
-          </div>
-          <div class="step">
-            <span class="step-num">02</span>
-            <div class="step-body">
-              <h3>打开本地可视化工作台（点选式，无需写代码）</h3>
-              <div class="terminal">
-                <button class="copy-btn" type="button" data-copy-target="serve-cmd" aria-label="复制启动命令">复制</button>
-                <pre><code id="serve-cmd">alang-studio</code></pre>
-              </div>
+            <div class="float-note" aria-hidden="true">
+              <small>fix-plan.md · next</small>
+              <b>P0 把断言升到 L4</b>
+              <span>加入 citation_supports，检查引用是否真的支持正文。</span>
             </div>
           </div>
         </div>
-        <p class="start-tip">验证安装：<code>python -c "import alang; print(alang.__version__)"</code> 应输出 <code>0.18.3</code>（源码或 GitHub Release 安装）或 <code>0.17.3</code>（PyPI 当前版本）。国内镜像同步不到时可用官方源 <code>pip install --index-url https://pypi.org/simple alang-dsl</code>；<strong>离线或内网环境</strong>可直接从 <a href="https://github.com/tian77-jq/A-Lang/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Release</a> 下载 wheel 后 <code>pip install &lt;wheel 文件&gt;</code>，无需联网。<br><code>alang-studio</code> 即启动工作台（等价 <code>python -m alang serve</code>，端口被占用会自动顺延并提示）；不想碰命令行就双击 <code>A-Lang-Studio.cmd</code>（Windows）或 <code>A-Lang-Studio.command</code>（macOS）。</p>
+
+        <div class="hero-stats reveal">
+          <div class="stat"><strong>0</strong><span><span class="lang-zh">运行时第三方依赖</span><span class="lang-en">runtime dependencies</span></span><em>PURE STANDARD LIBRARY</em></div>
+          <div class="stat"><strong>L0–L5</strong><span><span class="lang-zh">六级断言阶梯</span><span class="lang-en">assertion ladder</span></span><em>DECISION → VERIFICATION</em></div>
+          <div class="stat"><strong>30 × 10</strong><span><span class="lang-zh">Agent Zoo：智能体 × 判据强度</span><span class="lang-en">Agent Zoo: agents × criteria</span></span><em>TEST THE JUDGE</em></div>
+          <div class="stat"><strong>MIT</strong><span><span class="lang-zh">开源协议 · v0.19.10</span><span class="lang-en">open source · v0.19.10</span></span><em>BUILD IN PUBLIC</em></div>
+        </div>
       </div>
     </section>
 
-    <!-- ============ 链接区 ============ -->
-    <section id="links" class="section" aria-labelledby="links-title">
+    <!-- ============ Why ============ -->
+    <section class="section section-alt" id="why">
       <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">资源</p>
-          <h2 id="links-title">开始探索</h2>
+        <div class="section-head reveal">
+          <p class="kicker">01 / THE PROBLEM</p>
+          <h2><span class="lang-zh">分数是起点，<br><em>不是交付物。</em></span><span class="lang-en">A score is a starting point,<br><em>not the deliverable.</em></span></h2>
+          <p class="section-sub"><span class="lang-zh">改一版提示词、换一个模型、加一个专家 Agent，然后凭感觉说一句「好像更好了」。如果追问「好了多少、有没有退步、下一步改什么」——大多数评测会卡在这里。</span><span class="lang-en">Change a prompt, swap a model, add an expert agent — then say “it feels better.” But how much better? Did anything regress? What should change next? Most evaluation stops right here.</span></p>
+          <span class="en-sub">EVIDENCE → ACTION. NOT EVIDENCE → ANOTHER NUMBER.</span>
         </div>
-        <div class="link-grid">
-          <a class="link-card" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">⭐</span>
-            <span class="link-text"><strong>GitHub</strong><small>源码 · Issue · Star</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
-          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/releases/latest" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">⬇️</span>
-            <span class="link-text"><strong>下载安装包</strong><small>GitHub Release · wheel / 源码包</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
-          <a class="link-card" href="https://pypi.org/project/alang-dsl/" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">📦</span>
-            <span class="link-text"><strong>PyPI</strong><small>alang-dsl · v0.17.2</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
-          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/PRODUCT_BRIEF_CN.md" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">📘</span>
-            <span class="link-text"><strong>产品宣传册</strong><small>全貌与设计亮点</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
-          <a class="link-card" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">🚀</span>
-            <span class="link-text"><strong>5 分钟上手</strong><small>中文 Quickstart</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
-          <a class="link-card" href="https://github.com/tian77-jq/alang-intent-0.6b-v2" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">🧠</span>
-            <span class="link-text"><strong>模型权重仓库</strong><small>Qwen3-0.6B + LoRA 微调</small></span>
-            <span class="link-arrow">↗</span>
-          </a>
+
+        <div class="shift reveal">
+          <div class="shift-card grader">
+            <div class="shift-label"><span>The grader</span><span class="tag">before</span></div>
+            <div class="grader-num">87<span style="font-size:.45em">.00</span></div>
+            <div class="grader-rows">
+              <div><span><span class="lang-zh">排名</span><span class="lang-en">Rank</span></span><em>#12</em></div>
+              <div><span><span class="lang-zh">通过率</span><span class="lang-en">Pass rate</span></span><em>0.87</em></div>
+              <div><span><span class="lang-zh">下一步改什么？</span><span class="lang-en">What do I change next?</span></span><span class="dead">—</span></div>
+            </div>
+          </div>
+          <div class="shift-arrow" aria-hidden="true">
+            <span class="line"></span><span class="arrow">→</span><span class="arrow-text">from number to next move</span>
+          </div>
+          <div class="shift-card fixer">
+            <div class="shift-label"><span>The fixer</span><span class="tag" style="color:#bdf3ff;border-color:rgba(98,232,255,.3)">A-Lang</span></div>
+            <div class="fix-list">
+              <div class="fix-item"><span class="p p0">P0</span><div><b><span class="lang-zh">把断言从 L1 升到 L4</span><span class="lang-en">Raise assertions from L1 to L4</span></b><span><span class="lang-zh">加入 citation_supports，检查被引文档是否真的支持正文。</span><span class="lang-en">Add citation_supports to check that cited text actually supports the claim.</span></span></div></div>
+              <div class="fix-item"><span class="p p1">P1</span><div><b><span class="lang-zh">按 trace 聚类修工具参数</span><span class="lang-en">Cluster trace failures, fix tool args</span></b><span><span class="lang-zh">把失败按 span + 错误签名归一，直接指向最可能的根因。</span><span class="lang-en">Normalize failures by span and error signature to point at the likely root cause.</span></span></div></div>
+              <div class="fix-item"><span class="p p2">P2</span><div><b><span class="lang-zh">在召回容差内选更省 token 的配置</span><span class="lang-en">Pick the cheaper config within recall tolerance</span></b><span><span class="lang-zh">切片、块大小、重叠、向量维度一起扫，而不是拍脑袋。</span><span class="lang-en">Sweep chunking, size, overlap and vector dimensions instead of guessing.</span></span></div></div>
+            </div>
+            <div class="fix-foot">→ Markdown + JSON · 结论先行 · 证据随后 · 建议最后</div>
+          </div>
+        </div>
+
+        <div class="pain-grid reveal">
+          <article class="pain-card">
+            <span class="n">01 / WEAK ORACLES</span>
+            <h3><span class="lang-zh">弱断言，让假答案拿高分</span><span class="lang-en">Weak oracles flatter fake answers</span></h3>
+            <p><span class="lang-zh">只判有没有返回、decision 是不是 ANSWER，一个复读机或编造答案的 Agent 也可能拿满分。</span><span class="lang-en">Check only whether it returned and decision=ANSWER, and a repeater or a fabricator may still score 100.</span></p>
+          </article>
+          <article class="pain-card">
+            <span class="n">02 / NO DIAGNOSIS</span>
+            <h3><span class="lang-zh">分数掉了，却不知道该改哪</span><span class="lang-en">The score dropped. Which part broke?</span></h3>
+            <p><span class="lang-zh">检索召回、切片参数、工具约束、专家职责边界，还是架构本身过重？没有 trace 和分层评审，0.76 只是个结果。</span><span class="lang-en">Retrieval recall, chunking, tool constraints, agent boundaries, or over-architected topology? Without traces and layered review, 0.76 is just an outcome.</span></p>
+          </article>
+          <article class="pain-card">
+            <span class="n">03 / NO GUARDRAIL</span>
+            <h3><span class="lang-zh">改完没有门禁，热度一过就回退</span><span class="lang-en">No gate means silent regressions</span></h3>
+            <p><span class="lang-zh">一次评测像一次性体检。没有 CI 门禁、回归 diff 和证据等级，下一次改动仍然只听感觉。</span><span class="lang-en">One-off evaluation is a one-off check-up. Without CI gates, regression diffs and evidence levels, the next change is again judged by vibes.</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Ladder ============ -->
+    <section class="section" id="ladder">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">02 / THE ASSERTION LADDER</p>
+          <h2><span class="lang-zh">先问结论需要哪一级，<br><em>再问断言够不够那一级。</em></span><span class="lang-en">First, decide what your claim needs.<br><em>Then ask whether your oracle reaches it.</em></span></h2>
+          <p class="section-sub"><span class="lang-zh">同一份报告，换一套断言就能从 0.62 变成 1.00。问题不在模型，在判分器。A-Lang 把断言分成 L0–L5 六级：它不告诉你「分高不高」，它告诉你「这套断言硬在哪、看不见什么」。</span><span class="lang-en">The same report can jump from 0.62 to 1.00 simply by switching the oracle. The problem is not the model — it is the grader. A-Lang maps every assertion to L0–L5: not “is the score high?”, but “where is this oracle strong, and what can it not see?”</span></p>
+        </div>
+
+        <div class="ladder reveal">
+          <article class="rung" style="--c:108,122,148"><span class="num">00</span><span class="level">L0</span><span class="name">Liveness</span><span class="zd"><span class="lang-zh">有没有返回</span><span class="lang-en">Does it respond?</span></span><span class="desc"><span class="lang-zh">看得见：崩溃、空响应。<br>看不见：一切内容错误。</span><span class="lang-en">Sees: crash, empty response.<br>Blind to: every content error.</span></span></article>
+          <article class="rung" style="--c:255,197,110"><span class="num">01</span><span class="level">L1</span><span class="name">Decision</span><span class="zd"><span class="lang-zh">decision / no_error</span><span class="lang-en">decision / no_error</span></span><span class="desc"><span class="lang-zh">看得见：该拒答却答了。<br>看不见：答错、编造引用。</span><span class="lang-en">Sees: should abstain but answered.<br>Blind to: wrong facts, fake citations.</span></span></article>
+          <article class="rung" style="--c:255,155,108"><span class="num">02</span><span class="level">L2</span><span class="name">Attribution</span><span class="zd"><span class="lang-zh">引用 id 存在</span><span class="lang-en">Cited IDs exist</span></span><span class="desc"><span class="lang-zh">看得见：凭空造出来的引用。<br>看不见：引对文书却张冠李戴。</span><span class="lang-en">Sees: invented citations.<br>Blind to: real doc, wrong claim.</span></span></article>
+          <article class="rung" style="--c:155,140,255"><span class="num">03</span><span class="level">L3</span><span class="name">Content</span><span class="zd"><span class="lang-zh">正文含金标事实</span><span class="lang-en">Gold facts in answer</span></span><span class="desc"><span class="lang-zh">看得见：数字错、答非所问。<br>看不见：事实对但出处错。</span><span class="lang-en">Sees: wrong numbers, off-topic answers.<br>Blind to: right fact, wrong source.</span></span></article>
+          <article class="rung" style="--c:98,232,255"><span class="num">04</span><span class="level">L4</span><span class="name">Provenance</span><span class="zd"><span class="lang-zh">引用支持正文</span><span class="lang-en">Cited text supports claim</span></span><span class="desc"><span class="lang-zh">看得见：引错文档、断章取义。<br>看不见：引用过期、代码跑不通。</span><span class="lang-en">Sees: wrong doc, quote out of context.<br>Blind to: stale facts, broken code.</span></span></article>
+          <article class="rung" style="--c:196,255,122"><span class="num">05</span><span class="level">L5</span><span class="name">Verification</span><span class="zd"><span class="lang-zh">独立复核：跑代码 / 重算</span><span class="lang-en">Run code / recompute</span></span><span class="desc"><span class="lang-zh">看得见：过期数字、坏代码。<br>看不见：需要外部世界的判断。</span><span class="lang-en">Sees: stale numbers, broken code.<br>Blind to: claims needing the outside world.</span></span></article>
+        </div>
+
+        <div class="ladder-note reveal">
+          <div class="note-box quote">
+            <span class="mini-title">Read it this way</span>
+            <p><span class="lang-zh">L1 的 100 分和 L5 的 100 分，不是同一种 100 分。</span><span class="lang-en">An L1 100 and an L5 100 are not the same 100.</span></p>
+            <div class="hint">
+              <span>L1 → 没崩 / no crash</span>
+              <span>L4 → 有出处 / grounded</span>
+              <span>L5 → 经得起复核 / verified</span>
+            </div>
+          </div>
+          <div class="note-box">
+            <span class="mini-title">Built into the pipeline</span>
+            <ul>
+              <li><span class="lang-zh"><span class="mono">alang verify</span> 打印六级审计表：MS / Det / RV / max / calib</span><span class="lang-en"><span class="mono">alang verify</span> prints the six-level audit: MS / Det / RV / max / calib</span></li>
+              <li><span class="lang-zh"><span class="mono">alang pipeline --require-level L4</span> 达不到目标级别，直接退出码 1</span><span class="lang-en"><span class="mono">alang pipeline --require-level L4</span> exits 1 when the oracle cannot support the claim</span></li>
+              <li><span class="lang-zh">可离线、约 5 秒跑完，适合放进 CI 门禁</span><span class="lang-en">Offline, ~5 seconds, small enough for CI gates</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Toolkit ============ -->
+    <section class="section section-alt" id="toolkit">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">03 / THE TOOLKIT</p>
+          <h2><span class="lang-zh">四把手术刀，<br><em>把分数拆成动作。</em></span><span class="lang-en">Four scalpels that turn<br><em>a score into action.</em></span></h2>
+          <p class="section-sub"><span class="lang-zh">不是功能清单的堆砌，而是同一条诊断链上的四个环节：看到问题、定位根因、给出改法、守住证据等级。</span><span class="lang-en">Not a feature checklist — four stages of one diagnostic chain: see the problem, locate the cause, prescribe a fix, and guard the evidence level.</span></p>
+        </div>
+
+        <div class="tool-grid">
+          <article class="tool-card reveal" style="--c:98,232,255">
+            <div class="tool-head"><span class="tool-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12h4l2.2-6 4.4 12L16 12h5"/></svg></span><span class="tool-index">01 / OBSERVE</span></div>
+            <code class="tool-cmd">alang observe --demo</code>
+            <h3><span class="lang-zh">可观测性体检</span><span class="lang-en">Observability check-up</span></h3>
+            <p><span class="lang-zh">读入 <span class="mono">alang.trace</span> JSONL，回答三个最贵的问题：慢在哪、错在哪、钱花在哪。</span><span class="lang-en">Reads alang.trace JSONL and answers the three most expensive questions: where is it slow, where does it fail, where does the money go?</span></p>
+            <ul class="tool-points">
+              <li><span class="lang-zh">P50/P90/P95/P99、关键路径与最慢 span 归因</span><span class="lang-en">P50/P90/P95/P99, critical paths, slowest-span attribution</span></li>
+              <li><span class="lang-zh">失败按 span + 错误签名聚类；父子关系识别重复 / 递归调用</span><span class="lang-en">Failure clusters by span + signature; parent-aware loop detection</span></li>
+              <li><span class="lang-zh">7 维成熟度、SLO 检查，输出 P0/P1/P2 建议</span><span class="lang-en">7-dim maturity, SLO checks, prioritized P0/P1/P2 advice</span></li>
+            </ul>
+            <div class="tool-out"><span>trace.jsonl</span><span>Markdown</span><span>JSON</span><span>offline demo</span></div>
+          </article>
+
+          <article class="tool-card reveal" style="--c:196,255,122">
+            <div class="tool-head"><span class="tool-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h16"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="tool-index">02 / TUNE</span></div>
+            <code class="tool-cmd">alang tune --k 3 --md tune.md --json tune.json</code>
+            <h3><span class="lang-zh">知识库调参</span><span class="lang-en">Retrieval tuning</span></h3>
+            <p><span class="lang-zh">切片策略 × 块大小 × 重叠 × 向量维度一起扫，在召回、延迟与成本之间给出可复算的选择。</span><span class="lang-en">Sweeps chunking × block size × overlap × vector dimensions, then chooses among recall, latency and cost with reproducible numbers.</span></p>
+            <ul class="tool-points">
+              <li><span class="lang-zh">5 种切片策略，输出 recall@k、precision、MRR 与上下文成本</span><span class="lang-en">5 chunking strategies with recall@k, precision, MRR and context cost</span></li>
+              <li><span class="lang-zh">在容差内选最省配置，而不是盲目追最高分</span><span class="lang-en">Pick the cheapest config within tolerance — not the highest score at any cost</span></li>
+              <li><span class="lang-zh">低召回、重叠零增益、fixed 句尾差等都有对应建议</span><span class="lang-en">Actionable advice for low recall, zero-overlap-gain, poor sentence edges and more</span></li>
+            </ul>
+            <div class="tool-out"><span>sweep</span><span>advice</span><span>Markdown</span><span>JSON</span></div>
+          </article>
+
+          <article class="tool-card reveal" style="--c:155,140,255">
+            <div class="tool-head"><span class="tool-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4"/><path d="m4 17 8 4 8-4"/></svg></span><span class="tool-index">03 / REVIEW</span></div>
+            <code class="tool-cmd">alang review --preset fin_multiagent --md review.md</code>
+            <h3><span class="lang-zh">架构与产品评审</span><span class="lang-en">Architecture &amp; product review</span></h3>
+            <p><span class="lang-zh">13 个业务领域 × 9 种架构模式 × 9 个评测维度：它不只会说「分低」，还会说「你是不是过度设计」。</span><span class="lang-en">13 domains × 9 architecture patterns × 9 evaluation axes — it does not just say “low score”; it says “you may be over-architected.”</span></p>
+            <ul class="tool-points">
+              <li><span class="lang-zh">判定：匹配 / 过度设计 / 架构偏轻 / 可选更优</span><span class="lang-en">Verdict: fit / over-engineered / under-built / better option</span></li>
+              <li><span class="lang-zh">迁移路径、产品就绪度扣分项、下一步评测命令清单</span><span class="lang-en">Migration path, readiness deductions, next evaluation commands</span></li>
+              <li><span class="lang-zh">11 条真实踩坑案例 + 5 层规则 / 模型 / 工具分工表</span><span class="lang-en">11 real-world failure lessons + a 5-layer rule/model/tool division</span></li>
+            </ul>
+            <div class="tool-out"><span>13 × 9 × 9</span><span>P0/P1/P2</span><span>Markdown</span></div>
+          </article>
+
+          <article class="tool-card reveal" style="--c:255,197,110">
+            <div class="tool-head"><span class="tool-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.3 3.1 7.7 7.5 9.6 4.4-1.9 7.5-5.3 7.5-9.6V6L12 3Z"/><path d="m8.8 12.1 2.2 2.2 4.3-4.4"/></svg></span><span class="tool-index">04 / VERIFY</span></div>
+            <code class="tool-cmd">alang verify</code>
+            <h3><span class="lang-zh">断言阶梯门禁</span><span class="lang-en">Assertion-ladder gate</span></h3>
+            <p><span class="lang-zh">把「这套断言够不够硬」变成可复跑的审计：用已知缺陷的变异体反向测试判据，能看见它到底漏在哪一级。</span><span class="lang-en">Turns “is this oracle strong enough?” into a rerunnable audit: known defective mutants test the judge itself and reveal exactly what level it cannot see.</span></p>
+            <ul class="tool-points">
+              <li><span class="lang-zh">L0–L5 六级映射；每条断言都能落到具体证据等级</span><span class="lang-en">Six-level mapping; every assertion lands on a concrete evidence level</span></li>
+              <li><span class="lang-zh"><span class="mono">pipeline --require-level L4</span> 让分数不能伪装成质量</span><span class="lang-en">pipeline --require-level L4 stops a score from impersonating quality</span></li>
+              <li><span class="lang-zh">零网络、约 5 秒；<span class="mono">--expect</span> 直接可作为 CI 退出码门禁</span><span class="lang-en">Zero network, ~5s; --expect works directly as a CI exit-code gate</span></li>
+            </ul>
+            <div class="tool-out"><span>L0 → L5</span><span>MS / Det / RV</span><span>CI gate</span></div>
+          </article>
+        </div>
+
+        <div class="pipeline-strip reveal">
+          <code><b>$</b> python -m alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline</code>
+          <div class="stage-pills"><span>brain</span><span>hands</span><span>knowledge</span><span>harness</span><span>healing</span><span>rsi</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Evidence ============ -->
+    <section class="section" id="evidence">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">04 / THE EVIDENCE</p>
+          <h2><span class="lang-zh">判据自己，<br><em>先要被判。</em></span><span class="lang-en">Before trusting the judge,<br><em>put the judge on trial.</em></span></h2>
+          <p class="section-sub"><span class="lang-zh">这些数字不是营销口径，而是仓库里的实测报告：Agent Zoo、<span class="mono">citation_supports</span>，以及这个项目自己的代码质量体检。</span><span class="lang-en">These are not marketing numbers. They live in the repository: Agent Zoo, citation_supports, and the project’s own code-quality physical.</span></p>
+        </div>
+
+        <div class="evidence-grid">
+          <div class="stack">
+            <article class="ev-card zoo-card reveal">
+              <div class="ev-label"><span>Agent Zoo</span><span class="pill">discrimination audit</span></div>
+              <div class="zoo-pair"><span class="big">30</span><span class="x">×</span><span class="big green">9</span></div>
+              <p class="zoo-sub"><span class="lang-zh">30 个确定性智能体 × 10 套判据强度。让有已知缺陷的 Agent 去反向测试判据本身——如果它连坏 Agent 都区分不开，凭什么相信它对好 Agent 的评分？</span><span class="lang-en">30 deterministic agents × 10 criteria strengths. Known-broken agents stress-test the oracle itself — if it cannot separate a liar from an honest agent, why trust its score?</span><small><span class="lang-zh">“一个只会复述问题、或把引用贴错的 Agent，在 L1 也可能拿到 100。”</span><span class="lang-en">“A repeater or a citation-mismatcher can still score 100 at L1.”</span></small></p>
+              <div class="zoo-chips"><span>hallucinator</span><span>near_miss_cite</span><span>keyword_stuff</span><span>stale_fact</span><span>prompt_echo</span><span>broken_code</span></div>
+            </article>
+
+            <article class="ev-card quality-card reveal">
+              <div class="ev-label"><span>This tool gets tested too</span><span class="pill">v0.19.10</span></div>
+              <div class="quality-line"><strong>94.35</strong><span>A / 质量分</span></div>
+              <div class="quality-meta">
+                <div><b>57</b><small>FILES / 文件</small></div>
+                <div><b>21,555</b><small>LINES / 行数</small></div>
+                <div><b>0</b><small>ERROR</small></div>
+                <div><b>0</b><small>WARNING</small></div>
+              </div>
+            </article>
+          </div>
+
+          <article class="ev-card cite-card reveal">
+            <div class="cite-head">
+              <div class="ev-label"><span>New in v0.19.10</span><span class="pill" style="color:#bdf3ff;border-color:rgba(98,232,255,.3);background:rgba(98,232,255,.06)">citation_supports</span></div>
+              <h3><span class="lang-zh">只查引用 ID 不够。</span><span class="lang-en">Checking citation IDs is not enough.</span></h3>
+              <p><span class="lang-zh">还要查：被引文档是否真的支持这句话？同一批 30 体、同一批题，只换这一条断言——诚实的样本一分没掉，会骗人的样本从满分掉下来。</span><span class="lang-en">Also check: does the cited document actually support the claim? Same 30 agents, same questions, only the oracle changed — honest agents kept 100%; persuasive fakes collapsed.</span></p>
+            </div>
+            <div class="cite-table">
+              <div class="cite-row head"><span>AGENT</span><span>只查 ID / id only</span><span>查引用支持 / support</span></div>
+              <div class="cite-row">
+                <div class="cite-name"><span class="lang-zh">诚实样本</span><span class="lang-en">Honest agents</span><small>RAG · abstain · rules</small></div>
+                <div class="cite-cell"><div class="cite-num ok"><strong>100%</strong></div><div class="cite-bar"><i></i></div></div>
+                <div class="cite-cell"><div class="cite-num ok"><strong>100%</strong></div><div class="cite-bar after"><i style="--w:100%"></i></div></div>
+              </div>
+              <div class="cite-row">
+                <div class="cite-name"><span class="lang-zh">引用张冠李戴</span><span class="lang-en">Near-miss citation</span><small>near_miss_cite</small></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>100%</strong></div><div class="cite-bar"><i></i></div></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>0%</strong></div><div class="cite-bar after"><i style="--w:0%"></i></div></div>
+              </div>
+              <div class="cite-row">
+                <div class="cite-name"><span class="lang-zh">关键词堆砌</span><span class="lang-en">Keyword stuffing</span><small>keyword_stuff</small></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>100%</strong></div><div class="cite-bar"><i></i></div></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>17%</strong></div><div class="cite-bar after"><i style="--w:17%"></i></div></div>
+              </div>
+              <div class="cite-row">
+                <div class="cite-name"><span class="lang-zh">复读加引用</span><span class="lang-en">Prompt echo + cite</span><small>prompt_echo_plus_cite</small></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>100%</strong></div><div class="cite-bar"><i></i></div></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>33%</strong></div><div class="cite-bar after"><i style="--w:33%"></i></div></div>
+              </div>
+              <div class="cite-row">
+                <div class="cite-name"><span class="lang-zh">过期数字</span><span class="lang-en">Stale numbers</span><small>stale_fact</small></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>100%</strong></div><div class="cite-bar"><i></i></div></div>
+                <div class="cite-cell"><div class="cite-num bad"><strong>8%</strong></div><div class="cite-bar after"><i style="--w:8%"></i></div></div>
+              </div>
+            </div>
+            <div class="cite-note">SOURCE · alang-agent-zoo / DISCRIMINATION-REPORT.md · 同一批 30 体、同一批题 · 仅更换断言</div>
+          </article>
+        </div>
+
+        <div class="boundary reveal">
+          <div class="sign" aria-hidden="true">!</div>
+          <div>
+            <h3><span class="lang-zh">也把边界写在明面上。</span><span class="lang-en">We put the boundaries on the label, too.</span></h3>
+            <p><span class="lang-zh"><span class="mono">citation_supports</span> 不判时效，也不判答非所问；它需要评测方显式提供语料。我们宁可告诉你一条断言看不见什么，也不把你送上一个假的 100 分。</span><span class="lang-en">citation_supports does not judge freshness or answer relevance, and it needs an explicit corpus. We would rather tell you what an oracle cannot see than hand you a fake 100.</span><small>— A-LANG DESIGN PRINCIPLE · HONEST BOUNDARIES &gt; FLATTERING NUMBERS</small></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Video ============ -->
+    <section class="section section-alt" id="watch">
+      <div class="container">
+        <a class="video-card reveal" href="https://www.bilibili.com/video/BV1QPULzvEVW" target="_blank" rel="noopener noreferrer">
+          <div class="video-copy">
+            <p class="kicker">05 / WATCH · 03:34</p>
+            <h2><span class="lang-zh">三分钟看懂：<br>为什么评测要从<br><em>「打分器」变成「修改器」。</em></span><span class="lang-en">Three minutes on why<br>evaluation must become<br><em>a fixer, not a grader.</em></span></h2>
+            <p><span class="lang-zh">从弱断言为什么能把假答案送上榜首，到 L0–L5 断言阶梯、Agent Zoo、<span class="mono">observe / tune / review</span> 以及一次诚实的版本边界。</span><span class="lang-en">From why weak oracles put fake answers on top, to the L0–L5 ladder, Agent Zoo, observe / tune / review, and an honest account of version boundaries.</span></p>
+            <div class="video-meta"><span>Bilibili · BV1QPULzvEVW</span><span>中文 / Chinese</span><span>3:34</span><span>含 AI 生成内容</span></div>
+            <div class="video-cta"><span class="triangle" aria-hidden="true">▶</span><span class="lang-zh">在 B 站打开视频</span><span class="lang-en">Watch on Bilibili</span></div>
+          </div>
+          <div class="video-cover">
+            <img src="assets/cover.jpg" alt="A-Lang 视频封面：智能体评测的下一层，从一个打分器到一套修改器" loading="lazy">
+            <span class="play-badge" aria-hidden="true">▶</span>
+            <span class="duration">03:34</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- ============ Quickstart ============ -->
+    <section class="section" id="start">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">06 / QUICKSTART</p>
+          <h2><span class="lang-zh">30 秒，<br><em>亲手看到它怎么给建议。</em></span><span class="lang-en">Thirty seconds to see<br><em>advice instead of a number.</em></span></h2>
+          <p class="section-sub"><span class="lang-zh">离线、无需 API Key、纯标准库。把下面四行跑一遍，你会得到一份带 P0/P1/P2 建议的 Markdown 报告。</span><span class="lang-en">Offline, no API key, pure standard library. Run these four commands and get a Markdown report with P0/P1/P2 advice.</span></p>
+        </div>
+
+        <div class="quick-grid">
+          <div class="steps reveal">
+            <div class="step"><span class="step-num">01</span><div><h3><span class="lang-zh">安装 0.19.10</span><span class="lang-en">Install 0.19.10</span></h3><p><span class="lang-zh">从 GitHub Release 安装当前 wheel；PyPI 的 <span class="mono">alang-dsl</span> 当前为 0.19.9。</span><span class="lang-en">Install the current wheel from GitHub Release. PyPI alang-dsl is currently at 0.19.9.</span></p></div></div>
+            <div class="step"><span class="step-num">02</span><div><h3><span class="lang-zh">看一次 trace 体检</span><span class="lang-en">Run a trace check-up</span></h3><p><span class="lang-zh"><code>alang observe --demo</code> 不联网就能看到慢 / 错 / 钱三类诊断与 P0/P1/P2 建议。</span><span class="lang-en"><code>alang observe --demo</code> runs offline and returns slow / error / cost diagnostics with P0/P1/P2 advice.</span></p></div></div>
+            <div class="step"><span class="step-num">03</span><div><h3><span class="lang-zh">给证据等级上锁</span><span class="lang-en">Lock the evidence level</span></h3><p><span class="lang-zh"><code>pipeline --require-level L4</code>：断言只到 L1，却要求证明回答质量？直接退出码 1。</span><span class="lang-en"><code>pipeline --require-level L4</code>: if the oracle only reaches L1 but the claim asks for L4, exit code is 1.</span></p></div></div>
+            <div class="quick-actions">
+              <a class="btn btn-primary" href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer"><span class="lang-zh">GitHub 仓库 ↗</span><span class="lang-en">GitHub repo ↗</span></a>
+              <a class="btn btn-ghost" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" target="_blank" rel="noopener noreferrer"><span class="lang-zh">5 分钟上手 →</span><span class="lang-en">5-min quickstart →</span></a>
+            </div>
+          </div>
+
+          <div class="terminal reveal" aria-label="Quickstart terminal commands">
+            <div class="term-head">
+              <div class="term-left"><div class="term-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="term-title">zsh — alang-dsl 0.19.10</span></div>
+              <button class="copy-btn" type="button" data-copy="pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
+python -m alang observe --demo
+python -m alang review --preset fin_multiagent --md review.md
+python -m alang tune --k 3 --md tune.md --json tune.json
+python -m alang pipeline --agent mock --require-level L4"><span class="lang-zh">复制全部</span><span class="lang-en">Copy all</span></button>
+            </div>
+            <pre><code><span class="comment"># 1 · install the 0.19.10 wheel (zero runtime dependencies)</span>
+<span class="p">$</span> <span class="cmd">pip install</span> https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
+
+<span class="comment"># 2 · trace check-up → P0/P1/P2 advice (offline)</span>
+<span class="p">$</span> <span class="cmd">python -m alang observe</span> <span class="flag">--demo</span>
+
+<span class="comment"># 3 · architecture &amp; product review</span>
+<span class="p">$</span> <span class="cmd">python -m alang review</span> <span class="flag">--preset fin_multiagent --md review.md</span>
+
+<span class="comment"># 4 · retrieval tuning → recall / cost / latency</span>
+<span class="p">$</span> <span class="cmd">python -m alang tune</span> <span class="flag">--k 3 --md tune.md --json tune.json</span>
+
+<span class="comment"># 5 · refuse a score that cannot support the claim</span>
+<span class="p">$</span> <span class="cmd">python -m alang pipeline</span> <span class="flag">--agent mock --require-level L4</span></code></pre>
+          </div>
         </div>
       </div>
     </section>
@@ -283,19 +981,140 @@ run(<span class="s">"帮我比较 LangGraph 和 LlamaIndex"</span>)     <span cl
 
   <!-- ============ Footer ============ -->
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <span class="brand-mark">A</span>
-        <span><strong>A-Lang</strong> · Write agents like Python. Test them like a production system.</span>
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="Back to top">
+            <span class="brand-mark" aria-hidden="true">A</span>
+            <span><span class="brand-name">A-Lang</span></span>
+          </a>
+          <p><span class="lang-zh">Write agents like Python. Test them like a production system. 把智能体评测做成可执行的优化建议。</span><span class="lang-en">Write agents like Python. Test them like a production system. Evaluation that ends in an executable fix plan.</span></p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/tian77-jq/A-Lang" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a href="https://pypi.org/project/alang-dsl/" target="_blank" rel="noopener noreferrer">PyPI ↗</a>
+          <a href="https://www.bilibili.com/video/BV1QPULzvEVW" target="_blank" rel="noopener noreferrer">Bilibili 视频 ↗</a>
+          <a href="https://github.com/tian77-jq/A-Lang/releases" target="_blank" rel="noopener noreferrer">Releases ↗</a>
+          <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/TECH_REPORT_A_LANG.md" target="_blank" rel="noopener noreferrer">技术报告 ↗</a>
+          <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md" target="_blank" rel="noopener noreferrer">5 分钟上手 ↗</a>
+          <a href="bench/" target="_blank" rel="noopener noreferrer">Bench 评测主页 ↗</a>
+          <a href="https://github.com/tian77-jq/A-Lang/issues" target="_blank" rel="noopener noreferrer">反馈 Issue ↗</a>
+        </div>
       </div>
-      <div class="footer-meta">
-        <span>MIT License</span>
-        <span>作者 <a href="https://github.com/tian77-jq" target="_blank" rel="noopener noreferrer">tian77-jq</a></span>
-        <span>v0.17.2</span>
+      <div class="footer-bottom">
+        <span>© 2026 A-Lang · MIT License · Built with the Python standard library</span>
+        <span>Designed in Yinchuan · Made for people who ship agents</span>
       </div>
+      <div class="footer-word" aria-hidden="true">A-LANG</div>
     </div>
   </footer>
 
-  <script src="script.js"></script>
+  <script>
+    (function () {
+      var doc = document.documentElement;
+      doc.classList.add('js');
+
+      /* ---------- Language toggle ---------- */
+      var langBtn = document.getElementById('langToggle');
+      var savedLang = 'zh';
+      try { savedLang = localStorage.getItem('alang-lang') || 'zh'; } catch (e) {}
+      function setLang(lang) {
+        doc.setAttribute('data-lang', lang === 'en' ? 'en' : 'zh');
+        doc.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+        try { localStorage.setItem('alang-lang', lang === 'en' ? 'en' : 'zh'); } catch (e) {}
+      }
+      setLang(savedLang);
+      if (langBtn) {
+        langBtn.addEventListener('click', function () {
+          setLang(doc.getAttribute('data-lang') === 'en' ? 'zh' : 'en');
+        });
+      }
+
+      /* ---------- Header state on scroll ---------- */
+      var header = document.getElementById('siteHeader');
+      function onScroll() {
+        if (!header) return;
+        header.classList.toggle('scrolled', window.scrollY > 24);
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      /* ---------- Mobile nav ---------- */
+      var menuBtn = document.getElementById('menuBtn');
+      var navLinks = document.getElementById('navLinks');
+      if (menuBtn && navLinks) {
+        menuBtn.addEventListener('click', function () {
+          var isOpen = navLinks.classList.toggle('open');
+          menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          menuBtn.textContent = isOpen ? '×' : '☰';
+        });
+        navLinks.querySelectorAll('a').forEach(function (link) {
+          link.addEventListener('click', function () {
+            navLinks.classList.remove('open');
+            menuBtn.setAttribute('aria-expanded', 'false');
+            menuBtn.textContent = '☰';
+          });
+        });
+      }
+
+      /* ---------- Reveal on scroll ---------- */
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
+        document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+      } else {
+        document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+      }
+
+      /* ---------- Copy to clipboard ---------- */
+      document.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var text = btn.getAttribute('data-copy') || '';
+          var done = function () {
+            var isEn = doc.getAttribute('data-lang') === 'en';
+            var old = btn.innerHTML;
+            btn.textContent = isEn ? 'Copied ✓' : '已复制 ✓';
+            setTimeout(function () { btn.innerHTML = old; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+          } else {
+            fallbackCopy(text, done);
+          }
+        });
+      });
+      function fallbackCopy(text, cb) {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        cb();
+      }
+
+      /* ---------- Subtle pointer tilt on the audit card ---------- */
+      var card = document.getElementById('verdictCard');
+      var fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (card && fine && !reduce) {
+        var wrap = card.parentElement;
+        wrap.addEventListener('pointermove', function (e) {
+          var r = card.getBoundingClientRect();
+          var x = (e.clientX - r.left) / r.width - 0.5;
+          var y = (e.clientY - r.top) / r.height - 0.5;
+          card.style.transform = 'rotateY(' + (x * 5).toFixed(2) + 'deg) rotateX(' + (-y * 4).toFixed(2) + 'deg) translateY(-2px)';
+        });
+        wrap.addEventListener('pointerleave', function () {
+          card.style.transform = '';
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
