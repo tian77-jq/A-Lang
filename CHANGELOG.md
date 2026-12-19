@@ -152,6 +152,19 @@
   `observe / ObserveReport / demo_trace`；新增 `tests/smoke_v41.py`，`tests/smoke_v16.py`
   动作空间断言同步为 `["algos", "tune", "review", "observe"]`。
 
+### 修复（代码审查轮：observe 判定口径、显示精度与跨线程 trace 上下文）
+
+- `alang/observe.py` 重复调用判定改为只认父子关系：同一父节点下同名子 span 达到阈值，
+  或父子链上同名 nested 才报循环，并新增 `reason` 字段区分「同一父节点下重复调用」与
+  「父子链上重复（疑似递归循环）」。压测批次里并列的 `agent.ask` 不再被误报为循环。
+- 延迟与窗口显示修复：新增 `_fmt_ms`（<1 ms 三位小数、<100 ms 一位小数、其余取整），
+  亚毫秒 span 不再显示成 `0.0 ms`；观测窗口改用 `%.3f 秒`，几十毫秒的窗口不再显示成
+  `0.0 秒`（吞吐量却非零的自相矛盾）。
+- `TraceRecorder.bind(trace_id, parent_id)`：让子线程/子任务继承父 span 的 trace 上下文；
+  `alang press` 的线程池 worker 把每次 `agent.ask` span 挂到 press 根 span 下并共享
+  trace_id，`alang observe` 能看到「压测批次 → N 次请求」的层级与关键路径。
+  `tests/smoke_v41.py` 新增回归断言（真实 press trace、并列根 span 不误报、短窗口显示）。
+
 ### 修复
 
 - 社区封闭测试报告（对 PyPI `alang-dsl 0.18.4` 的 208 项检查）三条 finding 逐条复核并收口：

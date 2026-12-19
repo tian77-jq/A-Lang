@@ -114,6 +114,24 @@ class TraceRecorder:
             self.end(sp, ok=False, message="%s: %s" % (type(exc).__name__, exc))
             raise
 
+    @contextmanager
+    def bind(self, trace_id: str, parent_id: str | None) -> Iterator[None]:
+        """在子线程/子任务里继承父 span 的 trace 上下文。
+
+        线程局部状态不会自动跨线程传播：压测线程池里的 agent.ask 若不带父上下文，
+        会和 press 根 span 拆成互不相关的 trace，可观测性就看不到「批次 → 单次请求」
+        的层级。用 bind 包住子任务即可（退出时恢复该线程原来的上下文）。
+        """
+        old_trace = getattr(self._local, "trace_id", None)
+        old_parent = getattr(self._local, "parent_id", None)
+        self._local.trace_id = trace_id
+        self._local.parent_id = parent_id
+        try:
+            yield
+        finally:
+            self._local.trace_id = old_trace
+            self._local.parent_id = old_parent
+
     def reset_trace(self, clear: bool = False) -> None:
         """开始一段全新 trace（例如一次新的压测批次）。
 

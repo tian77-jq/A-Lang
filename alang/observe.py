@@ -240,6 +240,15 @@ def _ratio(a: float, b: float) -> float:
     return (a / b) if b else 0.0
 
 
+def _fmt_ms(v: float) -> str:
+    """小数值保留 3 位，避免 0.04ms 被 %.1f 显示成 0.0 看起来像没测到。"""
+    if v < 1:
+        return "%.3f" % v
+    if v < 100:
+        return "%.1f" % v
+    return "%.0f" % v
+
+
 def _msg_sig(msg: str) -> str:
     if not msg:
         return "(无错误信息)"
@@ -362,14 +371,42 @@ def _failure_block(groups: dict[str, list[dict[str, Any]]], top: int) -> dict[st
 
 
 def _loops_block(groups: dict[str, list[dict[str, Any]]], threshold: int) -> list[dict[str, Any]]:
+    """同一父节点下同名子 span 重复 ≥ 阈值，或一条父子链上同名重复 ≥ 阈值。
+
+    只看父子关系，不把同一 trace 里并列的多个根 span 当循环——压测批次
+    （press + 多个并列 agent.ask）和并行 turn 共用 trace_id 时，根级计数会误报。
+    PRESS 节点下的并列子调用是批次不是重试，直接跳过。
+    """
     if threshold <= 1:
         return []
-    rows = []
+    rows: list[dict[str, Any]] = []
     for tid, trace_spans in groups.items():
-        cnt = Counter(s["name"] for s in trace_spans)
-        for name, c in cnt.items():
-            if c >= threshold:
-                rows.append({"trace_id": tid, "name": name, "count": c})
+        by_id, children, _roots, _dup, _orphans = _index_tree(trace_spans)
+        seen: set[tuple[str, str]] = set()
+        for pid, kids in children.items():
+            parent = by_id.get(pid)
+            if parent is not None and (parent["kind"].upper() == "PRESS"
+                                       or parent["name"].lower() == "press"):
+                continue
+            for name, c in Counter(x["name"] for x in kids).items():
+                if c >= threshold and (tid, name) not in seen:
+                    seen.add((tid, name))
+                    rows.append({"trace_id": tid, "name": name, "count": c,
+                                 "reason": "同一父节点下重复调用"})
+        for s in trace_spans:
+            chain: Counter = Counter()
+            node: dict[str, Any] | None = s
+            hops = 0
+            while node is not None and hops < 64:
+                chain[node["name"]] += 1
+                pid = node["parent_id"]
+                node = by_id.get(pid) if pid else None
+                hops += 1
+            for name, c in chain.items():
+                if c >= threshold and (tid, name) not in seen:
+                    seen.add((tid, name))
+                    rows.append({"trace_id": tid, "name": name, "count": c,
+                                 "reason": "父子链上重复（疑似递归循环）"})
     rows.sort(key=lambda r: (-r["count"], r["trace_id"], r["name"]))
     return rows
 
@@ -533,13 +570,13 @@ def _verdict(st: dict[str, Any], slo: dict[str, Any]) -> tuple[str, str]:
     err_rate = st["trace_error_rate"]
     target_p95 = slo.get("p95_ms") or 0.0
     if err_rate >= 0.2 or (target_p95 and p95 > 2 * target_p95):
-        return "failing", "有 %.0f%% 的 trace 出错、P95 为 %.1f ms：先按第二节的失败聚类与最慢 span 定位" \
-            % (100 * err_rate, p95)
+        return "failing", "有 %.0f%% 的 trace 出错、P95 为 %s ms：先按第二节的失败聚类与最慢 span 定位" \
+            % (100 * err_rate, _fmt_ms(p95))
     if err_rate >= 0.05 or slo.get("p95_ok") is False or slo.get("error_rate_ok") is False:
-        return "degraded", "出现 %.0f%% 的 trace 出错 / P95 %.1f ms：已有波动，建议先处理前三条建议" \
-            % (100 * err_rate, p95)
-    return "healthy", "错误率 %.0f%%、P95 %.1f ms：当前链路健康；重点补齐成本与诊断字段" \
-        % (100 * err_rate, p95)
+        return "degraded", "出现 %.0f%% 的 trace 出错 / P95 %s ms：已有波动，建议先处理前三条建议" \
+            % (100 * err_rate, _fmt_ms(p95))
+    return "healthy", "错误率 %.0f%%、P95 %s ms：当前链路健康；重点补齐成本与诊断字段" \
+        % (100 * err_rate, _fmt_ms(p95))
 
 
 def _advice(rep: "ObserveReport") -> list[ReviewItem]:
@@ -694,27 +731,28 @@ class ObserveReport:
         lines.append("- **一句话**：%s（%s）" % (self.status_text, _STATUS_LABEL.get(self.status, self.status)))
         lines.append("- **可观测性成熟度**：%.1f/100（%s %s）"
                      % (self.observability_score, self.grade, self.grade_label))
+        lat = self.latency_ms
         lines.append("- **规模**：%d 条 trace / %d 个 span；错误 span %d 个，出错 trace %.1f%%；"
-                     "span P50 %.1f ms，P95 %.1f ms，P99 %.1f ms"
+                     "span P50 %s ms，P95 %s ms，P99 %s ms"
                      % (self.trace_count, self.span_count, self.error_spans,
-                        100 * self.trace_error_rate, self.latency_ms.get("p50", 0.0),
-                        self.latency_ms.get("p95", 0.0), self.latency_ms.get("p99", 0.0)))
+                        100 * self.trace_error_rate, _fmt_ms(lat.get("p50", 0.0)),
+                        _fmt_ms(lat.get("p95", 0.0)), _fmt_ms(lat.get("p99", 0.0))))
         if self.trace_latency_ms:
-            lines.append("- **端到端（按 trace 算，从最早到最晚 span）**：P50 %.1f ms，P95 %.1f ms，"
-                         "最慢 %.1f ms；观测窗口 %.1f 秒，%.2f trace/秒"
-                         % (self.trace_latency_ms.get("p50", 0.0),
-                            self.trace_latency_ms.get("p95", 0.0),
-                            self.trace_latency_ms.get("max", 0.0),
+            tl = self.trace_latency_ms
+            lines.append("- **端到端（按 trace 算，从最早到最晚 span）**：P50 %s ms，P95 %s ms，"
+                         "最慢 %s ms；观测窗口 %.3f 秒，%.2f trace/秒"
+                         % (_fmt_ms(tl.get("p50", 0.0)), _fmt_ms(tl.get("p95", 0.0)),
+                            _fmt_ms(tl.get("max", 0.0)),
                             self.window_seconds, self.throughput_traces_per_sec))
         if self.self_time:
             top = self.self_time[0]
-            lines.append("- **最花时间的环节**：`%s` 自身耗时 %.1f ms（占全部自身耗时 %.1f%%）"
-                         % (top["name"], top["self_ms"], top["pct"]))
+            lines.append("- **最花时间的环节**：`%s` 自身耗时 %s ms（占全部自身耗时 %.1f%%）"
+                         % (top["name"], _fmt_ms(top["self_ms"]), top["pct"]))
         if self.slo:
             bits = []
             if "p95_ms" in self.slo:
-                bits.append("P95 %.1f ms / 目标 %.1f ms → %s"
-                            % (self.latency_ms.get("p95", 0.0), self.slo["p95_ms"],
+                bits.append("P95 %s ms / 目标 %s ms → %s"
+                            % (_fmt_ms(lat.get("p95", 0.0)), _fmt_ms(self.slo["p95_ms"]),
                                "达标" if self.slo.get("p95_ok") else "未达标"))
             if "error_rate" in self.slo:
                 bits.append("错误 trace 率 %.1f%% / 目标 %.1f%% → %s"
@@ -731,21 +769,25 @@ class ObserveReport:
             lines += ["### 最慢的 span", "", "| 排名 | trace | span | 耗时 ms | 占全部 span 耗时 |",
                       "|---|---|---|---|---|"]
             for i, r in enumerate(self.slowest_spans, 1):
-                lines.append("| %d | `%s` | %s | %.1f | %.1f%% |"
-                             % (i, str(r["trace_id"])[:12], r["name"], r["duration_ms"], r["share"]))
+                lines.append("| %d | `%s` | %s | %s | %.1f%% |"
+                             % (i, str(r["trace_id"])[:12], r["name"],
+                                _fmt_ms(r["duration_ms"]), r["share"]))
             lines.append("")
         if self.self_time:
             lines += ["### 自身耗时排名（瓶颈归因，近似）", "",
                       "| 排名 | 环节 | 自身耗时 ms | 占比 |", "|---|---|---|---|"]
             for i, r in enumerate(self.self_time[:8], 1):
-                lines.append("| %d | %s | %.1f | %.1f%% |" % (i, r["name"], r["self_ms"], r["pct"]))
+                lines.append("| %d | %s | %s | %.1f%% |"
+                             % (i, r["name"], _fmt_ms(r["self_ms"]), r["pct"]))
             lines += ["", "_口径：自身耗时 = span 总耗时 − 直接子 span 耗时之和；有并行子调用时会低估，"
                           "只用于找大头。_", ""]
         if self.critical_paths:
             lines += ["### 最长链路（关键路径）", ""]
             for r in self.critical_paths[:5]:
-                chain = " → ".join("%s(%.1fms)" % (p["name"], p["duration_ms"]) for p in r["path"])
-                lines.append("- `%s`（%.1f ms）：%s" % (str(r["trace_id"])[:12], r["duration_ms"], chain))
+                chain = " → ".join("%s(%sms)" % (p["name"], _fmt_ms(p["duration_ms"]))
+                                   for p in r["path"])
+                lines.append("- `%s`（%s ms）：%s"
+                             % (str(r["trace_id"])[:12], _fmt_ms(r["duration_ms"]), chain))
             lines.append("")
         if self.failure_clusters:
             lines += ["### 失败聚类（按 span 名 + 错误签名归一）", "",
@@ -762,8 +804,9 @@ class ObserveReport:
         if self.loops:
             lines += ["### 重复调用（可能是循环/重试失控）", ""]
             for r in self.loops[:5]:
-                lines.append("- `%s`：%s 出现 %d 次"
-                             % (str(r["trace_id"])[:12], r["name"], r["count"]))
+                lines.append("- `%s`：%s 出现 %d 次（%s）"
+                             % (str(r["trace_id"])[:12], r["name"], r["count"],
+                                r.get("reason", "重复调用")))
             lines.append("")
         if not (self.slowest_spans or self.failure_clusters or self.loops):
             lines += ["- 没有可展示的延迟/失败明细。", ""]

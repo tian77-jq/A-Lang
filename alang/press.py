@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from collections import namedtuple
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -287,7 +288,7 @@ def press(agent: Agent, questions: Iterable[str], *,
         "burst": capacity, "serialized": serialized,
     }) as sp:
         results, dur = _run_load(target, qs, n=n, bucket=bucket,
-                                 concurrency=concurrency)
+                                 concurrency=concurrency, parent_sp=sp)
         rep = _build_report(
             agent_name=agent.name, n=n, dur=dur, results=results, expect=expect,
             expect_by_question=expect_by_question,
@@ -309,18 +310,24 @@ def press(agent: Agent, questions: Iterable[str], *,
 
 
 def _run_load(target: Any, qs: list[str], *, n: int, bucket: TokenBucket,
-              concurrency: int) -> tuple[list[tuple[float, str | None, Any]], float]:
+              concurrency: int, parent_sp: Any | None = None
+              ) -> tuple[list[tuple[float, str | None, Any]], float]:
     """按令牌桶定速施压 n 次，返回 [(延迟, 错误, Answer)] 与总耗时（秒）。
 
     每个请求独立取一个令牌后再发起，因此并发下也严格限制在目标 QPS 附近；
     线程池大小 = concurrency，实际并发不超过它。
+    给定 parent_sp 时，每次请求的 span 都挂在 press 根 span 下并沿用同一 trace_id，
+    这样 observe 能看到「一个压测批次 → N 次请求」的层级，而不是 N 条孤立 trace。
     """
     results: list[tuple[float, str | None, Any]] = []
 
     def worker(q: str) -> None:
         bucket.acquire()
+        ctx = tracer.bind(parent_sp.trace_id, parent_sp.span_id) if parent_sp is not None \
+            else nullcontext()
         try:
-            ans = target(q)
+            with ctx:
+                ans = target(q)
             results.append(_Call(ans.latency_ms, ans.error, ans, q))
         except Exception as exc:  # noqa: BLE001
             results.append(_Call(0.0, "%s: %s" % (type(exc).__name__, exc), None, q))

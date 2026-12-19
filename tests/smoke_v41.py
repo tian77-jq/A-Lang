@@ -283,6 +283,35 @@ def t_nl() -> None:
           err is not None and "trace" in err, str(err))
 
 
+def t_press_trace() -> None:
+    from alang import load, press, tracer
+
+    tracer.clear()
+    agent = load("mock")
+    rep = press(agent, ["hello", "hi"], qps=10, duration=0.2, concurrency=2)
+    spans = tracer.export()
+    press_sp = next((s for s in spans if s["name"] == "press"), None)
+    asks = [s for s in spans if s["name"] == "agent.ask"]
+    check("press 批次内请求共享 press trace_id 并挂在 press 根 span 下",
+          press_sp is not None and rep.total >= 1 and bool(asks)
+          and all(s["trace_id"] == press_sp["trace_id"]
+                  and s["parent_id"] == press_sp["span_id"] for s in asks),
+          str([(s.get("trace_id"), s.get("parent_id")) for s in spans]))
+    o = observe(spans, name="press")
+    check("observe(press trace)：单 trace、有父子层级、不误报循环",
+          o.trace_count == 1 and bool(o.critical_paths) and o.loops == [],
+          "%d %s %s" % (o.trace_count, o.critical_paths, o.loops))
+    tracer.clear()
+    roots = [{"trace_id": "batch", "span_id": "r%d" % i, "parent_id": "", "name": "agent.ask",
+              "kind": "TURN", "start_ns": i * 1_000_000, "end_ns": i * 1_000_000 + 500_000,
+              "status": {"code": "OK", "message": ""}} for i in range(5)]
+    o2 = observe(roots)
+    md2 = o2.to_markdown()
+    check("同 trace 多个并列根 span 不误报循环", o2.loops == [], str(o2.loops))
+    check("毫秒级窗口不再被格式化成 0.0 秒",
+          "观测窗口 0.0 秒" not in md2 and "观测窗口 0.00" in md2)
+
+
 def main() -> int:
     print("== smoke_v41：observe 可观测性体检 ==")
     t_demo()
@@ -290,6 +319,7 @@ def main() -> int:
     t_slo_and_scores()
     t_cli()
     t_nl()
+    t_press_trace()
     if FAILS:
         print("\nsmoke_v41: FAIL %d 项" % len(FAILS))
         for f in FAILS:

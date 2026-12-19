@@ -272,7 +272,10 @@ files, or in-memory `Span` objects) and produces a human-first report:
 2. **Where it fails** — failure clusters normalised by span name + error signature
    (`timeout: HTTP 504 for request 12345` → `timeout: HTTP N for request N`), root-cause
    candidates (deepest, earliest failing leaf), and repeated-call loop warnings (same span
-   name ≥ N times in one trace).
+   name ≥ N times under one parent, or repeated along a parent chain — parallel root spans from
+   a batch or load test are not loops; each warning carries a `reason`). `alang press` now binds
+   its worker-thread `agent.ask` spans under the `press` root span in the same trace, so the
+   batch → request hierarchy and critical path are visible to `observe`.
 3. **Where the money goes** — token and cost totals by model and by span name when attributes
    carry `tokens` / `prompt_tokens` / `completion_tokens` / `cost_usd`; if nothing is recorded
    it says so explicitly instead of inventing numbers.
@@ -301,7 +304,7 @@ numbers would have exposed — `zoo_dashboard.py` template split into `tools/zoo
 
 ```text
 $ python -m alang quality
-代码质量体检：57 个文件 / 21487 行代码
+代码质量体检：57 个文件 / 21555 行代码
   评分 94.35（A）  正确性 100.00 / 可维护性 100.00  error=0 warning=0 info=42
 ```
 
