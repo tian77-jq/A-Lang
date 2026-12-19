@@ -1,6 +1,9 @@
 # alang-dsl 0.19.10 — 从「打分」到「可执行的优化建议」
 
-发布时间：2026-12-19 · PyPI：`pip install alang-dsl==0.19.10` · 接口自 0.19.9 冻结，本版只做增量，不删既有导出。
+发布时间：2026-12-19 · GitHub Release：`v0.19.10`（附 `alang_dsl-0.19.10-py3-none-any.whl` 与 sdist） · 接口自 0.19.9 冻结，本版只做增量，不删既有导出。
+
+> 安装：`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl`
+> （PyPI 同步后：`pip install alang-dsl==0.19.10`）。
 
 这一版在 0.19.9 的评测引擎之上，把「评测只是手段，建议才是交付物」落成六个可直接调用的模块：
 断言阶梯、知识库调参、架构/产品评审、真实项目踩坑库、可观测性体检，以及更硬的测试与质量门禁。

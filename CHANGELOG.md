@@ -3,10 +3,11 @@
 本文件按版本倒序记录 `alang-dsl` 的对外变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
-> **状态说明（2026-12-19）**：**0.19.10 已发布到 PyPI**（`pip install alang-dsl==0.19.10`），
-> git tag `v0.19.10` 与 GitHub Release 同步创建；0.19.0 ~ 0.19.8 只在本仓库内部迭代，未单独发包。
-> 接口自 0.19.9 起冻结（见 `docs/API_FREEZE_v1.md`），0.19.10 只做增量能力与修复，不删既有导出。
-> 每版完整发布说明见 `docs/RELEASE_NOTES_v0.19.0.md` ~ `v0.19.10.md`，本文件给出摘要与跨版本主线。
+> **状态说明（2026-12-19）**：**0.19.10 已创建 GitHub Release `v0.19.10`**（附 wheel + sdist）；
+> PyPI 上传待完成（仓库的 trusted publisher 尚未配置，可运行 `publish_01910.ps1` 用 API token 上传，
+> 或先在 PyPI 配置 trusted publisher 后重跑失败的 publish workflow）。上传后即可 `pip install alang-dsl==0.19.10`。
+> 0.19.0 ~ 0.19.8 只在本仓库内部迭代，未单独发包；接口自 0.19.9 起冻结（见 `docs/API_FREEZE_v1.md`），
+> 0.19.10 只做增量能力与修复，不删既有导出。每版完整发布说明见 `docs/RELEASE_NOTES_v0.19.0.md` ~ `v0.19.10.md`。
 
 退出码约定（0.19.7 起固定，CI 依赖它们区分"谁的问题"）：
 

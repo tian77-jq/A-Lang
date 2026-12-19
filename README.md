@@ -24,7 +24,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 ### 30 秒跑通（离线、无需 API Key）
 
 ```bash
-pip install alang-dsl==0.19.10
+pip install alang-dsl==0.19.10                           # 或装 GitHub Release 附件（见 Quick start）
 alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
@@ -582,6 +582,9 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ```bash
 # 方式一：PyPI（推荐）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
+
+# 方式一·备用：直接从 GitHub Release 附件安装（PyPI 同步前可用）
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
 
 # 方式一·锁版：钉在最新稳定版
 pip install alang-dsl==0.19.10
