@@ -32,8 +32,9 @@ python -m alang pipeline --agent mock --require-level L4
 - [x] GitHub README 首屏改版：视频封面、三条核心差异、官网 / 视频 / Bench 入口、PyPI 版本状态说明。
 - [x] GitHub 仓库描述、9 个 topics、Discussions 已启用。
 - [x] 旧版 Bench 页面迁到 `/bench/`，官网首页与 Bench 分工明确。
-- [ ] B 站动态 / 专栏二次曝光（可直接发下面「B 站动态」）。
-- [ ] 公众号重新推送（需登录公众号后台；文章标题可沿用 B 站，结尾加官网）。
+- [x] 微信公众号首发文章已发布：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`（2026-12-19 13:51）。
+- [ ] B 站动态 / 专栏二次曝光：B 站动态提示账号等级不足，暂无法发送；视频已正常发布。
+- [~] 微信公众号第二篇文章：`《别再给智能体只打一个分数：用 30 个「坏 Agent」测出评测盲区》` 已排版、配好封面并保存草稿，已进入发表流程，当前停在管理员微信扫码验证（内容见 `docs/WECHAT_ARTICLE_2_wechat.html`）。
 - [ ] 知乎 / 掘金 / CSDN / V2EX / Linux.do / 小红书分发。
 - [ ] PyPI 0.19.10 发布：GitHub Actions `pypa/gh-action-pypi-publish` 报 `invalid-publisher`，需在 PyPI 项目 Settings → Publishing 添加 Trusted Publisher（owner `tian77-jq`、repo `A-Lang`、workflow `publish.yml`、environment `pypi`），或使用 PyPI API token 上传。
 
