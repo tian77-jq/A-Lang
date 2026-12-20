@@ -6,6 +6,8 @@
 
 > 在这批题、这套断言、这个延迟/错误率要求下，哪个配置能稳定过线，并且每次成功最便宜？
 
+理论推导（约束最优化、成功成本公式、`pass^k`、Wilson 置信区间、样本量、级联盈亏平衡、边界反例）见配套文档：[`MODEL_FIT_THEORY_CN.md`](MODEL_FIT_THEORY_CN.md)。
+
 ---
 
 ## 1. 为什么单看模型分数会选错
@@ -56,6 +58,13 @@ python -m alang fit --demo
 | **单次成功成本** `cost_per_success` | 总成本 ÷ 通过次数 | 失败调用、重试、升级前的尝试都算成本；比 token 单价真实 |
 
 此外还报告：错误率、平均延迟、P95 延迟、总 token、总成本、月成本（给了 `volume` 时）。P95 使用线性插值；延迟缺失不会冒充 0 ms，但也不会被纳入样本。
+
+**不确定性与失败定位（v0.19.10 新增）：**
+
+- 每行带 `pass_rate_ci` 与 `pass_all_rate_ci`：Wilson 95% 置信区间，Markdown 表里显示为 `通过率 [95%CI]`；小样本的 100% 不会被写成“绝对稳定”。
+- 如果推荐配置的 Wilson 下界低于 `min_pass_rate`，报告会加“样本量提醒”，提示放量前加题或多跑几轮。
+- 每行带 `failed_cases`：列出未全过的题 `id`、标签、`passed_attempts/attempts`、是否抖动、错误数与首个失败样本（截断）；Markdown 会生成“**失败题定位**”。
+- `repeat=1` 时报告会提醒看不出抖动；生产选型建议 `repeat>=3`。
 
 **成本诚实原则**：成本来自每次 `Answer.usage["cost"]`。只要有一次尝试没有有限非负的 `cost`，这个配置就标记为「成本数据不完整」：不会把缺失当 0，也不会让它参与「成功成本最低」的推荐或路由预览。
 
@@ -139,7 +148,34 @@ alang fit \
 
 # CI 门禁：没有任何配置过线时退出码 1
 alang fit --target ... --suite my_suite.json --gate
+
+# 多厂商批量配置（密钥只写环境变量名，不写明文；推荐）
+alang fit --config examples/model_fit_multivendor.json \
+  --suite data/model_fit_real_suite.json --repeat 3 \
+  --min-pass-rate 0.90 --min-pass-all-rate 0.80 \
+  --max-error-rate 0.05 --max-cost-per-success 0.001 \
+  --gate --md reports/fit.md --json reports/fit.json
 ```
+
+`--config` 的 JSON 结构：
+
+```json
+{
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "key_env": "DASHSCOPE_API_KEY",
+  "volume": 10000,
+  "baseline": "qwen3.8-max（旗舰·参考）",
+  "targets": [
+    {"label": "qwen-plus（裸跑）", "model": "qwen-plus", "price": [0.8, 2.0], "max_tokens": 1200},
+    {"label": "glm-5.4（裸跑）", "model": "glm-5.4", "price": [8.0, 28.0], "max_tokens": 1200}
+  ]
+}
+```
+
+- 顶层/单个 target 都可以写 `base_url`、`key_env`；target 可覆盖顶层。
+- `price` 是 `[输入价, 输出价]`（元/百万 token）；不写则尝试用 `api_agent` 内置价格表，仍未知则成本缺失（不猜 0）。
+- 可用 `system` 直接写提示词，或用 `system_file` 指向相对配置文件目录的文本文件（技能包消融时省得把长提示词塞进 JSON）。
+- **安全限制**：配置里出现 `api_key` 或 `key` 明文会直接报错，要求改用 `key_env` 环境变量名。
 
 参数表：
 
@@ -147,6 +183,7 @@ alang fit --target ... --suite my_suite.json --gate
 |---|---|
 | `--demo` | 跑合成演示（非真实跑分） |
 | `--target` | 可重复：`mock` / `http(s)://ALP` / 适配器字符串 |
+| `--config` | 多模型 API 配置 JSON（与 `--target` 互斥；密钥只写 `key_env`） |
 | `--label` | 可重复：配置显示名，建议写「模型 + 技能/脚手架」 |
 | `--suite` | 推荐：suite.json，逐题 `expect` 断言 |
 | `--questions` + `--expect` | 题集文件（每行一题）+ 全局断言 JSON |
@@ -191,10 +228,12 @@ alang fit --target ... --suite my_suite.json --repeat 3 --gate --md fit.md --jso
 ## 7. 建议怎么读这份报告
 
 1. **先看第一行结论**：推荐哪个配置、是否过线、省多少。
-2. **再看表格的「过线」与「未满足」**：确认推荐不是靠放宽门槛得来的。
+2. **再看表格的「通过率 [95%CI]」与「过线/未满足」**：点估计漂亮不等于置信下界也过线；推荐不是靠放宽门槛得来的。
 3. **看 pass^k 与抖动率**：如果单次通过率漂亮但全次通过率明显更低，先修稳定性，别急着放量。
-4. **看断言档位**：`medium` 只能按内容/证据口径解读；要宣称强质量结论，需要 `strong` 档断言。
-5. **最后看路由预览与 P0/P1/P2 建议**：把它当下一步实验计划，不是已实现的收益。
+4. **看失败题定位**：哪类题、哪些题挂了，是稳定不会还是时好时坏；这直接决定下一步是加技能、换模型还是修断言。
+5. **看 warnings**：样本量提醒、成本缺失、`repeat=1` 都会写在 warnings 里，不能跳过。
+6. **看断言档位**：`medium` 只能按内容/证据口径解读；要宣称强质量结论，需要 `strong` 档断言。
+7. **最后看路由预览与 P0/P1/P2 建议**：把它当下一步实验计划，不是已实现的收益。
 
 常见场景的建议：
 
@@ -212,7 +251,7 @@ alang fit --target ... --suite my_suite.json --repeat 3 --gate --md fit.md --jso
 
 - **不是通用榜单**：只比较同一题集、同一断言、同一重复次数下的实测；题集换了结论可能变。
 - **演示是合成数据**：`fit_demo()` 只用于展示口径，不代表任何真实模型或真实价格。
-- **成本口径由你提供**：`fit` 不做价格表换算，只汇总 `Answer.usage["cost"]`；不同配置必须用同一币种/单位。
+- **成本口径由你提供**：`fit` 只汇总 `Answer.usage["cost"]`，不做价格表换算；`api_agent` 在模型命中内置价目表或显式 `price` 时会按真实 token 用量写入 `cost`，未知模型仍保持缺失，不猜 0。不同配置必须用同一币种/单位。
 - **单轮限制**：多轮对话、带 suite 级自定义 `checks` 的套件暂不支持；请先用 `run_suite`，或拆成单轮题集。
 - **不替你做路由**：`routing_preview` 只是估算；A-Lang 不在这里内置路由器，也不把 LLM 自评当唯一升级信号。
 - **接口冻结**：`fit` 是 0.19.9 冻结线之后的新增能力（新增导出与子命令），不删除既有 API。
@@ -263,3 +302,23 @@ python -X utf8 tests/smoke_v43.py
 完整数据、题集与局限：[`reports/model_fit_real_2026-12-20/README.md`](../reports/model_fit_real_2026-12-20/README.md)。
 
 同时 `api_agent` 已补齐真实 HTTP 调用、延迟计时、`usage["cost"]` 自动估算（内置 `PRICING` 或显式 `price`）以及 JSON 回答的 `raw` 解析——这样 `fit` 才能直接拿真实 API 配置来跑。
+
+### 11.1 多厂商对比（2026-12-20，`--config` 实测）
+
+用 `alang fit --config examples/model_fit_multivendor.json` 在 6 个裸模型上跑了同样的 12 题 × 3 次（216 次真实调用，总花费约 ¥0.946）：
+
+| 配置 | 通过率 [95%CI] | pass³ | 抖动率 | 单次成功成本(¥) | 月成本(¥, 1 万次) | 过线 |
+|---|---|---:|---:|---:|---:|---|
+| **qwen-plus** | **100.0% [90.4–100.0%]** | 100% | 0% | **0.000197** | **1.97** | ✅ 推荐 |
+| deepseek-v4.1-flash | 100.0% [90.4–100.0%] | 100% | 0% | 0.000512 | 5.12 | ✅ 备选 |
+| qwen-flash | 80.6% [65.0–90.2%] | 75.0% | 8.3% | 0.000135 | 1.09 | ❌ 质量未过线 |
+| glm-5.4 | 100.0% [90.4–100.0%] | 100% | 0% | 0.005388 | 53.88 | ❌ 成本超线 |
+| kimi-k3.1-pro | 100.0% [90.4–100.0%] | 100% | 0% | 0.013339 | 133.39 | ❌ 成本超线 |
+| qwen3.8-max（参考） | 100.0% [90.4–100.0%] | 100% | 0% | 0.006747 | 67.47 | ❌ 成本超线 |
+
+- 结论不变：**`qwen-plus（裸跑）` 够用且最省**，较旗舰省 97.1%。DeepSeek-V4.1-Flash 也过线，单次成功成本约为 Qwen-Plus 的 2.6 倍，可作为第二供应商备选。
+- GLM-5.4 / Kimi-K3.1-Pro / 旗舰都 100% 通过，但单次成功成本是 Qwen-Plus 的 27–68 倍；这不是说它们能力差，而是这套题和这个门禁下“过配”了。
+- `qwen-flash` 这次 80.6%，失败定位显示在 `logic_truth`（答成丙，应为乙）、`finance_return`（只许输出百分数却给了算式）和 `math_discount`（2/3 抖动，末行格式不稳定）——**模型短板主要在指令遵循与简单逻辑，不是单纯算错**。
+- Doubao/火山方舟未测：当前环境只确认了 `DASHSCOPE_API_KEY`（百炼已覆盖 Qwen、DeepSeek、智谱、Kimi 托管模型）与欠费 402 的 `DEEPSEEK_API_KEY`，没有可用的方舟 Key；不拿其他模型冒充豆包。若补充方舟 Key，把它按同样格式加进 `--config` 即可复测。
+
+完整数据：[`reports/model_fit_multivendor_2026-12-20/README.md`](../reports/model_fit_multivendor_2026-12-20/README.md)。

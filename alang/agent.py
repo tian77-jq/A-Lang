@@ -831,6 +831,11 @@ PRICING: dict[str, tuple[float, float]] = {
     "qwen-plus": (0.8, 2.0),
     "qwen3.8-max": (12.0, 36.0),
     "qwen3.8-max-0902": (12.0, 36.0),
+    # 阿里云百炼上的第三方模型标准价（2026-12-20 查询，元/百万 token）：
+    # glm-5.4 8/28；kimi-k3.1-pro 13/68；deepseek-v4.1-flash 闲时 1/4、忙时 2/8（此处为闲时价，忙时请显式传 price）
+    "glm-5.4": (8.0, 28.0),
+    "kimi-k3.1-pro": (13.0, 68.0),
+    "deepseek-v4.1-flash": (1.0, 4.0),
 }
 
 

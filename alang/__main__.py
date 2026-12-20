@@ -909,6 +909,64 @@ def _cmd_tune(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_fit_api_targets(path: str) -> tuple[dict[str, object], dict[str, object]]:
+    """从 JSON 配置批量构造 API 模型（多厂商选型用）。
+
+    密钥只认环境变量名（key_env），不接受明文写进配置文件；返回 (label->agent, 配置顶层)。
+    """
+    import json
+    import os
+    from pathlib import Path
+    from .agent import api_agent
+
+    p = Path(path)
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("fit 配置文件必须是 JSON 对象")
+    targets = data.get("targets")
+    if not isinstance(targets, list) or not targets:
+        raise ValueError("fit 配置缺少非空的 targets 数组")
+    models: dict[str, object] = {}
+    for i, t in enumerate(targets):
+        if not isinstance(t, dict):
+            raise ValueError("targets[%d] 必须是对象" % i)
+        if t.get("api_key") is not None or t.get("key") is not None:
+            raise ValueError("安全限制：不要在配置文件里写明文密钥；请用 key_env 指定环境变量名")
+        label = str(t.get("label") or t.get("name") or t.get("model") or "api-%d" % (i + 1))
+        if label in models:
+            raise ValueError("配置里 label 重复：%s" % label)
+        base_url = t.get("base_url") or data.get("base_url")
+        model = t.get("model")
+        if not base_url or not model:
+            raise ValueError("targets[%d] 缺少 base_url 或 model" % i)
+        key_env = t.get("key_env") or data.get("key_env")
+        if not key_env:
+            raise ValueError("targets[%d] 缺少 key_env（存放密钥的环境变量名）" % i)
+        api_key = os.environ.get(str(key_env))
+        if not api_key:
+            raise ValueError("环境变量 %s 未设置，无法调用 %s" % (key_env, label))
+        price = t.get("price")
+        if price is not None:
+            if (not isinstance(price, (list, tuple)) or len(price) != 2):
+                raise ValueError("targets[%d].price 必须是 [输入价, 输出价]" % i)
+            price = (float(price[0]), float(price[1]))
+        system = t.get("system")
+        if t.get("system_file"):
+            sp = (p.parent / str(t["system_file"])).resolve()
+            system = sp.read_text(encoding="utf-8")
+        if system is not None:
+            system = str(system)
+        max_tokens = t.get("max_tokens")
+        if max_tokens is not None:
+            max_tokens = int(max_tokens)
+        models[label] = api_agent(
+            base_url=str(base_url), api_key=api_key, model=str(model), name=label,
+            system=system, temperature=float(t.get("temperature", 0.0)),
+            timeout=float(t.get("timeout", 30.0)), max_tokens=max_tokens,
+            price=price, peak=bool(t.get("peak", False)))
+    return models, data
+
+
 def _cmd_fit(args: argparse.Namespace) -> int:
     """够用线：同题实测多配置，按「过线 + 成功成本最低」给推荐。"""
     from pathlib import Path
@@ -921,8 +979,14 @@ def _cmd_fit(args: argparse.Namespace) -> int:
         if args.demo:
             rep = fit_demo()
         else:
-            if not args.target:
-                print("请给至少一个 --target（mock / http(s)://ALP / 适配器），或加 --demo 看演示。")
+            if not args.target and not args.config:
+                print("请给至少一个 --target，或 --config 多模型配置，或加 --demo 看演示。")
+                return 2
+            if args.config and args.target:
+                print("--config 与 --target 不能同时使用；多模型请都写进配置。")
+                return 2
+            if args.config and args.label:
+                print("--label 只与 --target 搭配；--config 里每个 target 自带 label。")
                 return 2
             if not args.suite and not args.questions:
                 print("fit 需要 --suite suite.json（推荐），或 --questions 文件 + --expect JSON。")
@@ -945,18 +1009,26 @@ def _cmd_fit(args: argparse.Namespace) -> int:
                                  max_p95_ms=args.max_p95_ms,
                                  max_cost_per_success=args.max_cost_per_success,
                                  max_monthly_cost=args.max_monthly_cost)
-            loaded = [_load(t) for t in args.target]
-            labels = args.label or []
-            if labels and len(labels) != len(loaded):
-                print("--label 数量（%d）必须与 --target 数量（%d）一致"
-                      % (len(labels), len(loaded)))
-                return 2
-            names = labels or [getattr(a, "name", "config-%d" % (i + 1))
-                               for i, a in enumerate(loaded)]
-            models = dict(zip(names, loaded))
+            config_data: dict[str, object] = {}
+            if args.config:
+                models, config_data = _load_fit_api_targets(args.config)
+                volume = args.volume if args.volume is not None else config_data.get("volume")
+                baseline = args.baseline if args.baseline is not None else config_data.get("baseline")
+            else:
+                loaded = [_load(t) for t in args.target]
+                labels = args.label or []
+                if labels and len(labels) != len(loaded):
+                    print("--label 数量（%d）必须与 --target 数量（%d）一致"
+                          % (len(labels), len(loaded)))
+                    return 2
+                names = labels or [getattr(a, "name", "config-%d" % (i + 1))
+                                   for i, a in enumerate(loaded)]
+                models = dict(zip(names, loaded))
+                volume = args.volume
+                baseline = args.baseline
             rep = fit_models(models, suite=suite, questions=questions, expect=expect,
                              repeat=args.repeat, requirement=req,
-                             volume=args.volume, baseline=args.baseline)
+                             volume=volume, baseline=baseline)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         print("fit 失败：%s" % exc)
         return 2
@@ -1374,6 +1446,8 @@ def _add_fit_cmd(sub: Any) -> None:
     ft.add_argument("--demo", action="store_true", help="跑合成演示（非真实模型跑分）")
     ft.add_argument("--target", action="append", default=None,
                     help="被测配置（可重复）：mock / http(s)://ALP / 适配器；配置名用 --label")
+    ft.add_argument("--config", default=None,
+                    help="多模型 API 配置 JSON（targets 数组；密钥用 key_env 环境变量名，不接受明文）")
     ft.add_argument("--label", action="append", default=None,
                     help="配置显示名（可重复，与 --target 一一对应）")
     ft.add_argument("--suite", default=None, help="suite.json（推荐，逐题 expect 断言）")

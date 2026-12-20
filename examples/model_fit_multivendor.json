@@ -1,0 +1,44 @@
+{
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "key_env": "DASHSCOPE_API_KEY",
+  "volume": 10000,
+  "baseline": "qwen3.8-max（旗舰·参考）",
+  "targets": [
+    {
+      "label": "qwen-flash（裸跑）",
+      "model": "qwen-flash",
+      "price": [0.2, 1.5],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen-plus（裸跑）",
+      "model": "qwen-plus",
+      "price": [0.8, 2.0],
+      "max_tokens": 1200
+    },
+    {
+      "label": "deepseek-v4.1-flash（裸跑）",
+      "model": "deepseek-v4.1-flash",
+      "price": [1.0, 4.0],
+      "max_tokens": 1200
+    },
+    {
+      "label": "glm-5.4（裸跑）",
+      "model": "glm-5.4",
+      "price": [8.0, 28.0],
+      "max_tokens": 1200
+    },
+    {
+      "label": "kimi-k3.1-pro（裸跑）",
+      "model": "kimi-k3.1-pro",
+      "price": [13.0, 68.0],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen3.8-max（旗舰·参考）",
+      "model": "qwen3.8-max-0902",
+      "price": [12.0, 36.0],
+      "max_tokens": 1200
+    }
+  ]
+}

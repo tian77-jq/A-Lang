@@ -192,20 +192,27 @@ alang leaderboard --target http://a --target http://b --preset qa_cited --junit 
 - **先过硬门槛再比省钱**：通过率、全次通过率 `pass^k`、错误率、P95、成功成本、月成本、断言档位；
 - **单次成功成本 = 总成本 ÷ 通过次数**：失败调用与重试都算钱，缺 `usage.cost` 不会冒充 0；
 - **看见抖动**：同一题重复 `repeat` 次（默认 3），只有每次都过才算稳；
+- **统计不确定性与失败定位**：每行带 Wilson 95% 置信区间，小样本/区间过宽会提醒；列出未全过的题、标签、抖动与首个失败样本，直接指向要修哪类题；
+- **多厂商一键配置**：`alang fit --config examples/model_fit_multivendor.json` 支持 Qwen / DeepSeek / 智谱 GLM / Kimi 等 OpenAI 兼容端点；密钥只写环境变量名，拒绝明文；
 - **路由预览是上限估算**：便宜先走、失败升级参考能省多少，同时明确假设与未计项；
 - 演示「小模型 + 技能包」相比旗舰成功成本省 **96.5%**、月成本 ¥20 vs ¥600（合成演示，非真实跑分）。
 - **真实首测（2026-12-20）**：Qwen 三档 × 裸跑/技能包 × 12 题 × 3 次 = 216 次真实 API 调用（约 ¥0.588）。推荐 **`qwen-plus（裸跑）`**：通过率 100%、pass³ 100%、单次成功成本 ¥0.000197，较旗舰 `qwen3.8-max` 省 **96.96%**；`qwen-flash` 挂技能包从 75.0%→88.9% 但仍未过 90% 门禁。报告与题集见 [`reports/model_fit_real_2026-12-20/`](reports/model_fit_real_2026-12-20/README.md)。
+- **多厂商实测（2026-12-20）**：Qwen / DeepSeek-V4.1-Flash / 智谱 GLM-5.4 / Kimi-K3.1-Pro / 旗舰共 6 个裸模型 × 12 题 × 3 次（216 次调用，约 ¥0.946）。`qwen-plus（裸跑）` 仍最省（100% 通过，¥0.000197/次成功，较旗舰省 97.1%）；DeepSeek-V4.1-Flash 也过线（¥0.000512/次成功）可做备选；GLM/Kimi/旗舰都 100% 但成本超 ¥0.001 门禁。报告见 [`reports/model_fit_multivendor_2026-12-20/`](reports/model_fit_multivendor_2026-12-20/README.md)。
 
 ```bash
 alang fit --demo                         # 3 个配置 × 12 题 × 3 次合成演示
 alang fit --target ... --label ... --suite my_suite.json --repeat 3 \
   --min-pass-rate 0.90 --min-pass-all-rate 0.80 \
   --max-cost-per-success 0.02 --volume 10000 --gate --md fit.md --json fit.json
+# 多厂商配置（环境变量令 key_env 指向密钥）
+alang fit --config examples/model_fit_multivendor.json \
+  --suite data/model_fit_real_suite.json --repeat 3 \
+  --min-pass-rate 0.90 --min-pass-all-rate 0.80 --gate --md fit.md --json fit.json
 ```
 
 真实 API 复现：`python scripts/run_model_fit_real.py --repeat 3`（需 `DASHSCOPE_API_KEY`，约 ¥0.6）。`api_agent` 现已自动记录真实延迟、估算 `usage.cost` 并解析 JSON 回答。
 
-完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
+完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)；理论推导：[`docs/MODEL_FIT_THEORY_CN.md`](docs/MODEL_FIT_THEORY_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
 
 ### New in v0.19.10 (unreleased) — the criteria, turned on themselves
 

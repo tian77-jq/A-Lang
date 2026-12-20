@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,16 @@ def t_core_and_fit() -> None:
         check("Markdown 含：%s" % phrase, phrase in md)
     check("结论含月成本与月节省", "月成本 ¥2.00" in md and "较参考省 ¥58.00" in md)
     check("抖动被列为 P1 建议", any("抖动率" in a["text"] for a in rep.advice))
+    check("Markdown 表含 95%CI", "通过率 [95%CI]" in md)
+    cheap_row = next(x for x in rep.rows if x.name == "小模型+技能")
+    ci = cheap_row.pass_rate_ci
+    check("FitRow 带 Wilson 区间", ci["low"] < cheap_row.pass_rate <= ci["high"])
+    check("Markdown 含失败题定位", "失败题定位" in md and "Q4" in md)
+    check("失败题记录含抖动标记", bool(cheap_row.failed_cases)
+          and cheap_row.failed_cases[0]["id"] == "Q4"
+          and cheap_row.failed_cases[0]["flaky"] is True
+          and cheap_row.failed_cases[0]["passed_attempts"] == 1)
+    check("样本量提醒进入 warnings", any("样本量提醒" in w for w in rep.warnings))
     d = rep.to_dict()
     check("to_dict schema 正确", d.get("schema") == FIT_SCHEMA)
     check("to_dict JSON 可序列化", isinstance(json.dumps(d, ensure_ascii=False), str))
@@ -308,8 +319,87 @@ def main() -> int:
     t_missing_cost()
     t_api_agent_transport_and_cost()
     t_demo_lessons_cli()
+    t_config_and_diagnostics()
     print("\n" + ("✅ 全部通过" if not FAILS else "❌ 失败 %d 项：%s" % (len(FAILS), FAILS)))
     return 0 if not FAILS else 1
+
+
+def t_config_and_diagnostics() -> None:
+    """多模型 --config：本地假端点验证批量配置、CI/失败题定位字段与明文密钥拒绝。"""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            out = json.dumps({"choices": [{"message": {"content": "{\"answer\": 2}"}}],
+                              "usage": {"prompt_tokens": 100, "completion_tokens": 20}},
+                             ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    th = threading.Thread(target=server.serve_forever, daemon=True)
+    th.start()
+    old_key = os.environ.get("ALANG_TEST_FIT_KEY")
+    os.environ["ALANG_TEST_FIT_KEY"] = "test-key"
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            base = "http://127.0.0.1:%d/v1" % server.server_address[1]
+            cfg = tdp / "models.json"
+            cfg.write_text(json.dumps({
+                "base_url": base, "key_env": "ALANG_TEST_FIT_KEY",
+                "volume": 1000, "baseline": "贵配置",
+                "targets": [
+                    {"label": "贵配置", "model": "fake-a", "price": [10.0, 20.0], "max_tokens": 50},
+                    {"label": "便宜配置", "model": "fake-b", "price": [1.0, 2.0], "max_tokens": 50},
+                ],
+            }, ensure_ascii=False), encoding="utf-8")
+            suite = tdp / "tiny.json"
+            suite.write_text(json.dumps({
+                "id": "tiny", "version": "1", "kind": "generic",
+                "cases": [{"id": "C1", "input": "Q0", "tags": ["math"],
+                           "expect": {"json_field": {"path": "answer", "equals": 2}}}],
+            }, ensure_ascii=False), encoding="utf-8")
+            out_json = tdp / "out.json"
+            r = subprocess.run([sys.executable, "-X", "utf8", "-m", "alang", "fit",
+                                "--config", str(cfg), "--suite", str(suite), "--repeat", "2",
+                                "--min-pass-all-rate", "0.9", "--max-cost-per-success", "1",
+                                "--json", str(out_json), "--gate"],
+                               cwd=str(ROOT), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            check("fit --config 多模型跑通并退出 0", r.returncode == 0,
+                  "rc=%s stderr=%s" % (r.returncode, r.stderr[-300:]))
+            data = json.loads(out_json.read_text(encoding="utf-8")) if out_json.is_file() else {}
+            check("fit --config 读出配置 baseline 并推荐便宜配置",
+                  data.get("summary", {}).get("recommended") == "便宜配置")
+            row = next((x for x in data.get("rows", []) if x.get("name") == "便宜配置"), {})
+            check("fit JSON 行带 pass_rate_ci", isinstance(row.get("pass_rate_ci"), dict)
+                  and row["pass_rate_ci"].get("low", 0) <= row["pass_rate_ci"].get("high", 1))
+            check("fit JSON 行带 failed_cases（全过为空）", row.get("failed_cases") == [])
+            check("fit Markdown 表头带 95%CI", "通过率 [95%CI]" in r.stdout)
+            bad = tdp / "bad.json"
+            bad.write_text(json.dumps({
+                "base_url": base, "key_env": "ALANG_TEST_FIT_KEY",
+                "targets": [{"label": "x", "model": "fake-a", "api_key": "secret"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            rb = subprocess.run([sys.executable, "-X", "utf8", "-m", "alang", "fit",
+                                 "--config", str(bad), "--suite", str(suite), "--repeat", "1"],
+                                cwd=str(ROOT), capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+            check("fit --config 拒绝明文 api_key", rb.returncode == 2 and "安全限制" in (rb.stdout + rb.stderr))
+    finally:
+        server.shutdown()
+        server.server_close()
+        if old_key is None:
+            os.environ.pop("ALANG_TEST_FIT_KEY", None)
+        else:
+            os.environ["ALANG_TEST_FIT_KEY"] = old_key
 
 
 if __name__ == "__main__":

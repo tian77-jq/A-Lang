@@ -37,6 +37,7 @@ from typing import Any, Iterable, Mapping
 from .agent import Answer, load
 from .assertions import classify, unknown_names
 from .compare import _build_qset
+from .suite import _wilson_interval
 
 FIT_SCHEMA = "alang-fit/1.0"
 _TIER_ORDER = {"none": 0, "weak": 1, "medium": 2, "strong": 3}
@@ -62,6 +63,12 @@ def _money(x: float | None, *, monthly: bool = False) -> str:
 
 def _rate(x: float | None) -> str:
     return "-" if x is None else "%.1f%%" % (x * 100)
+
+
+def _ci_text(ci: dict[str, Any] | None) -> str:
+    if not ci:
+        return "-"
+    return "%.1f–%.1f%%" % (float(ci.get("low", 0.0)) * 100, float(ci.get("high", 1.0)) * 100)
 
 
 def _bad_cost(cost: float | None) -> float | None:
@@ -153,6 +160,8 @@ class FitRow:
     priced_calls: int = 0
     eligible: bool = False
     unmet: list[str] = field(default_factory=list)
+    #: 未全过的题（供「失败题定位」：id/tags/通过次数/类型/首个失败样本）
+    failed_cases: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def pass_rate(self) -> float:
@@ -181,6 +190,16 @@ class FitRow:
     @property
     def pass_all_questions(self) -> int:
         return sum(1 for xs in self.question_outcomes if xs and all(xs))
+
+    @property
+    def pass_rate_ci(self) -> dict[str, Any]:
+        """通过率的 95% Wilson 区间：样本小的时候，点估计不能单独当结论。"""
+        return _wilson_interval(self.passed, self.total)
+
+    @property
+    def pass_all_rate_ci(self) -> dict[str, Any]:
+        """全次通过率 pass^k 的 95% Wilson 区间（以题为样本）。"""
+        return _wilson_interval(self.pass_all_questions, self.n_questions)
 
     @property
     def total_tokens(self) -> int:
@@ -230,7 +249,9 @@ class FitRow:
             "n_questions": self.n_questions,
             "repeat": self.repeat,
             "pass_rate": self.pass_rate,
+            "pass_rate_ci": self.pass_rate_ci,
             "pass_all_rate": self.pass_all_rate,
+            "pass_all_rate_ci": self.pass_all_rate_ci,
             "flaky_rate": self.flaky_rate,
             "pass_all_questions": self.pass_all_questions,
             "error_rate": self.error_rate,
@@ -247,6 +268,7 @@ class FitRow:
             "projected_monthly_cost": self.projected_monthly_cost(volume),
             "eligible": self.eligible,
             "unmet": list(self.unmet),
+            "failed_cases": [dict(f) for f in self.failed_cases],
         }
 
 
@@ -374,16 +396,33 @@ class FitReport:
         L.append("**断言档位：** `%s`（质量宣称：%s）"
                  % (self.assertion_tier, "是" if self.quality_claimed else "否，按内容/证据口径解读"))
         L.append("")
-        head = ("| 配置 | 通过率 | 全次通过率(pass^k) | 抖动率 | 错误率 | P95(ms) | "
+        head = ("| 配置 | 通过率 [95%CI] | 全次通过率(pass^k) | 抖动率 | 错误率 | P95(ms) | "
                 "单次成功成本(¥) | 月成本(¥) | 过线 | 未满足 |")
         L += [head, "|---|---|---|---|---|---|---|---|---|---|"]
         for r in self.rows:
-            L.append("| %s | %s | %s | %s | %s | %.1f | %s | %s | %s | %s |" % (
-                r.name, _rate(r.pass_rate), _rate(r.pass_all_rate), _rate(r.flaky_rate),
+            L.append("| %s | %s [%s] | %s | %s | %s | %.1f | %s | %s | %s | %s |" % (
+                r.name, _rate(r.pass_rate), _ci_text(r.pass_rate_ci),
+                _rate(r.pass_all_rate), _rate(r.flaky_rate),
                 _rate(r.error_rate), r.p95_ms, _money(r.cost_per_success),
                 _money(r.projected_monthly_cost(self.volume), monthly=True),
                 "✅" if r.eligible else "❌",
                 "；".join(r.unmet) if r.unmet else "—"))
+        if any(r.failed_cases for r in self.rows):
+            L.append("")
+            L.append("**失败题定位**（未全过的题；给修复方向，不代替逐条看原文）")
+            for r in self.rows:
+                if not r.failed_cases:
+                    continue
+                parts = []
+                for f in r.failed_cases[:8]:
+                    tags = ("/" + ",".join(f["tags"])) if f.get("tags") else ""
+                    state = "%d/%d 通过" % (f["passed_attempts"], f["attempts"])
+                    if f.get("flaky"):
+                        state += "·抖动"
+                    parts.append("`%s`%s %s" % (f["id"], tags, state))
+                if len(r.failed_cases) > 8:
+                    parts.append("等共 %d 题" % len(r.failed_cases))
+                L.append("- **%s**：%s" % (r.name, "；".join(parts)))
         if self.repeat == 1:
             L.append("")
             L.append("> `repeat=1` 时「全次通过率」等于单次通过率，看不出抖动；生产门禁建议 `repeat>=3`。")
@@ -438,17 +477,22 @@ def _union_coverage(qset: list[tuple[str, dict[str, Any]]]) -> Any:
 
 def _evaluate_row(agent: Any, label: str, qset: list[tuple[str, dict[str, Any]]],
                   repeat: int, requirement: FitRequirement,
-                  volume: int | float | None) -> FitRow:
+                  volume: int | float | None,
+                  case_ids: list[str] | None = None,
+                  case_tags: list[list[str]] | None = None) -> FitRow:
     row = FitRow(name=label, version=str(getattr(agent, "version", "0.0.0") or "0.0.0"),
                  repeat=repeat, n_questions=len(qset))
-    for q, exp in qset:
+    for qi, (q, exp) in enumerate(qset):
         outcomes: list[bool] = []
         costs: list[float | None] = []
+        case_errors = 0
+        sample_failure = ""
         for _ in range(repeat):
             ans: Answer = agent(q)
             row.total += 1
             if ans.error:
                 row.errors += 1
+                case_errors += 1
             if ans.latency_ms is not None:
                 row.latencies_ms.append(float(ans.latency_ms))
             row.input_tokens += ans.input_tokens or 0
@@ -462,8 +506,23 @@ def _evaluate_row(agent: Any, label: str, qset: list[tuple[str, dict[str, Any]]]
             outcomes.append(ok)
             if ok:
                 row.passed += 1
+            elif not sample_failure:
+                sample_failure = (("ERROR: " + str(ans.error)) if ans.error
+                                  else (ans.text or "").strip()[:120])
         row.question_outcomes.append(outcomes)
         row.question_costs.append(costs)
+        if not all(outcomes):
+            cid = case_ids[qi] if case_ids and qi < len(case_ids) else "Q%d" % (qi + 1)
+            tags = list(case_tags[qi]) if case_tags and qi < len(case_tags) else []
+            row.failed_cases.append({
+                "id": cid,
+                "tags": tags,
+                "passed_attempts": sum(1 for x in outcomes if x),
+                "attempts": len(outcomes),
+                "errors": case_errors,
+                "flaky": any(outcomes) and not all(outcomes),
+                "sample_failure": sample_failure,
+            })
 
     unmet: list[str] = []
     if row.pass_rate < requirement.min_pass_rate:
@@ -619,8 +678,15 @@ def fit_models(models: Mapping[str, Any] | Iterable[Any], *,
             % (coverage.tier, coverage.label, req.min_assertion_tier, coverage.advice)
         )
 
+    if suite_cases is not None:
+        case_ids = [str(getattr(c, "id", "") or "Q%d" % (i + 1)) for i, c in enumerate(suite_cases)]
+        case_tags = [list(getattr(c, "tags", None) or []) for c in suite_cases]
+    else:
+        case_ids = ["Q%d" % (i + 1) for i in range(len(qset))]
+        case_tags = [[] for _ in qset]
+
     agents = [load(spec) for _, spec in items]
-    rows = [_evaluate_row(agent, label, qset, repeat, req, volume)
+    rows = [_evaluate_row(agent, label, qset, repeat, req, volume, case_ids, case_tags)
             for (label, _), agent in zip(items, agents)]
 
     if baseline is not None:
@@ -691,6 +757,15 @@ def fit_models(models: Mapping[str, Any] | Iterable[Any], *,
     if coverage.tier != "strong":
         warnings.append("当前断言档位为 %s：只能按对应证据口径解读，不等于强证据质量结论。"
                         % coverage.tier)
+    if repeat == 1:
+        warnings.append("repeat=1 时全次通过率等于单次通过率，看不出抖动；生产选型建议 repeat>=3。")
+    if rec is not None and rec.total > 0:
+        ci_low = rec.pass_rate_ci.get("low", 0.0)
+        if ci_low < req.min_pass_rate:
+            warnings.append(
+                "样本量提醒：推荐配置点估计通过率 %s（n=%d），但 Wilson 95%% 下界只有 %s，"
+                "低于门禁 %s；当前样本量下还不能证明真实通过率稳定过线，放量前建议加题或多跑几轮。"
+                % (_rate(rec.pass_rate), rec.total, _rate(ci_low), _rate(req.min_pass_rate)))
 
     return FitReport(
         rows=rows, requirement=req, repeat=repeat, n_questions=len(qset), volume=volume,
