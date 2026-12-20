@@ -26,7 +26,7 @@
 > [PDF](https://tian77-jq.github.io/A-Lang/paper/paper.pdf) · [HTML](https://tian77-jq.github.io/A-Lang/paper/) · [Zenodo](https://zenodo.org/records/25436066) · [BibTeX](https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib) · [CITATION.cff](https://github.com/tian77-jq/A-Lang/blob/main/CITATION.cff)
 
 **一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
-知识库调参 + 可观测性体检」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟**。
+知识库调参 + 可观测性体检 + 够用线选型」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟 / 钱**。
 
 **English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
 observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
@@ -38,6 +38,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **断言阶梯 L0–L5**：先问结论需要哪一级，再问断言够不够那一级；`alang verify` 约 5 秒离线审计，`pipeline --require-level L4` 可直接做 CI 门禁。
 - **判据先要被判**：Agent Zoo 30 个体 × 10 套判据强度；`citation_supports` 让「引用张冠李戴」从 100% 掉到 0%，而诚实样本保持 100%。
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
+- **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>
@@ -50,6 +51,7 @@ pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang
 alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
+alang fit --demo                                         # 够用线选型：过线 + pass^k + 单次成功成本
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 ```
 
@@ -182,6 +184,25 @@ alang eval --suite agent_baseline --agent mock --junit junit.xml
 alang diff runs/<base>/result.json runs/<cand>/result.json      # exit 5 on regression
 alang leaderboard --target http://a --target http://b --preset qa_cited --junit board.xml
 ```
+
+### New on main (unreleased, after v0.19.10) — 够用线 Model Fit
+
+不选最贵的，选「过线且每次成功最便宜」的。`alang fit` 用你自己的题集，把「模型 + 提示词 + 工具 + 技能包 + 校验器」当成完整配置来实测：
+
+- **先过硬门槛再比省钱**：通过率、全次通过率 `pass^k`、错误率、P95、成功成本、月成本、断言档位；
+- **单次成功成本 = 总成本 ÷ 通过次数**：失败调用与重试都算钱，缺 `usage.cost` 不会冒充 0；
+- **看见抖动**：同一题重复 `repeat` 次（默认 3），只有每次都过才算稳；
+- **路由预览是上限估算**：便宜先走、失败升级参考能省多少，同时明确假设与未计项；
+- 演示「小模型 + 技能包」相比旗舰成功成本省 **96.5%**、月成本 ¥20 vs ¥600（合成演示，非真实跑分）。
+
+```bash
+alang fit --demo                         # 3 个配置 × 12 题 × 3 次合成演示
+alang fit --target ... --label ... --suite my_suite.json --repeat 3 \
+  --min-pass-rate 0.90 --min-pass-all-rate 0.80 \
+  --max-cost-per-success 0.02 --volume 10000 --gate --md fit.md --json fit.json
+```
+
+完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
 
 ### New in v0.19.10 (unreleased) — the criteria, turned on themselves
 

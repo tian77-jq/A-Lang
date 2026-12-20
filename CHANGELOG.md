@@ -21,6 +21,40 @@
 
 ---
 
+## Unreleased (main) — 2026-12-20 — 够用线 Model Fit
+
+**主题：不选最贵的，选「过线且每次成功最便宜」的。** 面向「中上等模型 + 技能/脚手架」的实测选型，
+把模型榜单从「谁最聪明」推进到「在我的题集里，谁稳定够用、总账最省」。
+
+### 新增
+
+- `alang.fit` 模块（`FIT_SCHEMA = "alang-fit/1.0"`）：
+  - `FitRequirement`：通过率、全次通过率、错误率、P95、单次成功成本、月成本、断言档位七类硬门槛。
+  - `FitRow` / `FitReport`：逐配置输出单次通过率、经验 `pass^k`（`pass_all_rate`）、抖动率、错误率、
+    P95、总成本、`cost_per_success = 总成本 / 通过次数`、月成本与未满足项。
+  - `fit_models()`：同题集多配置实测；先过硬门槛，再在过线且成本完整的候选里选成功成本最低者；
+    成本字段缺失不当 0、不参与性价比推荐；无配置过线时 `recommended=None` 并给 P0 建议。
+  - 升级路由预览（`routing_preview`）：估算「便宜先走、失败才升级参考」的成本上限，并明确披露
+    「未计校验器误判与延迟」的假设；两边成本不完整时不硬算。
+  - `fit_demo()`：3 个合成配置 × 12 题 × 3 次演示（非真实跑分），展示抖动与成功成本。
+  - 断言门禁：要求逐题 `expect`，至少 `medium` 档；`no_error` 等弱断言被拒绝；未知断言名报错。
+- CLI `alang fit`：支持 `--demo`、可重复 `--target/--label`、`--suite` / `--questions` + `--expect`、
+  `--repeat`、七类门槛、`--volume`、`--baseline`、`--gate`（无推荐退出 1）、`--md`、`--json`。
+- 踩坑库新增 4 条（共 19 条）：
+  - `pass_at_1_illusion`：只跑一次高分，重复运行才看见抖动；
+  - `cheap_unit_price_not_cost_per_success`：只比 token 单价，不算成功成本；
+  - `skills_and_scaffold_missing`：只换更大模型，不测技能包与脚手架配置；
+  - `router_without_validator`：没有可靠失败判定就做升级路由。
+- 文档：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)（原理、用法、参数、边界与延伸阅读）。
+
+### 测试
+
+- 新增 `tests/smoke_v43.py`：覆盖指标口径（10/12 通过、pass³=3/4、抖动 1/4）、推荐与月节省、
+  断言门禁、缺成本诚实处理、多轮/自定义 checks 拒绝、路由预览、`alang fit` CLI 与 `--gate` 退出码。
+- 全量 43 个 `tests/smoke_*.py` 通过；`smoke_v32` 接口冻结检查通过（仅新增导出与子命令）。
+
+---
+
 ## 0.19.10 — 2026-12-19
 
 **主题：从「打分」到「可执行的优化建议」。** 在接口冻结线内补齐六块能力：断言阶梯与跨厂商横评、

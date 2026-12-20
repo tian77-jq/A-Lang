@@ -27,6 +27,7 @@ from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
                     verify_across_environments)
 from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
+from .fit import FitReport, FitRequirement, FitRow, fit_demo, fit_models
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
@@ -90,6 +91,8 @@ __all__ = [
     "PRICING", "estimate_cost", "ASSERT_NAMES",
     "press", "PressReport",
     "compare", "CompareReport",
+    # 够用线（Model Fit）：中上等模型的过线、成功成本与 pass^k
+    "fit_models", "fit_demo", "FitRequirement", "FitRow", "FitReport",
     "tracer", "TraceRecorder", "Span",
     "virtual_env", "DeployEnv",
     "diagnose", "Diagnosis", "TAXONOMY",

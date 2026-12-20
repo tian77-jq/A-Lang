@@ -909,6 +909,75 @@ def _cmd_tune(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fit(args: argparse.Namespace) -> int:
+    """够用线：同题实测多配置，按「过线 + 成功成本最低」给推荐。"""
+    from pathlib import Path
+    import json
+    from .agent import load as _load
+    from .fit import FitRequirement, fit_demo, fit_models
+    from .suite import load_suite
+
+    try:
+        if args.demo:
+            rep = fit_demo()
+        else:
+            if not args.target:
+                print("请给至少一个 --target（mock / http(s)://ALP / 适配器），或加 --demo 看演示。")
+                return 2
+            if not args.suite and not args.questions:
+                print("fit 需要 --suite suite.json（推荐），或 --questions 文件 + --expect JSON。")
+                return 2
+            expect = json.loads(args.expect) if args.expect else None
+            if expect is not None and not isinstance(expect, dict):
+                print("--expect 必须是 JSON 对象，例如 '{\"contains\":\"OK\"}'")
+                return 2
+            suite = None
+            questions = None
+            if args.suite:
+                suite = load_suite(args.suite)
+            else:
+                questions = _read_questions(args.questions)
+                if questions is None:
+                    return 2
+            req = FitRequirement(min_pass_rate=args.min_pass_rate,
+                                 min_pass_all_rate=args.min_pass_all_rate,
+                                 max_error_rate=args.max_error_rate,
+                                 max_p95_ms=args.max_p95_ms,
+                                 max_cost_per_success=args.max_cost_per_success,
+                                 max_monthly_cost=args.max_monthly_cost)
+            loaded = [_load(t) for t in args.target]
+            labels = args.label or []
+            if labels and len(labels) != len(loaded):
+                print("--label 数量（%d）必须与 --target 数量（%d）一致"
+                      % (len(labels), len(loaded)))
+                return 2
+            names = labels or [getattr(a, "name", "config-%d" % (i + 1))
+                               for i, a in enumerate(loaded)]
+            models = dict(zip(names, loaded))
+            rep = fit_models(models, suite=suite, questions=questions, expect=expect,
+                             repeat=args.repeat, requirement=req,
+                             volume=args.volume, baseline=args.baseline)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("fit 失败：%s" % exc)
+        return 2
+
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and rep.recommended is None:
+        return 1
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1103,6 +1172,7 @@ def _add_eval_cmds(sub: Any) -> None:
     q.add_argument("--json", default=None)
     q.add_argument("--strict", action="store_true")
     q.set_defaults(func=_cmd_quality)
+    _add_fit_cmd(sub)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
@@ -1296,6 +1366,35 @@ def _add_observe_cmd(sub: Any) -> None:
     ob.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     ob.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     ob.set_defaults(func=_cmd_observe)
+
+
+def _add_fit_cmd(sub: Any) -> None:
+    """够用线选型子命令（中上等模型：过线 + 成功成本 + pass^k）。"""
+    ft = sub.add_parser("fit", help="够用线选型：多配置同题实测，选过线且单次成功成本最低的")
+    ft.add_argument("--demo", action="store_true", help="跑合成演示（非真实模型跑分）")
+    ft.add_argument("--target", action="append", default=None,
+                    help="被测配置（可重复）：mock / http(s)://ALP / 适配器；配置名用 --label")
+    ft.add_argument("--label", action="append", default=None,
+                    help="配置显示名（可重复，与 --target 一一对应）")
+    ft.add_argument("--suite", default=None, help="suite.json（推荐，逐题 expect 断言）")
+    ft.add_argument("--questions", default=None, help="题集文件（每行一题；需配 --expect 全局断言）")
+    ft.add_argument("--expect", default=None, help="全局断言 JSON，例如 '{\"contains\":\"OK\"}'")
+    ft.add_argument("--repeat", type=int, default=3, help="每题重复次数（默认 3，用来看 pass^k）")
+    ft.add_argument("--min-pass-rate", type=float, default=0.90, help="最低单次通过率（默认 0.90）")
+    ft.add_argument("--min-pass-all-rate", type=float, default=None,
+                    help="最低全次通过率 pass^k（可选，生产建议设 0.80+）")
+    ft.add_argument("--max-error-rate", type=float, default=0.05, help="最高错误率（默认 0.05）")
+    ft.add_argument("--max-p95-ms", type=float, default=None, help="最高 P95 延迟 ms（可选）")
+    ft.add_argument("--max-cost-per-success", type=float, default=None,
+                    help="单次成功成本上限（总成本 / 通过次数，可选）")
+    ft.add_argument("--max-monthly-cost", type=float, default=None,
+                    help="月成本上限（需要 --volume，可选）")
+    ft.add_argument("--volume", type=float, default=None, help="月请求量，用于估算月成本与节省")
+    ft.add_argument("--baseline", default=None, help="参考配置名（缺省取通过率最高者）")
+    ft.add_argument("--gate", action="store_true", help="没有配置过线时退出码 1（CI 门禁）")
+    ft.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    ft.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    ft.set_defaults(func=_cmd_fit)
 
 
 def _add_tune_cmd(sub: Any) -> None:

@@ -335,6 +335,80 @@ LESSONS: tuple[Lesson, ...] = (
         verify="确定性门禁先于 LLM 评审；verifier 误通过率下降；去掉 verifier 的消融不再导致提升；真实失败样本被拦截。",
         trap="让同一模型既当运动员又当裁判，会得到看起来很专业的「已复核」假象。",
     ),
+    Lesson(
+        key="pass_at_1_illusion",
+        title="单次高分掩盖重复运行掉链子：只看 pass@1",
+        source="τ-bench（ICLR 2025）pass^k 与 Beyond pass@1（arXiv:2603.29231）：重复运行可靠性会衰减",
+        layer="评测", priority="P1",
+        keywords=("pass@1", "pass^k", "pass_all", "单次通过率", "全次通过率", "重复运行", "抖动",
+                  "flaky", "稳定性", "时好时坏", "多跑几次", "一次过"),
+        domains=("research_analysis", "finance_verify", "customer_service", "ops_automation", "general"),
+        patterns=("single_agent", "workflow", "supervisor", "hierarchical"),
+        symptom="跑一次通过率很漂亮，连跑三次时同一批题时过时不过；上线后用户偶尔遇到答错，"
+                "却很难复现，因为评测只记录了一次。",
+        root_cause="把单次 pass@1 当作生产可靠性；没有按题目记录多次尝试；没有区分「全次通过」和「至少一次通过」；"
+                   "温度、工具返回和上下文随机性没有被重复测量。",
+        fix=("同一题至少重复 3 次，同时报告单次通过率与全次通过率（经验 pass^k）；"
+             "连续 k 次全过才算稳，不要只看滚动平均值"),
+        verify="单次通过率、全次通过率、抖动题占比同时上报；生产门禁按全次口径验收；抖动题逐条回归。",
+        trap="repeat 后只把多次结果平均成一个大分数，会把「偶尔成功」和「稳定成功」混成同一个数。",
+    ),
+    Lesson(
+        key="cheap_unit_price_not_cost_per_success",
+        title="只比 token 单价，不算单次成功成本",
+        source="AgentFloor（arXiv:2605.00334）cost per passed task；DAREBench（arXiv:2609.06059）accuracy-cost frontier",
+        layer="评测", priority="P1",
+        keywords=("成功成本", "cost per success", "单价", "便宜模型", "中端模型", "性价比", "token 单价",
+                  "省钱", "零收益", "白花", "贵的模型", "旗舰", "降本"),
+        domains=("research_analysis", "finance_verify", "customer_service", "coding_assistant", "general"),
+        patterns=("single_agent", "router", "workflow", "supervisor"),
+        symptom="小模型单价只有旗舰的十分之一，但失败后要重试、返工或人工兜底；月底算总账没有省多少，"
+                "甚至处理失败的调用比成功调用花得更多。",
+        root_cause="选型只比较每百万 token 单价和单次分数；没有把错误率、重试次数、失败调用成本计入；"
+                   "没有按任务难度和配置（模型+技能+脚手架）测准确率-成本前沿。",
+        fix=("统一用「单次成功成本 = 总成本 / 通过次数」比较，并且成本要覆盖失败调用与重试；"
+             "成本字段不完整就不参与性价比推荐"),
+        verify="同时上报通过率、总成本、单次成功成本、月成本；推荐配置必须过质量门槛后再比成功成本。",
+        trap="单价低不等于总成本低；零收益的长执行比早失败更贵。也不要反过来迷信旗舰——很多任务存在明显更省的够用点。",
+    ),
+    Lesson(
+        key="skills_and_scaffold_missing",
+        title="只换更大模型，不测技能包与脚手架这个配置",
+        source="KDD 2026 Agentic AI Evaluation Workshop《A Framework for Evaluating Agentic Skills at Scale》；AgentFloor（arXiv:2605.00334）",
+        layer="技术", priority="P1",
+        keywords=("技能包", "skills", "脚手架", "harness", "工具", "提示词", "同一模型", "换模型",
+                  "模型+工具", "配置", "中间模型", "够用"),
+        domains=("research_analysis", "finance_verify", "customer_service", "coding_assistant", "general"),
+        patterns=("single_agent", "workflow", "supervisor", "router"),
+        symptom="一遇错题就说「换个更大的模型」；同一套提示词、工具和技能包没有系统迭代，"
+                "结果中端模型一直被旗舰压着打，成本和封号风险都上来。",
+        root_cause="把模型当成唯一变量；没有把「模型 + 提示词 + 工具 + 技能包 + 确定性校验」当整体配置；"
+                   "没有测技能/脚手架对便宜模型的增益，也没有固定环境做公平对照。",
+        fix=("把每个被测对象写成完整配置并固定题集、工具、预算；先给中端模型补技能包、结构化输出、"
+             "确定性校验与失败重试，再决定是否升级模型"),
+        verify="同一题集比较「裸模型 / 模型+技能 / 模型+技能+校验」；记录通过率、成功成本与延迟，"
+               "确认技能带来的增益是否真实且可复现。",
+        trap="只换模型不做配置消融，会把脚手架缺陷误判成模型不行；也别拿旗舰+技能对比中端裸跑，比较不公平。",
+    ),
+    Lesson(
+        key="router_without_validator",
+        title="没有可靠失败判定就做升级路由：省钱只存在纸面",
+        source="CRE-Router（arXiv:2606.27457v3）与 RouteNLP（arXiv:2604.23577v1）：升级依赖质量估计/校验信号",
+        layer="架构", priority="P1",
+        keywords=("模型路由", "升级路由", "路由", "升级", "回退", "兜底", "低置信", "校验器", "确定性校验",
+                  "cascade", "router", "便宜模型先走", "失败再换"),
+        domains=("research_analysis", "finance_verify", "customer_service", "coding_assistant", "general"),
+        patterns=("router", "supervisor", "workflow", "hierarchical"),
+        symptom="设想「便宜模型先答，答不好再升级旗舰」；但没有可靠信号知道什么时候答不好，"
+                "结果小模型 confidently wrong，错误直接被发给用户，或者所有题都升级导致没有省。",
+        root_cause="把路由当成静态 if/else；缺少可机器判定的失败信号（单元测试、schema、数值复算、引用核验）；"
+                   "信任 LLM 自评或相似度作为唯一升级条件。",
+        fix=("先给廉价路径配确定性校验（schema/测试/复算/引用支持），只有校验失败或低置信才升级；"
+             "同时统计升级率、误放行率与成功成本，不把「路由预览」当成已上线收益"),
+        verify="在影子流量或回放集上测量：升级率、最终通过率、单次成功成本、误放行率；"
+               "没有可靠失败信号就不要启用自动路由。",
+        trap="路由的收益上限取决于失败能否被识别；校验器不可靠时，最坏情况是又贵又错。",
+    ),
 )
 
 LESSON_INDEX: dict[str, Lesson] = {x.key: x for x in LESSONS}
