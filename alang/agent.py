@@ -746,15 +746,22 @@ def wrap(fn: Callable[..., Any], *, name: str, version: str = "0.0.0",
 
 def api_agent(*, base_url: str, api_key: str, model: str,
               name: str | None = None, timeout: float = 30.0,
-              system: str | None = None, temperature: float = 0.0) -> Agent:
+              system: str | None = None, temperature: float = 0.0,
+              price: tuple[float, float] | None = None,
+              peak: bool = False, max_tokens: int | None = None) -> Agent:
     """构造一个由 OpenAI 兼容 /chat/completions 端点驱动的 Agent。
 
     - 支持 DeepSeek / 千问(Qwen) / OpenAI / Moonshot 等任何 OpenAI 兼容端点。
     - 返回的 Agent 可直接喂给 press / compare / eval_suite 等所有算子。
     - 多轮：turns 列表依次作为 user 消息发送；session 暂不建模（无状态后端）。
     - usage（input/output token）原样透传到 Answer.usage，供 token 成本对比。
+    - 若模型命中内置 ``PRICING`` 或显式传入 ``price=(输入价, 输出价)``（元/百万 token），
+      会自动把估算成本写入 ``usage["cost"]``，供 ``fit`` 的成功成本口径使用；未知价格不猜 0。
+    - ``latency_ms`` 记录真实往返耗时；``raw`` 在回答是 JSON 对象时自动解析，供 ``json_field`` 断言使用。
+    - ``max_tokens`` 可选限制输出长度（推理型模型请留足额度，以免 content 为空）。
     """
     import json as _json
+    import time as _time
     import urllib.request as _ur
 
     url = base_url.rstrip("/")
@@ -768,16 +775,36 @@ def api_agent(*, base_url: str, api_key: str, model: str,
             msgs.append({"role": "system", "content": system})
         for t in (turns or [question]):
             msgs.append({"role": "user", "content": t})
-        body = _json.dumps({"model": model, "messages": msgs,
-                            "temperature": temperature}).encode("utf-8")
-        req = _ur.request.Request(url, data=body, headers={
+        payload: dict[str, Any] = {"model": model, "messages": msgs,
+                                   "temperature": temperature}
+        if max_tokens is not None:
+            payload["max_tokens"] = int(max_tokens)
+        body = _json.dumps(payload).encode("utf-8")
+        req = _ur.Request(url, data=body, headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer " + api_key})
-        with _ur.request.urlopen(req, timeout=timeout) as r:
+        t0 = _time.perf_counter()
+        with _ur.urlopen(req, timeout=timeout) as r:
             data = _json.loads(r.read().decode("utf-8"))
-        msg = data["choices"][0]["message"]["content"]
+        latency_ms = round((_time.perf_counter() - t0) * 1000.0, 2)
+        msg = data["choices"][0]["message"]["content"] or ""
         usage = dict(data.get("usage") or {})
-        return Answer(text=msg, decision="ANSWER", usage=usage)
+        est = estimate_cost(usage.get("prompt_tokens", usage.get("input_tokens")),
+                            usage.get("completion_tokens", usage.get("output_tokens")),
+                            model=model, price=price, peak=peak)
+        if est is not None:
+            usage["cost"] = est
+        raw: dict[str, Any] = {}
+        stripped = msg.strip()
+        if stripped.startswith("{"):
+            try:
+                parsed = _json.loads(stripped)
+                if isinstance(parsed, dict):
+                    raw = parsed
+            except _json.JSONDecodeError:
+                pass
+        return Answer(text=msg, decision="ANSWER", latency_ms=latency_ms,
+                      usage=usage, raw=raw)
 
     return Agent(backend, name=name or model, version=model, thread_safe=True)
 
@@ -798,6 +825,12 @@ PRICING: dict[str, tuple[float, float]] = {
     "gpt-4o-mini": (1.1, 4.4),
     "moonshot-v1-8k": (12.0, 12.0),
     "qwen-turbo": (0.8, 2.0),
+    # 阿里云百炼中国内地标准在线价（2026-12-20 查询，元/百万 token；未计缓存/阶梯/免费额度）：
+    # qwen-flash 0.2/1.5；qwen-plus 非思考 0.8/2.0；qwen3.8-max 12/36
+    "qwen-flash": (0.2, 1.5),
+    "qwen-plus": (0.8, 2.0),
+    "qwen3.8-max": (12.0, 36.0),
+    "qwen3.8-max-0902": (12.0, 36.0),
 }
 
 

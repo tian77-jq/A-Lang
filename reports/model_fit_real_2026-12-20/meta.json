@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-12-20T16:57:25+08:00",
+  "suite": "data\\model_fit_real_suite.json",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "repeat": 3,
+  "volume": 10000,
+  "max_tokens": 1200,
+  "requirement": {
+    "min_pass_rate": 0.9,
+    "min_pass_all_rate": 0.8,
+    "max_error_rate": 0.05,
+    "max_p95_ms": null,
+    "max_cost_per_success": 0.001,
+    "max_monthly_cost": null,
+    "min_assertion_tier": "medium"
+  },
+  "baseline": "qwen3.8-max（旗舰·参考）",
+  "configs": [
+    {
+      "label": "qwen-flash（裸跑）",
+      "model": "qwen-flash",
+      "system": false,
+      "price_cny_per_mtoken": [
+        0.2,
+        1.5
+      ],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen-flash + 技能包",
+      "model": "qwen-flash",
+      "system": true,
+      "price_cny_per_mtoken": [
+        0.2,
+        1.5
+      ],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen-plus（裸跑）",
+      "model": "qwen-plus",
+      "system": false,
+      "price_cny_per_mtoken": [
+        0.8,
+        2.0
+      ],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen-plus + 技能包",
+      "model": "qwen-plus",
+      "system": true,
+      "price_cny_per_mtoken": [
+        0.8,
+        2.0
+      ],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen3.8-max（旗舰·参考）",
+      "model": "qwen3.8-max-0902",
+      "system": false,
+      "price_cny_per_mtoken": [
+        12.0,
+        36.0
+      ],
+      "max_tokens": 1200
+    },
+    {
+      "label": "qwen3.8-max + 技能包",
+      "model": "qwen3.8-max-0902",
+      "system": true,
+      "price_cny_per_mtoken": [
+        12.0,
+        36.0
+      ],
+      "max_tokens": 1200
+    }
+  ],
+  "note": "价格为 2026-12-20 查询的阿里云百炼中国内地标准在线价；实际账单以控制台为准。"
+}

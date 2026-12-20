@@ -46,6 +46,8 @@
   - `skills_and_scaffold_missing`：只换更大模型，不测技能包与脚手架配置；
   - `router_without_validator`：没有可靠失败判定就做升级路由。
 - 文档：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)（原理、用法、参数、边界与延伸阅读）。
+- **真实模型首测**（2026-12-20）：`qwen-flash` / `qwen-plus` / `qwen3.8-max` × 裸跑/技能包，6 配置 × 12 题 × 3 次 = 216 次真实 API 调用（约 ¥0.588）；推荐 `qwen-plus（裸跑）`，通过率 100%、pass³ 100%、单次成功成本 ¥0.000197，较旗舰省 96.96%。题集、复现脚本与报告见 `data/model_fit_real_suite.json`、`scripts/run_model_fit_real.py`、`reports/model_fit_real_2026-12-20/`。`qwen-flash` 挂技能包从 75.0%→88.9%（+13.9pp）但仍未过 90% 门禁；`qwen-plus` 已过线后再挂技能包成本 +76% 无质量增益。
+- **`api_agent` 真实接入修复与增强**：修复 `urllib.request` 别名误用导致真实调用必报 `AttributeError`；新增真实往返 `latency_ms`、按 `PRICING` 或显式 `price=(输入,输出)` 自动写 `usage["cost"]`（未知价格不猜 0）、`max_tokens` 参数、JSON 对象回答自动解析 `raw` 供 `json_field` 断言。`PRICING` 新增 `qwen-flash`、`qwen-plus`、`qwen3.8-max(-0902)` 百炼标准价。
 
 ### 测试
 

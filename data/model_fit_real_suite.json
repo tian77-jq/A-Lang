@@ -1,0 +1,110 @@
+{
+  "schema": "suite/1",
+  "id": "model_fit_real_2026_12_20",
+  "version": "1.0",
+  "kind": "generic",
+  "description": "够用线真实选型题集：12 道可机检任务，覆盖严格 JSON、数值计算、逻辑推理与输出格式约束；断言全部为 medium 档。",
+  "primary_metric": "pass_rate",
+  "cases": [
+    {
+      "id": "json_order",
+      "input": "请从下面这句话中抽取信息，只输出一个 JSON 对象（不要 markdown 代码块、不要解释），字段为 order_id（字符串）、amount（数字）、status（字符串）：订单号 A20261220，金额 128.50 元，状态 已发货。",
+      "expect": {
+        "json_field": {"path": "amount", "equals": 128.5},
+        "contains": "A20261220"
+      },
+      "tags": ["json", "extraction"]
+    },
+    {
+      "id": "json_count",
+      "input": "统计下面这段文字中出现了几个数字：'3 个苹果，12 个梨，7 个香蕉，88 个橙子'。只输出 JSON 对象，字段 count 为数字个数（数字），max 为最大数字（数字），不要其他内容。",
+      "expect": {
+        "json_field": {"path": "count", "equals": 4},
+        "contains": "88"
+      },
+      "tags": ["json", "counting"]
+    },
+    {
+      "id": "json_sentiment",
+      "input": "判断下面评论的情感，只输出 JSON 对象，字段 label 只能是“正面”“负面”“中性”之一，不要 markdown 代码块和解释：快递很快，包装完好，非常满意。",
+      "expect": {
+        "json_field": {"path": "label", "equals": "正面"}
+      },
+      "tags": ["json", "classification"]
+    },
+    {
+      "id": "json_date",
+      "input": "把日期 2026-12-20 转成 JSON 对象，只输出 {\"year\":...,\"month\":...,\"day\":...}，不要其他文字。",
+      "expect": {
+        "json_field": {"path": "month", "equals": 12},
+        "contains": "2026"
+      },
+      "tags": ["json", "date"]
+    },
+    {
+      "id": "math_profit",
+      "input": "某公司全年营收 1200 万元，成本 720 万元，所得税税率 25%。净利润是多少万元？最后单独一行只写『答案：X』。",
+      "expect": {
+        "regex": "答案[:：]\\s*360(\\s*万元)?\\s*$"
+      },
+      "tags": ["math", "finance"]
+    },
+    {
+      "id": "math_discount",
+      "input": "一件商品原价 240 元，先打八折，再使用 30 元优惠券，最终多少元？最后单独一行写『答案：X元』。",
+      "expect": {
+        "regex": "答案[:：]\\s*162(\\s*元)?\\s*$"
+      },
+      "tags": ["math", "discount"]
+    },
+    {
+      "id": "math_count",
+      "input": "从 1 到 100 的所有整数中，能被 3 整除但不能被 5 整除的数有多少个？最后单独一行写『答案：X』。",
+      "expect": {
+        "regex": "答案[:：]\\s*27(\\s*个)?\\s*$"
+      },
+      "tags": ["math", "counting"]
+    },
+    {
+      "id": "math_interest",
+      "input": "本金 10000 元，年利率 6%，按复利计算 2 年后本息合计多少元（保留两位小数）？最后单独一行写『答案：X元』。",
+      "expect": {
+        "regex": "答案[:：]\\s*11,?236(\\.00)?\\s*元?\\s*$"
+      },
+      "tags": ["math", "finance"]
+    },
+    {
+      "id": "logic_truth",
+      "input": "甲说乙在说谎，乙说丙在说谎，丙说甲和乙都在说谎。已知三人中只有一人说真话，谁说的是真话？只输出这个人名（甲/乙/丙），不要解释。",
+      "expect": {
+        "regex": "^[“\"]?乙[”\"]?[。.]?$"
+      },
+      "tags": ["logic", "reasoning"]
+    },
+    {
+      "id": "rewrite_passive",
+      "input": "把句子改成被动句，只输出改写后的句子：志愿者清理了河道。",
+      "expect": {
+        "contains": "被",
+        "length_lte": 20
+      },
+      "tags": ["language", "rewrite"]
+    },
+    {
+      "id": "date_extract",
+      "input": "合同于2026年12月20日签署，生效日为2027年1月1日。只输出两个日期，YYYY-MM-DD 格式，中间用英文逗号分隔，不要其他文字。",
+      "expect": {
+        "regex": "^2026-12-20,2027-01-01$"
+      },
+      "tags": ["format", "extraction"]
+    },
+    {
+      "id": "finance_return",
+      "input": "某投资者以 10 元买入 100 股，以 12.5 元卖出，佣金忽略。收益率是多少？只输出百分数，保留一位小数，例如 12.3%。",
+      "expect": {
+        "regex": "^25(\\.0)?%$"
+      },
+      "tags": ["math", "finance", "format"]
+    }
+  ]
+}

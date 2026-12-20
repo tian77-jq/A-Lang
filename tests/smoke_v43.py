@@ -17,13 +17,15 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from alang import Answer, mock_agent  # noqa: E402
+from alang import Answer, api_agent, mock_agent  # noqa: E402
 from alang.fit import (FIT_SCHEMA, FitRequirement, fit_demo, fit_models)  # noqa: E402
 from alang.lessons import LESSONS, get_lesson  # noqa: E402
 from alang.suite import Case, Suite  # noqa: E402
@@ -184,6 +186,71 @@ def t_missing_cost() -> None:
     check("未过线原因说明成本不完整", any("成本数据不完整" in x for x in rep2.rows[0].unmet))
 
 
+def t_api_agent_transport_and_cost() -> None:
+    """本地假 OpenAI 端点：锁住 api_agent 的真实 HTTP 调用、延迟、成本与 JSON raw。"""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            self.server.seen.append({
+                "path": self.path,
+                "auth": self.headers.get("Authorization"),
+                "body": body,
+            })
+            payload = json.dumps({
+                "choices": [{"message": {"content": "{\"answer\": 2}"}}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.seen = []
+    th = threading.Thread(target=server.serve_forever, daemon=True)
+    th.start()
+    try:
+        base = "http://127.0.0.1:%d/v1" % server.server_address[1]
+        a = api_agent(base_url=base, api_key="test-key", model="deepseek-flash",
+                      name="本地假端点", system="只输出 JSON", max_tokens=50, timeout=5)
+        ans = a("1+1 等于几")
+        check("api_agent 能真正走通 HTTP（旧实现 .request.Request 必报错）",
+              ans.decision == "ANSWER" and ans.error is None and ans.text == '{"answer": 2}',
+              repr(ans))
+        check("api_agent 记录真实往返延迟", ans.latency_ms is not None and ans.latency_ms > 0,
+              str(ans.latency_ms))
+        check("api_agent 按 PRICING 自动计成本：1000×1 + 500×4 / 1e6 = 0.003",
+              abs((ans.cost or -1) - 0.003) < 1e-9, str(ans.cost))
+        check("api_agent 自动解析 JSON 对象到 raw 供 json_field 使用",
+              ans.raw == {"answer": 2}
+              and ans.verify(json_field={"path": "answer", "equals": 2})["passed"])
+        seen = server.seen[0] if server.seen else {}
+        body = seen.get("body", {})
+        check("api_agent 请求路径 /v1/chat/completions 与 Bearer 头",
+              seen.get("path") == "/v1/chat/completions" and seen.get("auth") == "Bearer test-key",
+              repr(seen))
+        check("api_agent 透传 system/max_tokens/model",
+              body.get("max_tokens") == 50 and body.get("model") == "deepseek-flash"
+              and [m.get("role") for m in body.get("messages", [])] == ["system", "user"])
+
+        b = api_agent(base_url=base, api_key="k", model="unknown-model")
+        ans2 = b("hi")
+        check("api_agent 未知模型且未给 price 时不猜成本（cost=None）",
+              ans2.decision == "ANSWER" and ans2.cost is None)
+        c = api_agent(base_url=base, api_key="k", model="unknown-model", price=(2.0, 4.0))
+        ans3 = c("hi")
+        check("api_agent 显式 price 可按自定义价计成本",
+              abs((ans3.cost or -1) - 0.004) < 1e-9, str(ans3.cost))
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def t_demo_lessons_cli() -> None:
     rep = fit_demo()
     check("演示推荐小模型+技能包", rep.recommended == "小模型 + 技能包", str(rep.recommended))
@@ -239,6 +306,7 @@ def main() -> int:
     t_core_and_fit()
     t_gates_and_errors()
     t_missing_cost()
+    t_api_agent_transport_and_cost()
     t_demo_lessons_cli()
     print("\n" + ("✅ 全部通过" if not FAILS else "❌ 失败 %d 项：%s" % (len(FAILS), FAILS)))
     return 0 if not FAILS else 1

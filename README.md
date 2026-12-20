@@ -194,6 +194,7 @@ alang leaderboard --target http://a --target http://b --preset qa_cited --junit 
 - **看见抖动**：同一题重复 `repeat` 次（默认 3），只有每次都过才算稳；
 - **路由预览是上限估算**：便宜先走、失败升级参考能省多少，同时明确假设与未计项；
 - 演示「小模型 + 技能包」相比旗舰成功成本省 **96.5%**、月成本 ¥20 vs ¥600（合成演示，非真实跑分）。
+- **真实首测（2026-12-20）**：Qwen 三档 × 裸跑/技能包 × 12 题 × 3 次 = 216 次真实 API 调用（约 ¥0.588）。推荐 **`qwen-plus（裸跑）`**：通过率 100%、pass³ 100%、单次成功成本 ¥0.000197，较旗舰 `qwen3.8-max` 省 **96.96%**；`qwen-flash` 挂技能包从 75.0%→88.9% 但仍未过 90% 门禁。报告与题集见 [`reports/model_fit_real_2026-12-20/`](reports/model_fit_real_2026-12-20/README.md)。
 
 ```bash
 alang fit --demo                         # 3 个配置 × 12 题 × 3 次合成演示
@@ -201,6 +202,8 @@ alang fit --target ... --label ... --suite my_suite.json --repeat 3 \
   --min-pass-rate 0.90 --min-pass-all-rate 0.80 \
   --max-cost-per-success 0.02 --volume 10000 --gate --md fit.md --json fit.json
 ```
+
+真实 API 复现：`python scripts/run_model_fit_real.py --repeat 3`（需 `DASHSCOPE_API_KEY`，约 ¥0.6）。`api_agent` 现已自动记录真实延迟、估算 `usage.cost` 并解析 JSON 回答。
 
 完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
 
