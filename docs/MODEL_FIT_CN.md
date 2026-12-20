@@ -322,3 +322,5 @@ python -X utf8 tests/smoke_v43.py
 - Doubao/火山方舟未测：当前环境只确认了 `DASHSCOPE_API_KEY`（百炼已覆盖 Qwen、DeepSeek、智谱、Kimi 托管模型）与欠费 402 的 `DEEPSEEK_API_KEY`，没有可用的方舟 Key；不拿其他模型冒充豆包。若补充方舟 Key，把它按同样格式加进 `--config` 即可复测。
 
 完整数据：[`reports/model_fit_multivendor_2026-12-20/README.md`](../reports/model_fit_multivendor_2026-12-20/README.md)。
+
+> 下一步：如果单模型已经「够用但还想更省」，用 [`CASCADE_CN.md`](CASCADE_CN.md) 的 `alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的级联组合。

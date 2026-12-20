@@ -1,0 +1,356 @@
+{
+  "schema": "alang-cascade/1.0",
+  "summary": {
+    "recommended": "qwen-flash（裸跑） → qwen-plus（裸跑）",
+    "n_stages": 2,
+    "single_recommended": "qwen-plus（裸跑）",
+    "reference": "qwen3.8-max（旗舰·参考）",
+    "cost_per_success": 0.0001215,
+    "pass_rate": 1.0,
+    "savings_vs_single_pct": 0.3845,
+    "savings_vs_reference_pct": 0.9808
+  },
+  "evaluation": {
+    "n_models": 6,
+    "max_stages": 3,
+    "repeat": 3,
+    "n_questions": 12,
+    "volume": 10000,
+    "assertion_tier": "medium",
+    "quality_claimed": false,
+    "requirement": {
+      "min_pass_rate": 0.9,
+      "min_pass_all_rate": 0.8,
+      "max_error_rate": 0.05,
+      "max_p95_ms": null,
+      "max_cost_per_success": 0.001,
+      "max_monthly_cost": null,
+      "min_assertion_tier": "medium"
+    }
+  },
+  "plans": [
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）",
+        "qwen-plus（裸跑）"
+      ],
+      "n_stages": 2,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        },
+        {
+          "name": "qwen-plus（裸跑）",
+          "reach_rate": 0.1667,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 0.1667,
+          "marginal_cost": 9e-06,
+          "avg_cost_per_call": 0.0001974,
+          "p95_ms": 8171.38
+        }
+      ],
+      "model_based": true,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": true,
+      "error_rate": 0.0,
+      "p95_ms": 4071.8,
+      "avg_cost_per_attempt": 0.0001215,
+      "cost_per_success": 0.0001215,
+      "monthly_cost": 1.215,
+      "escalation_rate": 0.1667,
+      "eligible": true,
+      "unmet": [],
+      "savings_vs_single_pct": 0.3845,
+      "monthly_savings_vs_single": 0.759,
+      "savings_vs_reference_pct": 0.9808
+    },
+    {
+      "stage_names": [
+        "qwen-plus（裸跑）"
+      ],
+      "n_stages": 1,
+      "stages": [
+        {
+          "name": "qwen-plus（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 1.0,
+          "marginal_cost": 0.0001974,
+          "avg_cost_per_call": 0.0001974,
+          "p95_ms": 8171.38
+        }
+      ],
+      "model_based": false,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": false,
+      "error_rate": 0.0,
+      "p95_ms": 8171.38,
+      "avg_cost_per_attempt": 0.0001974,
+      "cost_per_success": 0.0001974,
+      "monthly_cost": 1.974,
+      "escalation_rate": 0.0,
+      "eligible": true,
+      "unmet": [],
+      "savings_vs_single_pct": 0.0,
+      "monthly_savings_vs_single": 0.0,
+      "savings_vs_reference_pct": 0.9688
+    },
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）",
+        "deepseek-v4.1-flash（裸跑）"
+      ],
+      "n_stages": 2,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        },
+        {
+          "name": "deepseek-v4.1-flash（裸跑）",
+          "reach_rate": 0.1667,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 0.1667,
+          "marginal_cost": 0.0001427,
+          "avg_cost_per_call": 0.0005176,
+          "p95_ms": 2690.2
+        }
+      ],
+      "model_based": true,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": true,
+      "error_rate": 0.0,
+      "p95_ms": 3158.27,
+      "avg_cost_per_attempt": 0.0002552,
+      "cost_per_success": 0.0002552,
+      "monthly_cost": 2.5519,
+      "escalation_rate": 0.1667,
+      "eligible": true,
+      "unmet": [],
+      "savings_vs_single_pct": -0.2928,
+      "monthly_savings_vs_single": -0.578,
+      "savings_vs_reference_pct": 0.9596
+    },
+    {
+      "stage_names": [
+        "deepseek-v4.1-flash（裸跑）"
+      ],
+      "n_stages": 1,
+      "stages": [
+        {
+          "name": "deepseek-v4.1-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 1.0,
+          "marginal_cost": 0.0005176,
+          "avg_cost_per_call": 0.0005176,
+          "p95_ms": 2690.2
+        }
+      ],
+      "model_based": false,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": false,
+      "error_rate": 0.0,
+      "p95_ms": 2690.2,
+      "avg_cost_per_attempt": 0.0005176,
+      "cost_per_success": 0.0005176,
+      "monthly_cost": 5.176,
+      "escalation_rate": 0.0,
+      "eligible": true,
+      "unmet": [],
+      "savings_vs_single_pct": -1.6221,
+      "monthly_savings_vs_single": -3.202,
+      "savings_vs_reference_pct": 0.9181
+    },
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）"
+      ],
+      "n_stages": 1,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        }
+      ],
+      "model_based": false,
+      "pass_rate": 0.8333,
+      "pass_all_rate": 0.8333,
+      "pass_all_rate_is_estimate": false,
+      "error_rate": 0.0,
+      "p95_ms": 2709.9,
+      "avg_cost_per_attempt": 0.0001125,
+      "cost_per_success": 0.000135,
+      "monthly_cost": 1.125,
+      "escalation_rate": 0.0,
+      "eligible": false,
+      "unmet": [
+        "通过率 83.3% < 90.0%"
+      ],
+      "savings_vs_single_pct": 0.3161,
+      "monthly_savings_vs_single": 0.849,
+      "savings_vs_reference_pct": 0.9786
+    },
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）",
+        "glm-5.4（裸跑）"
+      ],
+      "n_stages": 2,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        },
+        {
+          "name": "glm-5.4（裸跑）",
+          "reach_rate": 0.1667,
+          "pass_rate": 0.9722,
+          "marginal_success_gain": 0.1667,
+          "marginal_cost": 0.001047,
+          "avg_cost_per_call": 0.0052822,
+          "p95_ms": 6717.15
+        }
+      ],
+      "model_based": true,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": true,
+      "error_rate": 0.0,
+      "p95_ms": 3829.43,
+      "avg_cost_per_attempt": 0.0011595,
+      "cost_per_success": 0.0011595,
+      "monthly_cost": 11.595,
+      "escalation_rate": 0.1667,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 0.001160 > 0.001000"
+      ],
+      "savings_vs_single_pct": -4.8739,
+      "monthly_savings_vs_single": -9.621,
+      "savings_vs_reference_pct": 0.8166
+    },
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）",
+        "qwen3.8-max（旗舰·参考）"
+      ],
+      "n_stages": 2,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        },
+        {
+          "name": "qwen3.8-max（旗舰·参考）",
+          "reach_rate": 0.1667,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 0.1667,
+          "marginal_cost": 0.001444,
+          "avg_cost_per_call": 0.006323,
+          "p95_ms": 6165.4
+        }
+      ],
+      "model_based": true,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": true,
+      "error_rate": 0.0,
+      "p95_ms": 3737.47,
+      "avg_cost_per_attempt": 0.0015565,
+      "cost_per_success": 0.0015565,
+      "monthly_cost": 15.565,
+      "escalation_rate": 0.1667,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 0.001556 > 0.001000"
+      ],
+      "savings_vs_single_pct": -6.885,
+      "monthly_savings_vs_single": -13.591,
+      "savings_vs_reference_pct": 0.7538
+    },
+    {
+      "stage_names": [
+        "qwen-flash（裸跑）",
+        "kimi-k3.1-pro（裸跑）"
+      ],
+      "n_stages": 2,
+      "stages": [
+        {
+          "name": "qwen-flash（裸跑）",
+          "reach_rate": 1.0,
+          "pass_rate": 0.8333,
+          "marginal_success_gain": 0.8333,
+          "marginal_cost": 0.0001125,
+          "avg_cost_per_call": 0.0001125,
+          "p95_ms": 2709.9
+        },
+        {
+          "name": "kimi-k3.1-pro（裸跑）",
+          "reach_rate": 0.1667,
+          "pass_rate": 1.0,
+          "marginal_success_gain": 0.1667,
+          "marginal_cost": 0.0028729,
+          "avg_cost_per_call": 0.0141924,
+          "p95_ms": 6313.02
+        }
+      ],
+      "model_based": true,
+      "pass_rate": 1.0,
+      "pass_all_rate": 1.0,
+      "pass_all_rate_is_estimate": true,
+      "error_rate": 0.0,
+      "p95_ms": 3762.07,
+      "avg_cost_per_attempt": 0.0029854,
+      "cost_per_success": 0.0029854,
+      "monthly_cost": 29.8544,
+      "escalation_rate": 0.1667,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 0.002985 > 0.001000"
+      ],
+      "savings_vs_single_pct": -14.1236,
+      "monthly_savings_vs_single": -27.88,
+      "savings_vs_reference_pct": 0.5279
+    }
+  ],
+  "warnings": [
+    "推荐的多阶段方案依赖校验器识别主模型失败；若校验器漏检，真实通过率会低于估算。上线前请用回放集测升级率与误放行率。"
+  ],
+  "assumptions": [
+    "理想校验器：每次主模型失败都能被确定性校验/低置信规则识别并升级，不计误放行。",
+    "题目内独立：用各配置在同一题上的边际通过率估计多阶段联合通过率，未建模同题失败相关性。",
+    "多阶段 pass^k 为模型估算（q_i^repeat 的题均值）；单阶段直接采用 fit 实测值。",
+    "落地前必须用回放集/影子流量验证升级率、校验器误放行率与额外延迟。"
+  ]
+}

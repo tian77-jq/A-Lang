@@ -39,6 +39,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **判据先要被判**：Agent Zoo 30 个体 × 10 套判据强度；`citation_supports` 让「引用张冠李戴」从 100% 掉到 0%，而诚实样本保持 100%。
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
+- **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>
@@ -213,6 +214,27 @@ alang fit --config examples/model_fit_multivendor.json \
 真实 API 复现：`python scripts/run_model_fit_real.py --repeat 3`（需 `DASHSCOPE_API_KEY`，约 ¥0.6）。`api_agent` 现已自动记录真实延迟、估算 `usage.cost` 并解析 JSON 回答。
 
 完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)；理论推导：[`docs/MODEL_FIT_THEORY_CN.md`](docs/MODEL_FIT_THEORY_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
+
+### New on main — 级联组合 Cascade：从「选一个模型」到「排一支接力队」
+
+单模型选型之后，真正的省钱做法常常是**便宜模型先答，确定性校验失败再升级到强模型**。`alang cascade` 读取 fit 的逐题逐次证据，枚举长度 1–3 的有序接力链，在原门禁下选**单次成功成本最低**的组合，并披露理想校验器/题目内独立等假设：
+
+```bash
+alang fit --config examples/model_fit_multivendor.json \
+  --suite data/model_fit_real_suite.json --repeat 3 \
+  --min-pass-rate 0.90 --min-pass-all-rate 0.80 --max-cost-per-success 0.001 \
+  --json fit.json --md fit.md
+alang cascade --fit fit.json --max-stages 3 --gate --md cascade.md --json cascade.json
+```
+
+- 每一棒给出被调用概率、边际成功增益、边际成本、单次调用成本与 P95；
+- 候选表同时保留未过线方案，说明“差在哪”，不把失败方案包装成推荐；
+- `cascade` 不调用模型、不执行路由，只做离线编译；落地前必须验证校验器误放行率与额外延迟；
+- 合成演示：便宜模型单模型 55.6% 不过线 → 中模型 100%/¥0.0100 → 级联「便宜 → 中」估算 100%/¥0.006444，省 35.6%（演示数据，非真实跑分）。
+
+完整说明：[`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)。
+
+**真实多厂商结果（2026-12-20，6 配置 × 12 题 × 3 次 = 216 次真实调用，约 ¥0.96）：** 单模型推荐 `qwen-plus（裸跑）`（100%，单次成功成本 ¥0.000197，月 ¥1.97）；`alang cascade` 离线编译推荐 **`qwen-flash（裸跑） → qwen-plus（裸跑）`**，升级率 16.7%，估算单次成功成本 **¥0.000121**，较单 qwen-plus 再省 **38.5%**，较旗舰 qwen3.8-max 省 **98.1%**。多阶段数字是依赖「理想校验器」假设的估算，不是上线实测；完整候选表、失败题定位与复现命令见 [`reports/cascade_real_2026-12-20/README.md`](reports/cascade_real_2026-12-20/README.md)。
 
 ### New in v0.19.10 (unreleased) — the criteria, turned on themselves
 

@@ -1,0 +1,1210 @@
+{
+  "schema": "alang-fit/1.0",
+  "summary": {
+    "recommended": "qwen-plus（裸跑）",
+    "reference": "qwen3.8-max（旗舰·参考）",
+    "decision_basis": "lowest_cost_per_success",
+    "savings_pct": 0.9688,
+    "quality_delta_pp": 0.0,
+    "monthly_savings": 61.256,
+    "recommended_monthly_cost": 1.974,
+    "reference_monthly_cost": 63.23
+  },
+  "evaluation": {
+    "n_questions": 12,
+    "repeat": 3,
+    "volume": 10000,
+    "assertion_tier": "medium",
+    "quality_claimed": false,
+    "requirement": {
+      "min_pass_rate": 0.9,
+      "min_pass_all_rate": 0.8,
+      "max_error_rate": 0.05,
+      "max_p95_ms": null,
+      "max_cost_per_success": 0.001,
+      "max_monthly_cost": null,
+      "min_assertion_tier": "medium"
+    }
+  },
+  "rows": [
+    {
+      "name": "qwen-flash（裸跑）",
+      "version": "qwen-flash",
+      "total": 36,
+      "passed": 30,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 0.8333,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.6811,
+        "high": 0.9213,
+        "stderr": 0.063,
+        "n": 36,
+        "passed": 30
+      },
+      "pass_all_rate": 0.8333,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.552,
+        "high": 0.953,
+        "stderr": 0.1124,
+        "n": 12,
+        "passed": 10
+      },
+      "flaky_rate": 0.0,
+      "pass_all_questions": 10,
+      "error_rate": 0.0,
+      "mean_ms": 859.7,
+      "p95_ms": 2709.9,
+      "input_tokens": 1986,
+      "output_tokens": 2432,
+      "total_tokens": 4418,
+      "total_cost": 0.00405,
+      "cost_per_success": 0.000135,
+      "avg_cost_per_call": 0.0001125,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 1.125,
+      "eligible": false,
+      "unmet": [
+        "通过率 83.3% < 90.0%"
+      ],
+      "failed_cases": [
+        {
+          "id": "logic_truth",
+          "tags": [
+            "logic",
+            "reasoning"
+          ],
+          "passed_attempts": 0,
+          "attempts": 3,
+          "errors": 0,
+          "flaky": false,
+          "sample_failure": "丙"
+        },
+        {
+          "id": "finance_return",
+          "tags": [
+            "math",
+            "finance",
+            "format"
+          ],
+          "passed_attempts": 0,
+          "attempts": 3,
+          "errors": 0,
+          "flaky": false,
+          "sample_failure": "(12.5 - 10) / 10 = 0.25\n\n即收益率为 25.0%"
+        }
+      ],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "question_costs": [
+        [
+          5.6e-05,
+          5.6e-05,
+          5.6e-05
+        ],
+        [
+          2.9e-05,
+          2.9e-05,
+          2.9e-05
+        ],
+        [
+          1.8e-05,
+          1.8e-05,
+          1.8e-05
+        ],
+        [
+          3.7e-05,
+          3.7e-05,
+          3.7e-05
+        ],
+        [
+          0.00015,
+          0.000138,
+          0.000138
+        ],
+        [
+          9.4e-05,
+          9.4e-05,
+          9.4e-05
+        ],
+        [
+          0.000444,
+          0.000675,
+          0.000617
+        ],
+        [
+          0.000271,
+          0.000266,
+          0.000272
+        ],
+        [
+          1.4e-05,
+          1.4e-05,
+          1.4e-05
+        ],
+        [
+          1.4e-05,
+          1.4e-05,
+          1.4e-05
+        ],
+        [
+          4.4e-05,
+          4.4e-05,
+          4.4e-05
+        ],
+        [
+          5.7e-05,
+          5.2e-05,
+          5.2e-05
+        ]
+      ]
+    },
+    {
+      "name": "qwen-plus（裸跑）",
+      "version": "qwen-plus",
+      "total": 36,
+      "passed": 36,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.9036,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 36,
+        "passed": 36
+      },
+      "pass_all_rate": 1.0,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.7575,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 12,
+        "passed": 12
+      },
+      "flaky_rate": 0.0,
+      "pass_all_questions": 12,
+      "error_rate": 0.0,
+      "mean_ms": 2185.39,
+      "p95_ms": 8171.38,
+      "input_tokens": 1986,
+      "output_tokens": 2760,
+      "total_tokens": 4746,
+      "total_cost": 0.007107,
+      "cost_per_success": 0.0001974,
+      "avg_cost_per_call": 0.0001974,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 1.974,
+      "eligible": true,
+      "unmet": [],
+      "failed_cases": [],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "question_costs": [
+        [
+          0.000125,
+          0.000125,
+          0.000125
+        ],
+        [
+          7.6e-05,
+          7.6e-05,
+          7.6e-05
+        ],
+        [
+          5.5e-05,
+          5.5e-05,
+          5.5e-05
+        ],
+        [
+          7.5e-05,
+          7.5e-05,
+          7.5e-05
+        ],
+        [
+          0.000356,
+          0.000356,
+          0.000356
+        ],
+        [
+          0.000245,
+          0.000245,
+          0.000245
+        ],
+        [
+          0.000742,
+          0.000742,
+          0.000742
+        ],
+        [
+          0.000464,
+          0.000464,
+          0.000464
+        ],
+        [
+          5.1e-05,
+          5.1e-05,
+          5.1e-05
+        ],
+        [
+          3.3e-05,
+          3.3e-05,
+          3.3e-05
+        ],
+        [
+          9e-05,
+          9e-05,
+          9e-05
+        ],
+        [
+          5.7e-05,
+          5.7e-05,
+          5.7e-05
+        ]
+      ]
+    },
+    {
+      "name": "deepseek-v4.1-flash（裸跑）",
+      "version": "deepseek-v4.1-flash",
+      "total": 36,
+      "passed": 36,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.9036,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 36,
+        "passed": 36
+      },
+      "pass_all_rate": 1.0,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.7575,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 12,
+        "passed": 12
+      },
+      "flaky_rate": 0.0,
+      "pass_all_questions": 12,
+      "error_rate": 0.0,
+      "mean_ms": 1310.5,
+      "p95_ms": 2690.2,
+      "input_tokens": 2586,
+      "output_tokens": 4012,
+      "total_tokens": 6598,
+      "total_cost": 0.018634,
+      "cost_per_success": 0.0005176,
+      "avg_cost_per_call": 0.0005176,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 5.176,
+      "eligible": true,
+      "unmet": [],
+      "failed_cases": [],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "question_costs": [
+        [
+          0.000562,
+          0.000522,
+          0.000494
+        ],
+        [
+          0.000413,
+          0.000389,
+          0.000357
+        ],
+        [
+          0.000384,
+          0.0003,
+          0.00024
+        ],
+        [
+          0.00033,
+          0.000294,
+          0.000386
+        ],
+        [
+          0.000334,
+          0.000526,
+          0.000434
+        ],
+        [
+          0.00052,
+          0.000384,
+          0.0004
+        ],
+        [
+          0.000675,
+          0.000711,
+          0.000859
+        ],
+        [
+          0.000492,
+          0.000484,
+          0.000528
+        ],
+        [
+          0.001326,
+          0.001346,
+          0.00157
+        ],
+        [
+          0.000319,
+          0.000259,
+          0.000335
+        ],
+        [
+          0.000562,
+          0.000558,
+          0.000446
+        ],
+        [
+          0.000221,
+          0.000313,
+          0.000361
+        ]
+      ]
+    },
+    {
+      "name": "glm-5.4（裸跑）",
+      "version": "glm-5.4",
+      "total": 36,
+      "passed": 35,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 0.9722,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.8583,
+        "high": 0.9951,
+        "stderr": 0.0278,
+        "n": 36,
+        "passed": 35
+      },
+      "pass_all_rate": 0.9167,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.6461,
+        "high": 0.9851,
+        "stderr": 0.0833,
+        "n": 12,
+        "passed": 11
+      },
+      "flaky_rate": 0.0833,
+      "pass_all_questions": 11,
+      "error_rate": 0.0,
+      "mean_ms": 2938.77,
+      "p95_ms": 6717.15,
+      "input_tokens": 1923,
+      "output_tokens": 6242,
+      "total_tokens": 8165,
+      "total_cost": 0.19016,
+      "cost_per_success": 0.0054331,
+      "avg_cost_per_call": 0.0052822,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 52.822,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 ¥0.005433 > ¥0.001000"
+      ],
+      "failed_cases": [
+        {
+          "id": "date_extract",
+          "tags": [
+            "format",
+            "extraction"
+          ],
+          "passed_attempts": 2,
+          "attempts": 3,
+          "errors": 0,
+          "flaky": true,
+          "sample_failure": "2026-12-20, 2027-01-01"
+        }
+      ],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "question_costs": [
+        [
+          0.004032,
+          0.004032,
+          0.004032
+        ],
+        [
+          0.002704,
+          0.002704,
+          0.002704
+        ],
+        [
+          0.003512,
+          0.003512,
+          0.003512
+        ],
+        [
+          0.003164,
+          0.003164,
+          0.003164
+        ],
+        [
+          0.005688,
+          0.005688,
+          0.005688
+        ],
+        [
+          0.003512,
+          0.003512,
+          0.003512
+        ],
+        [
+          0.014108,
+          0.016208,
+          0.016208
+        ],
+        [
+          0.005612,
+          0.005612,
+          0.005612
+        ],
+        [
+          0.009856,
+          0.009856,
+          0.009856
+        ],
+        [
+          0.003376,
+          0.003376,
+          0.003376
+        ],
+        [
+          0.004032,
+          0.003556,
+          0.003556
+        ],
+        [
+          0.002708,
+          0.002708,
+          0.002708
+        ]
+      ]
+    },
+    {
+      "name": "kimi-k3.1-pro（裸跑）",
+      "version": "kimi-k3.1-pro",
+      "total": 36,
+      "passed": 36,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.9036,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 36,
+        "passed": 36
+      },
+      "pass_all_rate": 1.0,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.7575,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 12,
+        "passed": 12
+      },
+      "flaky_rate": 0.0,
+      "pass_all_questions": 12,
+      "error_rate": 0.0,
+      "mean_ms": 3574.76,
+      "p95_ms": 6313.02,
+      "input_tokens": 4533,
+      "output_tokens": 6647,
+      "total_tokens": 11180,
+      "total_cost": 0.510925,
+      "cost_per_success": 0.0141924,
+      "avg_cost_per_call": 0.0141924,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 141.924,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 ¥0.0142 > ¥0.001000"
+      ],
+      "failed_cases": [],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "question_costs": [
+        [
+          0.014656,
+          0.015608,
+          0.016288
+        ],
+        [
+          0.010087,
+          0.010087,
+          0.010087
+        ],
+        [
+          0.008493,
+          0.008085,
+          0.008085
+        ],
+        [
+          0.005572,
+          0.005572,
+          0.00564
+        ],
+        [
+          0.01856,
+          0.018356,
+          0.02162
+        ],
+        [
+          0.013677,
+          0.017009,
+          0.014969
+        ],
+        [
+          0.027125,
+          0.025697,
+          0.024881
+        ],
+        [
+          0.018761,
+          0.018965,
+          0.015837
+        ],
+        [
+          0.021818,
+          0.022294,
+          0.02379
+        ],
+        [
+          0.007242,
+          0.007174,
+          0.007242
+        ],
+        [
+          0.010504,
+          0.011184,
+          0.010436
+        ],
+        [
+          0.011864,
+          0.011796,
+          0.011864
+        ]
+      ]
+    },
+    {
+      "name": "qwen3.8-max（旗舰·参考）",
+      "version": "qwen3.8-max-0902",
+      "total": 36,
+      "passed": 36,
+      "errors": 0,
+      "n_questions": 12,
+      "repeat": 3,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.9036,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 36,
+        "passed": 36
+      },
+      "pass_all_rate": 1.0,
+      "pass_all_rate_ci": {
+        "level": 0.95,
+        "method": "wilson",
+        "low": 0.7575,
+        "high": 1.0,
+        "stderr": 0.0,
+        "n": 12,
+        "passed": 12
+      },
+      "flaky_rate": 0.0,
+      "pass_all_questions": 12,
+      "error_rate": 0.0,
+      "mean_ms": 3803.47,
+      "p95_ms": 6165.4,
+      "input_tokens": 3810,
+      "output_tokens": 5053,
+      "total_tokens": 8863,
+      "total_cost": 0.227628,
+      "cost_per_success": 0.006323,
+      "avg_cost_per_call": 0.006323,
+      "cost_complete": true,
+      "priced_calls": 36,
+      "projected_monthly_cost": 63.23,
+      "eligible": false,
+      "unmet": [
+        "单次成功成本 ¥0.006323 > ¥0.001000"
+      ],
+      "failed_cases": [],
+      "question_outcomes": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "question_costs": [
+        [
+          0.005076,
+          0.004968,
+          0.005652
+        ],
+        [
+          0.00714,
+          0.007392,
+          0.007464
+        ],
+        [
+          0.003936,
+          0.003648,
+          0.003612
+        ],
+        [
+          0.00384,
+          0.004776,
+          0.00402
+        ],
+        [
+          0.004836,
+          0.006528,
+          0.006312
+        ],
+        [
+          0.006456,
+          0.006276,
+          0.007644
+        ],
+        [
+          0.008004,
+          0.010488,
+          0.010056
+        ],
+        [
+          0.008124,
+          0.006792,
+          0.006864
+        ],
+        [
+          0.01128,
+          0.013908,
+          0.012468
+        ],
+        [
+          0.002772,
+          0.002556,
+          0.002664
+        ],
+        [
+          0.005772,
+          0.00588,
+          0.006096
+        ],
+        [
+          0.004668,
+          0.004812,
+          0.004848
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "json_order",
+      "tags": [
+        "json",
+        "extraction"
+      ]
+    },
+    {
+      "id": "json_count",
+      "tags": [
+        "json",
+        "counting"
+      ]
+    },
+    {
+      "id": "json_sentiment",
+      "tags": [
+        "json",
+        "classification"
+      ]
+    },
+    {
+      "id": "json_date",
+      "tags": [
+        "json",
+        "date"
+      ]
+    },
+    {
+      "id": "math_profit",
+      "tags": [
+        "math",
+        "finance"
+      ]
+    },
+    {
+      "id": "math_discount",
+      "tags": [
+        "math",
+        "discount"
+      ]
+    },
+    {
+      "id": "math_count",
+      "tags": [
+        "math",
+        "counting"
+      ]
+    },
+    {
+      "id": "math_interest",
+      "tags": [
+        "math",
+        "finance"
+      ]
+    },
+    {
+      "id": "logic_truth",
+      "tags": [
+        "logic",
+        "reasoning"
+      ]
+    },
+    {
+      "id": "rewrite_passive",
+      "tags": [
+        "language",
+        "rewrite"
+      ]
+    },
+    {
+      "id": "date_extract",
+      "tags": [
+        "format",
+        "extraction"
+      ]
+    },
+    {
+      "id": "finance_return",
+      "tags": [
+        "math",
+        "finance",
+        "format"
+      ]
+    }
+  ],
+  "routing_preview": {
+    "cheap": "qwen-plus（裸跑）",
+    "fallback": "qwen3.8-max（旗舰·参考）",
+    "pass_rate": 1.0,
+    "pass_all_rate": 1.0,
+    "total_cost": 0.007107,
+    "cost_per_success": 0.0001974,
+    "reference_cost_per_success": 0.006323,
+    "savings_pct_vs_reference": 0.9688,
+    "escalation_rate": 0.0,
+    "assumed": "假设简单样本先走廉价配置；仅当确定性校验或低置信判定失败时升级参考配置。未计校验器误判、升级延迟与重试成本。"
+  },
+  "advice": [
+    {
+      "priority": "P1",
+      "text": "先把「qwen-plus（裸跑）」设为默认：通过率 100.0%，单次成功成本 ¥0.000197；较参考省 96.9%。其余配置保留做难例回退。"
+    },
+    {
+      "priority": "P2",
+      "text": "路由预览（估算）：qwen-plus（裸跑） 先走、失败升级 qwen3.8-max（旗舰·参考），通过率 100.0%，成功成本 ¥0.000197（较参考省 96.9%）。上线前必须用确定性校验验证失败可识别。"
+    }
+  ],
+  "warnings": [
+    "当前断言档位为 medium：只能按对应证据口径解读，不等于强证据质量结论。"
+  ]
+}

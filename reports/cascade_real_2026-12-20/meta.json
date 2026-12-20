@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-12-20T17:50:00+08:00",
+  "suite": "data/model_fit_real_suite.json",
+  "config_file": "examples/model_fit_multivendor.json",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "repeat": 3,
+  "volume": 10000,
+  "max_tokens": 1200,
+  "total_calls": 216,
+  "total_real_cost_cny": 0.958504,
+  "requirement": {
+    "min_pass_rate": 0.9,
+    "min_pass_all_rate": 0.8,
+    "max_error_rate": 0.05,
+    "max_p95_ms": null,
+    "max_cost_per_success": 0.001,
+    "max_monthly_cost": null,
+    "min_assertion_tier": "medium"
+  },
+  "baseline": "qwen3.8-max（旗舰·参考）",
+  "single_recommended": "qwen-plus（裸跑）",
+  "cascade_recommended": "qwen-flash（裸跑） → qwen-plus（裸跑）",
+  "cascade_kind": "offline_model_based_estimate",
+  "cascade_cost_per_success_cny": 0.0001215,
+  "cascade_savings_vs_single_pct": 38.45,
+  "cascade_savings_vs_reference_pct": 98.08,
+  "cascade_assumptions": [
+    "理想校验器：主模型失败可被确定性校验/低置信规则识别并升级，不计误放行",
+    "题目内独立：未建模同题失败相关性",
+    "多阶段 pass^k 为模型估算（q_i^repeat 的题均值）"
+  ],
+  "configs": [
+    {"label": "qwen-flash（裸跑）", "model": "qwen-flash", "system": false, "price_cny_per_mtoken": [0.2, 1.5], "pass_rate": 0.833333, "cost_per_success_cny": 0.000135, "note": "百炼标准在线价，2026-12-20 查询"},
+    {"label": "qwen-plus（裸跑）", "model": "qwen-plus", "system": false, "price_cny_per_mtoken": [0.8, 2.0], "pass_rate": 1.0, "cost_per_success_cny": 0.000197, "note": "非思考模式标准价，2026-12-20 查询"},
+    {"label": "deepseek-v4.1-flash（裸跑）", "model": "deepseek-v4.1-flash", "system": false, "price_cny_per_mtoken": [1.0, 4.0], "pass_rate": 1.0, "cost_per_success_cny": 0.000518, "note": "2026-12-20 为周日，按闲时价；工作日忙时为 [2.0, 8.0]"},
+    {"label": "glm-5.4（裸跑）", "model": "glm-5.4", "system": false, "price_cny_per_mtoken": [8.0, 28.0], "pass_rate": 0.972222, "cost_per_success_cny": 0.005433, "note": "百炼标准在线价，2026-12-20 查询"},
+    {"label": "kimi-k3.1-pro（裸跑）", "model": "kimi-k3.1-pro", "system": false, "price_cny_per_mtoken": [13.0, 68.0], "pass_rate": 1.0, "cost_per_success_cny": 0.014192, "note": "官方/云平台一致价，2026-12-20 查询"},
+    {"label": "qwen3.8-max（旗舰·参考）", "model": "qwen3.8-max-0902", "system": false, "price_cny_per_mtoken": [12.0, 36.0], "pass_rate": 1.0, "cost_per_success_cny": 0.006323, "note": "百炼标准在线价，2026-12-20 查询"}
+  ],
+  "not_run": [
+    {"vendor": "doubao / 火山方舟", "reason": "当前环境未确认可用 API Key 与入口；仅确认 DASHSCOPE_API_KEY 与已 402 的 DEEPSEEK_API_KEY"}
+  ],
+  "price_sources": [
+    "https://help.aliyun.cn/zh/model-studio/model-pricing",
+    "https://help.aliyun.com/zh/model-studio/qwen3-8-max",
+    "https://help.aliyun.com/zh/document_detail/3023262.html",
+    "https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash",
+    "https://news.qiniu.com/articles/2026-enterprise-china-llm-token-pricing-comparison-6-channels"
+  ],
+  "note": "价格为 2026-12-20 查询的公开标准价，未计缓存折扣、免费额度与限时活动；实际账单以控制台为准。级联数字为离线模型估算，不是上线实测。"
+}

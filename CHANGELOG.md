@@ -47,6 +47,19 @@
   `通过率 [95%CI]`；推荐配置置信下界低于门槛时给“样本量提醒”，`repeat=1` 提醒看不出抖动。
 - 失败题定位：`FitRow.failed_cases` 记录未全过题的 `id/tags/passed_attempts/attempts/errors/flaky/sample_failure`；
   Markdown 自动生成“失败题定位”。
+- **级联组合 `alang.cascade`**（`CASCADE_SCHEMA = "alang-cascade/1.0"`）：把「选一个模型」推进到「排一支接力队」。
+  读取 fit 逐题逐次证据，枚举长度 1..max_stages 的不重复有序接力链，按「前一棒失败才触发后一棒」估算
+  联合通过率、`pass^k`、期望成本与单次成功成本，在 fit 门禁下选最低成功成本方案；单阶段用实测值，
+  多阶段明确标 `model_based=True` 并披露「理想校验器 + 题目内独立」假设；零增益长链自动剪枝。
+  `CascadeReport / compile_cascades / cascade_demo` 已导出。
+- `FitRow.to_dict` 新增 `question_outcomes` / `question_costs` 逐题证据；`FitReport.to_dict` 新增 `cases`（题目 id/tags），
+  供 cascade 与独立复核离线读取，不依赖原进程对象。
+- CLI `alang cascade --fit fit.json [--max-stages 3] [--top 8] [--gate] [--md] [--json]`。
+- 真实级联验证：`reports/cascade_real_2026-12-20/`，6 模型 × 12 题 × 3 次 = 216 次真实调用（约 ¥0.96）。
+  单模型推荐 qwen-plus（100%，¥0.000197/次成功）；离线编译推荐 qwen-flash → qwen-plus
+  （升级率 16.7%，估算 ¥0.000121/次成功，较单 qwen-plus 省 38.5%，较旗舰 qwen3.8-max 省 98.1%）。
+  多阶段为理想校验器假设下的估算，报告中已显式标注。
+- 测试：新增 `tests/smoke_v44.py`（cascade 单元 + CLI 端到端 + 异常路径）。
 - 踩坑库新增 4 条（共 19 条）：
   - `pass_at_1_illusion`：只跑一次高分，重复运行才看见抖动；
   - `cheap_unit_price_not_cost_per_success`：只比 token 单价，不算成功成本；

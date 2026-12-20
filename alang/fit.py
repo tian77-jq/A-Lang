@@ -269,6 +269,9 @@ class FitRow:
             "eligible": self.eligible,
             "unmet": list(self.unmet),
             "failed_cases": [dict(f) for f in self.failed_cases],
+            # 逐题逐次证据：供 cascade 级联组合与独立复核使用（不依赖原始进程内对象）
+            "question_outcomes": [list(xs) for xs in self.question_outcomes],
+            "question_costs": [list(xs) for xs in self.question_costs],
         }
 
 
@@ -289,6 +292,8 @@ class FitReport:
     advice: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     routing_preview: dict[str, Any] | None = None
+    #: 题目元信息（id/tags），与每行 question_outcomes 的题序一一对应；cascade 路由分组用
+    cases: list[dict[str, Any]] = field(default_factory=list)
 
     def row(self, name: str) -> FitRow | None:
         for r in self.rows:
@@ -381,6 +386,7 @@ class FitReport:
                 "requirement": self.requirement.to_dict(),
             },
             "rows": [r.to_dict(self.volume) for r in self.rows],
+            "cases": [dict(c) for c in self.cases],
             "routing_preview": self.routing_preview,
             "advice": list(self.advice),
             "warnings": list(self.warnings),
@@ -773,6 +779,7 @@ def fit_models(models: Mapping[str, Any] | Iterable[Any], *,
         decision_basis=basis, assertion_tier=coverage.tier,
         quality_claimed=coverage.quality_claimed, advice=advice, warnings=warnings,
         routing_preview=routing,
+        cases=[{"id": cid, "tags": list(tags)} for cid, tags in zip(case_ids, case_tags)],
     )
 
 

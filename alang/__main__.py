@@ -1050,6 +1050,36 @@ def _cmd_fit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cascade(args: argparse.Namespace) -> int:
+    """级联组合：读取 fit.json 的逐题证据，枚举多模型接力并估算成功成本。"""
+    from pathlib import Path
+    import json
+    from .cascade import compile_cascades
+
+    try:
+        p = Path(args.fit)
+        data = json.loads(p.read_text(encoding="utf-8"))
+        rep = compile_cascades(data, max_stages=args.max_stages, top=args.top)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("cascade 失败：%s" % exc)
+        return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and rep.recommended is None:
+        return 1
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1245,6 +1275,7 @@ def _add_eval_cmds(sub: Any) -> None:
     q.add_argument("--strict", action="store_true")
     q.set_defaults(func=_cmd_quality)
     _add_fit_cmd(sub)
+    _add_cascade_cmd(sub)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
@@ -1469,6 +1500,20 @@ def _add_fit_cmd(sub: Any) -> None:
     ft.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     ft.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     ft.set_defaults(func=_cmd_fit)
+
+
+def _add_cascade_cmd(sub: Any) -> None:
+    """级联组合子命令：读 fit.json 证据，枚举多模型接力方案。"""
+    cs = sub.add_parser(
+        "cascade",
+        help="级联组合：把 fit 证据编译成多模型接力方案（理想校验器估算）")
+    cs.add_argument("--fit", required=True, help="带逐题证据的 fit.json（由当前版本 alang fit 生成）")
+    cs.add_argument("--max-stages", type=int, default=3, help="最多几棒（默认 3；1=只看单模型）")
+    cs.add_argument("--top", type=int, default=8, help="候选表最多保留方案数（默认 8）")
+    cs.add_argument("--gate", action="store_true", help="没有可行方案时退出码 1（CI 门禁）")
+    cs.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    cs.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    cs.set_defaults(func=_cmd_cascade)
 
 
 def _add_tune_cmd(sub: Any) -> None:
