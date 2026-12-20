@@ -17,7 +17,16 @@ abstract: >-
   LLM-agent evaluation, stress testing, trace-based diagnosis, retrieval tuning,
   architecture review and observability checks. Its L0-L5 assertion ladder,
   Agent Zoo and actionable P0/P1/P2 reports turn evaluation from a scalar score
-  into reproducible engineering advice.
+  into reproducible engineering advice. The Rev. 2 preprint adds an
+  organization-level evaluation framework (role boundaries enforced below the
+  prompt, information flow ask/wait/tell, team net gain over solo, deterministic
+  governance before LLM verification) grounded in ORGWorld, Cooperation Bench,
+  TeamBench and evidence on expertise dilution.
+doi: "10.5281/zenodo.25436066"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25436066"
+    description: "Zenodo preprint record (Rev. 2)"
 keywords:
   - LLM agent evaluation
   - Python-embedded DSL
@@ -25,6 +34,8 @@ keywords:
   - observability
   - retrieval tuning
   - architecture review
+  - organizational evaluation
+  - multi-agent systems
   - alang-dsl
 references:
   - type: software

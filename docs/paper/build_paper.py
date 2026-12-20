@@ -31,7 +31,9 @@ ABSTRACT_ZH = (
     "本文介绍 A-Lang（alang-dsl）0.19.10 的设计思想与实现：用零第三方依赖的 Python 内嵌 DSL "
     "统一评测、压测、诊断、知识库调参、架构评审和可观测性体检，把评测的交付物从分数变成可执行的优化建议；"
     "并通过 L0–L5 断言阶梯、Agent Zoo 判据校验、trace 可观测性以及业务/产品评审，说明如何让评测结论"
-    "可解释、可复算、可落地。本文同时给出架构拆解、公开实验数据与当前版本的诚实边界。"
+    "可解释、可复算、可落地。Rev. 2 进一步把视角从单体 Agent 扩展到多智能体组织，结合 ORGWorld、"
+    "Cooperation Bench、TeamBench 与「多智能体稀释专家」等实证结果，提出角色边界、信息流（问/等/告知）、"
+    "团队净增益与确定性治理四类组织级检查，并直接接入架构评审与踩坑库。"
 )
 
 CSS = r"""
@@ -196,7 +198,7 @@ li { margin: 4px 0; }
   a { color: #1247c9; }
   pre { white-space: pre-wrap; font-size: 8.3pt; }
   table { font-size: 8.8pt; }
-  .footer-note { font-size: 8.5pt; }
+  .footer-note { display: none; }
 }
 @media (max-width: 700px) {
   .paper-shell { margin: 0; padding: 28px 20px 40px; border-left: 0; border-right: 0; }
@@ -246,11 +248,12 @@ def build_html(md_text: str) -> str:
 <meta name="citation_online_date" content="{DATE_ISO.replace('-', '/')}">
 <meta name="citation_technical_report_institution" content="A-Lang Open Source Project">
 <meta name="citation_technical_report_number" content="A-Lang-TR-2026-01">
+<meta name="citation_doi" content="10.5281/zenodo.25436066">
 <meta name="citation_language" content="zh-CN">
 <meta name="citation_abstract_html_url" content="{PUBLIC_BASE}">
 <meta name="citation_pdf_url" content="{PUBLIC_BASE}paper.pdf">
 <meta name="citation_fulltext_html_url" content="{PUBLIC_BASE}">
-<meta name="citation_keywords" content="agent evaluation; Python-embedded DSL; assertion ladder; observability; retrieval tuning">
+<meta name="citation_keywords" content="agent evaluation; Python-embedded DSL; assertion ladder; observability; retrieval tuning; organizational evaluation">
 <style>{CSS}</style>
 </head>
 <body>
@@ -275,8 +278,9 @@ def build_html(md_text: str) -> str:
       &nbsp;&nbsp;number = {{A-Lang-TR-2026-01}},<br>
       &nbsp;&nbsp;year = {{2026}},<br>
       &nbsp;&nbsp;month = {{dec}},<br>
-      &nbsp;&nbsp;note = {{Version 0.19.10; not peer-reviewed}},<br>
-      &nbsp;&nbsp;url = {{{PUBLIC_BASE}}}
+      &nbsp;&nbsp;note = {{Version 0.19.10 + organizational-review extension (Rev. 2); not peer-reviewed}},<br>
+      &nbsp;&nbsp;url = {{{PUBLIC_BASE}}},<br>
+      &nbsp;&nbsp;doi = {{10.5281/zenodo.25436066}}
       }}
     </div>
     <p>本页为 A-Lang 自存档预印本。正式发表状态：未投稿 / 未同行评审。</p>

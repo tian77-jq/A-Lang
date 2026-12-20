@@ -359,9 +359,10 @@ EVAL_AXES: tuple[EvalAxis, ...] = (
     EvalAxis("efficiency", "成本与时效", "一次任务花多少钱？慢在哪？",
              ("tokens/任务", "成本/任务", "p50/p95 延迟", "并发吞吐"),
              "alang press / observe（trace 归因）/ estimate_cost"),
-    EvalAxis("multi_agent", "多体协作", "多个专家是各干各的，还是互相复读？",
-             ("职责区分度", "重复覆盖率", "冲突识别率", "相对单体的净增益"),
-             "alang.swarm：eval_mesh / eval_routing / eval_consistency"),
+    EvalAxis("multi_agent", "多体与组织协作", "多个专家是各干各的、互相复读，还是形成了可靠的组织？",
+             ("职责区分度与越权率", "重复覆盖率", "冲突识别率", "相对单体的净增益",
+              "信息流：主动询问/等待审批/通知覆盖", "治理：权限隔离与确定性门禁"),
+             "alang.swarm：eval_mesh / eval_routing / eval_consistency + trace 组织级断言"),
     EvalAxis("product", "产品体验", "用户第一眼信不信、会不会用、愿不愿意续费？",
              ("首次出结果时间", "解释可读性", "人工采纳/修改率", "复访/留存代理指标"),
              "AER 评测单记录 + 人工评审（build_improvements）"),
@@ -842,6 +843,47 @@ def _architecture_items(profile: SystemProfile, cur: str, rec: str,
     return items
 
 
+def _organization_items(profile: SystemProfile, cur: str) -> list[ReviewItem]:
+    """组织级评测视角：多体不是「多个 agent」而是角色、信息流与治理。
+
+    依据 2026 年四项多智能体实证研究，补齐 A-Lang 原 review 在组织层的盲区：
+    TeamBench（arXiv:2605.07073）发现提示词隔离下 Verifier 试图改 Executor 代码的情况是
+    沙箱隔离的 3.6 倍，且 LLM Verifier 通过了 49% 未通过确定性评分器的提交；
+    Cooperation Bench（arXiv:2612.15271）把失败归为不问/不等/不告知；
+    ORGWorld（arXiv:2612.04464）在 56 家模拟公司、18 个前沿模型上发现最高仅 69.6% 工作日完成；
+    Multi-Agent Teams Hold Experts Back（arXiv:2602.01011）指出团队会稀释专家判断，
+    团队表现可比最佳专家低最多 41.1%。
+    """
+    if cur not in MULTI_PATTERNS and profile.agent_count <= 1:
+        return []
+    return [
+        ReviewItem(
+            "P1", "架构", "组织·权限隔离",
+            "角色边界如果只写在提示词里，验证者可能越权改执行者的产物、专家互相代答；"
+            "TeamBench 中仅提示词约束时 Verifier 试图改 Executor 代码的情况是沙箱隔离的 3.6 倍",
+            "把读需求、改工作区、评审认证分开授权：每个角色最小权限、工具白名单、写操作审计；"
+            "验证者在独立只读环境看证据，越权尝试记违规并进 trace 断言"),
+        ReviewItem(
+            "P1", "评测", "组织·信息流",
+            "多智能体最常见的失败不是工具调不通，而是「不问、不等、不告知」："
+            "缺信息不找同事确认、审批/回复未到就继续、状态变化不通知受影响方",
+            "任务包显式写三张清单：缺失信息找谁问（ask）、哪些审批或回复必须等待（wait）、结果通知谁（tell）；"
+            "等待要建模为挂起/超时/重试状态，通知覆盖与确认回执纳入断言"),
+        ReviewItem(
+            "P1", "评测", "组织·团队净增益",
+            "团队不会自动优于单体：单项任务单 Agent 已经强时，多专家折中反而更差；"
+            "团队变大还会稀释专家意见（expertise dilution）",
+            "同一评测集记录 solo 与 team 的任务结果、成本、延迟；按专长分配决策权并保留显式冲突；"
+            "对每个角色做消融，只有净增益稳定为正才保留，否则回退单智能体/工作流"),
+        ReviewItem(
+            "P1", "评测", "组织·验证者门禁",
+            "LLM 验证者不是确定性门禁：TeamBench 中它通过了 49% 未过确定性评分器的提交，"
+            "去掉验证者反而提升平均 partial score",
+            "先跑确定性评分器（单元测试、数值复算、schema、引用核验），不过直接拒；"
+            "LLM verifier 只解释失败原因与给修改建议，统计其误通过率/误拒率，并禁止覆盖确定性失败"),
+    ]
+
+
 def _tool_items(profile: SystemProfile, traits: dict[str, float]) -> list[ReviewItem]:
     items: list[ReviewItem] = []
     if profile.tool_count > 8:
@@ -1025,6 +1067,7 @@ def review_agent(profile: SystemProfile | Mapping[str, Any]) -> AgentReview:
     verdict, verdict_text = _verdict(profile.pattern, rec)
     items: list[ReviewItem] = []
     items += _architecture_items(profile, profile.pattern, rec, verdict)
+    items += _organization_items(profile, profile.pattern)
     items += _workflow_items(profile, profile.pattern, rec)
     items += _tool_items(profile, traits)
     items += _kb_items(profile, traits)
