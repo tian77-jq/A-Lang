@@ -176,3 +176,15 @@ python -m alang pipeline --agent mock --require-level L4
 - Rev. 2 增补第 7 节「从单体能力到组织级智能」：把 ORGWorld、Cooperation Bench、TeamBench 与 Multi-Agent Teams Hold Experts Back 的证据转成组织级检查，并已进入 `alang/architect.py` 的 `_organization_items` 与 `alang/lessons.py` 的四条新案例。
 - 预印本主页：<https://tian77-jq.github.io/A-Lang/paper/>；PDF：<https://tian77-jq.github.io/A-Lang/paper/paper.pdf>；引用文件：<https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib>。
 - 正式 arXiv 提交仍需在 arxiv.org 账号内完成 endorsement/分类与上传；Zenodo DOI 是当前可直接引用的正式存档标识，不等同于顶会/期刊收录。
+
+## 6. 2026-12-20 Pulse 发布包（一天一篇，按 12-20 ~ 12-26 排期）
+
+- 排期与统一口径：[`docs/PULSE_LAUNCH_PACK_CN.md`](PULSE_LAUNCH_PACK_CN.md)
+- 平台成稿：
+  - CSDN：`docs/platform_drafts/pulse_csdn_article.md`（已填入 CSDN 编辑器并保存草稿；发布需绑定微信扫码确认）
+  - 知乎：`docs/platform_drafts/pulse_zhihu_article.md`
+  - 小红书：`docs/platform_drafts/pulse_xiaohongshu_note.md` + `docs/platform_drafts/xiaohongshu_pulse/01_cover.png` … `07_cta.png`
+  - 公众号：`docs/platform_drafts/pulse_wechat_article.md`
+  - 社区（V2EX / Linux.do）：`docs/platform_drafts/pulse_community_post.md`
+  - B站专栏 / 掘金：可按排期复用知乎/CSDN 成稿并做平台化改写
+- 代码与报告：`alang pulse` 已推送 `main`（commit `4e09a61`）；真实样例报告 `reports/pulse_real_2026-12-20/`（trace/fit/cascade 真实，反馈/清单/安全测评为合成并标注）。
