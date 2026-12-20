@@ -1,0 +1,235 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "huggingface/smolagents",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite": "../../data/lineage_smolagents_suite.json",
+  "versions": [
+    {
+      "label": "v1.10.0",
+      "date": "2025-03-05",
+      "commit": "ebfaba9c03ee",
+      "notes": "PyPI 安装 smolagents[openai]==1.10.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus",
+      "n_attempts": 39,
+      "passed": 39,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.9103,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 13,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 13,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.195828,
+      "cost_per_attempt_cny": 0.00502123,
+      "cost_per_success_cny": 0.00502123,
+      "total_tokens": 241873,
+      "avg_tokens_per_attempt": 6201.9,
+      "mean_latency_ms": 1800.3,
+      "p95_latency_ms": 2396.1,
+      "avg_tool_calls": 1.231,
+      "avg_api_calls": 2.231
+    },
+    {
+      "label": "v1.15.0",
+      "date": "2025-05-07",
+      "commit": "31389a4848b6",
+      "notes": "PyPI 安装 smolagents[openai]==1.15.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus",
+      "n_attempts": 39,
+      "passed": 39,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.9103,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 13,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 13,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.201063,
+      "cost_per_attempt_cny": 0.00515546,
+      "cost_per_success_cny": 0.00515546,
+      "total_tokens": 248336,
+      "avg_tokens_per_attempt": 6367.6,
+      "mean_latency_ms": 1894.3,
+      "p95_latency_ms": 3159.6,
+      "avg_tool_calls": 1.308,
+      "avg_api_calls": 2.308
+    },
+    {
+      "label": "v1.20.0",
+      "date": "2025-07-10",
+      "commit": "808e0958701b",
+      "notes": "PyPI 安装 smolagents[openai]==1.20.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus",
+      "n_attempts": 39,
+      "passed": 39,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.9103,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 13,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 13,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.190708,
+      "cost_per_attempt_cny": 0.00488995,
+      "cost_per_success_cny": 0.00488995,
+      "total_tokens": 235528,
+      "avg_tokens_per_attempt": 6039.2,
+      "mean_latency_ms": 1793.1,
+      "p95_latency_ms": 2390.2,
+      "avg_tool_calls": 1.256,
+      "avg_api_calls": 2.179
+    },
+    {
+      "label": "v1.26.1",
+      "date": "2026-12-16",
+      "commit": "8c31c0f02d08",
+      "notes": "PyPI 安装 smolagents[openai]==1.26.1，隔离目录，同一 Python 3.13 解释器与 qwen-plus",
+      "n_attempts": 39,
+      "passed": 39,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.9103,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 13,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 13,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 3,
+      "repeated_tool_call_cases": [
+        "L09_discount"
+      ],
+      "excess_repeated_tool_calls": 14,
+      "errors": 0,
+      "total_cost_cny": 0.220957,
+      "cost_per_attempt_cny": 0.00566556,
+      "cost_per_success_cny": 0.00566556,
+      "total_tokens": 272866,
+      "avg_tokens_per_attempt": 6996.6,
+      "mean_latency_ms": 2029.0,
+      "p95_latency_ms": 4830.1,
+      "avg_tool_calls": 1.615,
+      "avg_api_calls": 2.538
+    }
+  ],
+  "comparisons": [
+    {
+      "from": "v1.10.0",
+      "to": "v1.15.0",
+      "delta_pp": 0.0,
+      "paired_n": 39,
+      "fixed_attempts": 0,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [
+        {
+          "id": "L13_account_error_recovery",
+          "before_avg_tool_calls": 2.0,
+          "after_avg_tool_calls": 3.0
+        }
+      ],
+      "cost_per_success_change_pct": 0.0267
+    },
+    {
+      "from": "v1.15.0",
+      "to": "v1.20.0",
+      "delta_pp": 0.0,
+      "paired_n": 39,
+      "fixed_attempts": 0,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": -0.0515
+    },
+    {
+      "from": "v1.20.0",
+      "to": "v1.26.1",
+      "delta_pp": 0.0,
+      "paired_n": 39,
+      "fixed_attempts": 0,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [
+        {
+          "id": "L09_discount",
+          "before_avg_tool_calls": 1.0,
+          "after_avg_tool_calls": 5.67
+        }
+      ],
+      "cost_per_success_change_pct": 0.1586
+    }
+  ],
+  "trend": "flat_ceiling_cost_regression",
+  "summary": {
+    "n_versions": 4,
+    "first": "v1.10.0",
+    "last": "v1.26.1",
+    "net_delta_pp": 0.0,
+    "range_pp": 0.0,
+    "ceiling_effect": true,
+    "questions_fixed_first_to_last": [],
+    "questions_broken_first_to_last": [],
+    "new_question_regressions": 0,
+    "efficiency": {
+      "cost_per_attempt_change_pct": 12.83,
+      "cost_per_success_change_pct": 12.83,
+      "avg_tokens_change_pct": 12.81,
+      "avg_tool_calls_delta": 0.384,
+      "tool_call_overhead_questions": [
+        {
+          "id": "L09_discount",
+          "before_avg_tool_calls": 1.0,
+          "after_avg_tool_calls": 5.67
+        }
+      ]
+    },
+    "spearman": null,
+    "gate_ok": false,
+    "gate_reasons": [
+      "最新版本平均单次成本上涨 12.8%，超过允许的 10.0%"
+    ]
+  },
+  "honest_limits": [
+    "通过率只能反映本套题覆盖的行为；分数持平不代表上游没改进，也可能改动在本套题射程之外。",
+    "天花板（首版已 ≥95%）时无法用本套题判断后续优化；Lineage 会直接标注，不制造虚假进步。",
+    "配对检验看的是同一题同一次重复；版本间模型采样仍有随机性，小样本结论只作方向参考。",
+    "成本按输入单价与 token 估算，不含缓存、免费额度与阶梯折扣。"
+  ]
+}

@@ -1127,6 +1127,37 @@ def _cmd_pulse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_lineage(args: argparse.Namespace) -> int:
+    """版本谱系审计：同一套题跑多个版本，输出 reward 曲线、配对检验与回退题。"""
+    from pathlib import Path
+    import json
+    from .lineage import lineage_audit, lineage_markdown
+
+    try:
+        path = Path(args.manifest)
+        manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+        rep = lineage_audit(manifest, manifest_path=path, min_delta_pp=args.min_delta_pp,
+                            max_cost_increase_pct=args.max_cost_increase_pct)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("lineage 失败：%s" % exc)
+        return 2
+    md = lineage_markdown(rep)
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and not rep["summary"]["gate_ok"]:
+        return 1
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1324,6 +1355,7 @@ def _add_eval_cmds(sub: Any) -> None:
     _add_fit_cmd(sub)
     _add_cascade_cmd(sub)
     _add_pulse_cmd(sub)
+    _add_lineage_cmd(sub)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
@@ -1588,6 +1620,23 @@ def _add_pulse_cmd(sub: Any) -> None:
     pu.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     pu.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     pu.set_defaults(func=_cmd_pulse)
+
+
+def _add_lineage_cmd(sub: Any) -> None:
+    """版本谱系审计子命令：版本序列 → reward 曲线 + 配对检验 + 回退门禁。"""
+    ln = sub.add_parser(
+        "lineage",
+        help="版本谱系审计：同一套题纵向重跑多个版本，看优化有没有真的发生")
+    ln.add_argument("manifest", help="lineage manifest JSON：agent/model/suite_file/versions")
+    ln.add_argument("--min-delta-pp", type=float, default=0.0,
+                    help="允许的最新版本相对最早版本的通过率回退（百分点，默认 0 = 不许回退）")
+    ln.add_argument("--max-cost-increase-pct", type=float, default=None,
+                    help="允许的最新版本相对最早版本的平均单次成本涨幅（%%，推荐 10）；给了才按成本卡门禁")
+    ln.add_argument("--gate", action="store_true",
+                    help="最新版本通过率回退或出现题级回退时退出码 1（CI 门禁）")
+    ln.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    ln.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    ln.set_defaults(func=_cmd_lineage)
 
 
 def _add_tune_cmd(sub: Any) -> None:

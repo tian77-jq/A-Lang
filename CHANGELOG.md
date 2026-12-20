@@ -21,6 +21,22 @@
 
 ---
 
+## Unreleased (main) — 2026-12-20 — 版本谱系审计 Lineage
+
+**主题：新版本不一定更好；把「通过率看不见的退化」抓出来。** 用同一套题、同一把断言尺子纵向重跑一个智能体的多个历史版本，给「框架/提示词升级」一个不撒谎的 reward。
+
+### 新增
+
+- `alang lineage <manifest>`：版本谱系审计。manifest 指定一份共用 `suite_file`、多个版本（`label/date/commit/attempts_file` 或内联 `attempts`）。
+  - 每版曲线：attempt 通过率 + Wilson 95% CI、题级全次通过率、抖动题、全错题、单次成本、单次成功成本、平均 token、平均延迟、平均工具调用。
+  - 相邻版本配对精确 McNemar 检验（修好/改坏 attempt 数、p 值、修好题/改坏题）。
+  - 题级回退门禁：稳定通过的题在新版不再稳定通过即红；`--max-cost-increase-pct` 可加成本涨幅门禁；`--gate` 返回退出码 1 接 CI。
+  - 天花板效应标注：首版 ≥95% 时明说「本套题区分不出差异」，不制造虚假进步。
+  - 隐性退化检测：`flat_ceiling_cost_regression` 趋势 + 同一工具同一参数重复调用 ≥3 次的「工具打转」attempts/题号/多花调用数。
+- 导出 `lineage_audit`、`lineage_markdown`；`docs/LINEAGE_CN.md` 中文文档。
+- 真实实验：huggingface/smolagents v1.10.0/v1.15.0/v1.20.0/v1.26.1 × qwen-plus × 13 题 × 3 次 = 156 attempts，`reports/lineage_smolagents_2026-12-20/`；复现脚本 `scripts/run_lineage_smolagents.py`、`scripts/_lineage_smolagents_worker.py`；套件 `data/lineage_smolagents_suite.json`。
+- 测试：`tests/smoke_v46.py`（12 项断言）。
+
 ## Unreleased (main) — 2026-12-20 — 够用线 Model Fit
 
 **主题：不选最贵的，选「过线且每次成功最便宜」的。** 面向「中上等模型 + 技能/脚手架」的实测选型，

@@ -1,0 +1,38 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "huggingface/smolagents",
+  "source": "https://github.com/huggingface/smolagents",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite_file": "../../data/lineage_smolagents_suite.json",
+  "versions": [
+    {
+      "label": "v1.10.0",
+      "date": "2025-03-05",
+      "commit": "ebfaba9c03ee",
+      "attempts_file": "attempts_v1.10.0.json",
+      "notes": "PyPI 安装 smolagents[openai]==1.10.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus"
+    },
+    {
+      "label": "v1.15.0",
+      "date": "2025-05-07",
+      "commit": "31389a4848b6",
+      "attempts_file": "attempts_v1.15.0.json",
+      "notes": "PyPI 安装 smolagents[openai]==1.15.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus"
+    },
+    {
+      "label": "v1.20.0",
+      "date": "2025-07-10",
+      "commit": "808e0958701b",
+      "attempts_file": "attempts_v1.20.0.json",
+      "notes": "PyPI 安装 smolagents[openai]==1.20.0，隔离目录，同一 Python 3.13 解释器与 qwen-plus"
+    },
+    {
+      "label": "v1.26.1",
+      "date": "2026-12-16",
+      "commit": "8c31c0f02d08",
+      "attempts_file": "attempts_v1.26.1.json",
+      "notes": "PyPI 安装 smolagents[openai]==1.26.1，隔离目录，同一 Python 3.13 解释器与 qwen-plus"
+    }
+  ]
+}

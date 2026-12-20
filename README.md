@@ -26,7 +26,7 @@
 > [PDF](https://tian77-jq.github.io/A-Lang/paper/paper.pdf) · [HTML](https://tian77-jq.github.io/A-Lang/paper/) · [Zenodo](https://zenodo.org/records/25436066) · [BibTeX](https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib) · [CITATION.cff](https://github.com/tian77-jq/A-Lang/blob/main/CITATION.cff)
 
 **一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
-知识库调参 + 可观测性体检 + 够用线选型」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟 / 钱**。
+知识库调参 + 可观测性体检 + 够用线选型 + 版本谱系审计」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟 / 钱**。
 
 **English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
 observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
@@ -41,6 +41,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 - **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
 - **全链路体检 Pulse**：`alang pulse` 把 trace、fit/cascade、用户反馈、智能体清单与安全评测拼成六维放行单（可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全）；没测的维度不猜分，P0 硬伤一票否决，`--gate` 直接进 CI。👉 [`docs/PULSE_CN.md`](docs/PULSE_CN.md)
+- **版本谱系审计 Lineage**：`alang lineage` 用同一套题、同一把断言尺子纵向重跑智能体的多个历史版本，输出通过率曲线（Wilson 区间）、相邻版本配对 McNemar 检验、题级回退门禁，以及通过率看不见的「工具打转 / token / 单次成功成本」退化；天花板时直接说测不出差别，不编造进步。附 huggingface/smolagents 四个真实版本 × 13 题 × 3 次 = 156 次真实调用的实测。👉 [`docs/LINEAGE_CN.md`](docs/LINEAGE_CN.md)
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>

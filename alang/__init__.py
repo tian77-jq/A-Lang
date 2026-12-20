@@ -31,6 +31,7 @@ from .fit import FitReport, FitRequirement, FitRow, fit_demo, fit_models
 from .cascade import CascadeReport, cascade_demo, compile_cascades
 from .pulse import (PulseDimension, PulseReport, demo_manifest, pulse,
                     pulse_demo)
+from .lineage import lineage_audit, lineage_markdown
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
@@ -99,6 +100,8 @@ __all__ = [
     "compile_cascades", "cascade_demo", "CascadeReport",
     # 全链路体检（Pulse）：可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全
     "pulse", "pulse_demo", "PulseReport", "PulseDimension", "demo_manifest",
+    # 版本谱系审计（Lineage）：同一套题纵向重跑，看版本优化的 reward 曲线
+    "lineage_audit", "lineage_markdown",
     "tracer", "TraceRecorder", "Span",
     "virtual_env", "DeployEnv",
     "diagnose", "Diagnosis", "TAXONOMY",
