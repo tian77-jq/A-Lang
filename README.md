@@ -22,7 +22,7 @@
   <a href="https://doi.org/10.5281/zenodo.25436066"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25436066.svg" alt="DOI"></a>
 </p>
 
-> **技术报告 / 预印本（未经同行评审）**：Desheng Tian. *智能体评测的下一层：从一个「打分器」到一套「修改器」*. A-Lang-TR-2026-01（Rev. 2 · 增补组织级智能评测）, v0.19.10, 2026. DOI: [10.5281/zenodo.25436066](https://doi.org/10.5281/zenodo.25436066)  
+> **技术报告 / 预印本（未经同行评审）**：Desheng Tian（[ORCID 0009-0000-0142-8672](https://orcid.org/0009-0000-0142-8672)）. *智能体评测的下一层：从一个「打分器」到一套「修改器」*. A-Lang-TR-2026-01（Rev. 2 · 增补组织级智能评测）, v0.19.10, 2026. DOI: [10.5281/zenodo.25436066](https://doi.org/10.5281/zenodo.25436066)  
 > [PDF](https://tian77-jq.github.io/A-Lang/paper/paper.pdf) · [HTML](https://tian77-jq.github.io/A-Lang/paper/) · [Zenodo](https://zenodo.org/records/25436066) · [BibTeX](https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib) · [CITATION.cff](https://github.com/tian77-jq/A-Lang/blob/main/CITATION.cff)
 
 **一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +

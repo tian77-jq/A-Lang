@@ -171,6 +171,7 @@ python -m alang pipeline --agent mock --require-level L4
 ## 5. 学术预印本与 DOI（2026-12-20 更新）
 
 - 预印本 **A-Lang-TR-2026-01（Rev. 2）** 已发布到 Zenodo 并获得可引用 DOI：**[10.5281/zenodo.25436066](https://doi.org/10.5281/zenodo.25436066)**（记录页：<https://zenodo.org/records/25436066>）。
+- 作者 ORCID：**[0009-0000-0142-8672](https://orcid.org/0009-0000-0142-8672)**（已验证邮箱；公开记录已收录教育经历与本次预印本作品）。
 - Zenodo 附件：`A-Lang-TR-2026-01-Rev2.pdf`（12 页）、`A-Lang-TR-2026-01-Rev2.md`、`A-Lang-TR-2026-01-Rev2.bib`；状态为 **Preprint / Open / 未经同行评审**，未声称被 arXiv 或任何会议/期刊录用。
 - Rev. 2 增补第 7 节「从单体能力到组织级智能」：把 ORGWorld、Cooperation Bench、TeamBench 与 Multi-Agent Teams Hold Experts Back 的证据转成组织级检查，并已进入 `alang/architect.py` 的 `_organization_items` 与 `alang/lessons.py` 的四条新案例。
 - 预印本主页：<https://tian77-jq.github.io/A-Lang/paper/>；PDF：<https://tian77-jq.github.io/A-Lang/paper/paper.pdf>；引用文件：<https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib>。

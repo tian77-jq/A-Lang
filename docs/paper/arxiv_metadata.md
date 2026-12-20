@@ -3,6 +3,7 @@
 - **Primary title (zh):** 智能体评测的下一层：从一个「打分器」到一套「修改器」
 - **Secondary title (en):** Beyond a Scorer: A-Lang, a Zero-Dependency Python DSL for Actionable LLM-Agent Evaluation
 - **Author:** Desheng Tian (田德盛), A-Lang Open Source Project
+- **Author ORCID:** 0009-0000-0142-8672 — https://orcid.org/0009-0000-0142-8672
 - **License:** MIT (paper text and code in the A-Lang repository)
 - **Primary category suggestion:** cs.SE (Software Engineering)
 - **Cross-list suggestion:** cs.AI, cs.CL

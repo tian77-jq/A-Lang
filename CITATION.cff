@@ -9,6 +9,7 @@ authors:
   - family-names: Tian
     given-names: Desheng
     alias: tian77-jq
+    orcid: "https://orcid.org/0009-0000-0142-8672"
 repository-code: "https://github.com/tian77-jq/A-Lang"
 url: "https://tian77-jq.github.io/A-Lang/"
 package-url: "https://pypi.org/project/alang-dsl/"
