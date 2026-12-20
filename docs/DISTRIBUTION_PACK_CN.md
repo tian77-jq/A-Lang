@@ -167,3 +167,11 @@ python -m alang pipeline --agent mock --require-level L4
 - PyPI 上的 `alang-dsl` 最新为 **0.19.9**，0.19.10 因 Trusted Publisher 配置错误暂未上传。
 - `citation_supports` 不判时效、不判答非所问，需要评测方显式提供语料。
 - GitHub 上项目还在早期：stars / forks 很少，欢迎真实使用与 issue，不宣传「行业标准」「第一名」这类不可证结论。
+
+## 5. 学术预印本与 DOI（2026-12-20 更新）
+
+- 预印本 **A-Lang-TR-2026-01（Rev. 2）** 已发布到 Zenodo 并获得可引用 DOI：**[10.5281/zenodo.25436066](https://doi.org/10.5281/zenodo.25436066)**（记录页：<https://zenodo.org/records/25436066>）。
+- Zenodo 附件：`A-Lang-TR-2026-01-Rev2.pdf`（12 页）、`A-Lang-TR-2026-01-Rev2.md`、`A-Lang-TR-2026-01-Rev2.bib`；状态为 **Preprint / Open / 未经同行评审**，未声称被 arXiv 或任何会议/期刊录用。
+- Rev. 2 增补第 7 节「从单体能力到组织级智能」：把 ORGWorld、Cooperation Bench、TeamBench 与 Multi-Agent Teams Hold Experts Back 的证据转成组织级检查，并已进入 `alang/architect.py` 的 `_organization_items` 与 `alang/lessons.py` 的四条新案例。
+- 预印本主页：<https://tian77-jq.github.io/A-Lang/paper/>；PDF：<https://tian77-jq.github.io/A-Lang/paper/paper.pdf>；引用文件：<https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib>。
+- 正式 arXiv 提交仍需在 arxiv.org 账号内完成 endorsement/分类与上传；Zenodo DOI 是当前可直接引用的正式存档标识，不等同于顶会/期刊收录。
