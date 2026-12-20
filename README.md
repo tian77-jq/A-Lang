@@ -17,8 +17,12 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
   <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.10-success" alt="release"></a>
-  <a href="https://pypi.org/project/alang-dsl/"><img src="https://img.shields.io/pypi/v/alang-dsl?label=pypi" alt="pypi"></a>
+  <a href="https://pypi.org/project/alang-dsl/"><img src="https://img.shields.io/badge/pypi-alang--dsl-blue?logo=pypi" alt="pypi"></a>
+  <a href="https://tian77-jq.github.io/A-Lang/paper/"><img src="https://img.shields.io/badge/preprint-A--Lang--TR--2026--01-blueviolet" alt="preprint"></a>
 </p>
+
+> **技术报告 / 预印本（未经同行评审）**：Desheng Tian. *智能体评测的下一层：从一个「打分器」到一套「修改器」*. A-Lang-TR-2026-01, v0.19.10, 2026.  
+> [PDF](https://tian77-jq.github.io/A-Lang/paper/paper.pdf) · [HTML](https://tian77-jq.github.io/A-Lang/paper/) · [BibTeX](https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/citation.bib) · [CITATION.cff](https://github.com/tian77-jq/A-Lang/blob/main/CITATION.cff)
 
 **一句话**：把任意智能体接进来，一条命令完成「评测 + 压测 + 诊断 + 架构评审 +
 知识库调参 + 可观测性体检」——不止告诉你多少分，更告诉你**下一步改什么、预期省多少 token / 延迟**。

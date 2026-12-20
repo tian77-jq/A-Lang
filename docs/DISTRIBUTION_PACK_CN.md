@@ -41,7 +41,8 @@ python -m alang pipeline --agent mock --require-level L4
 - [x] 量子位投稿邮件已发送：收件人 `ai@qbitai.com`，本机 QQ 邮箱确认“邮件已发送”；正文末尾联系方式填写为发件 QQ 邮箱。
 - [~] 掘金：账号已登录，但提示“需要绑定手机号后才可在社区内发布内容”；已停在绑定手机弹窗，待绑定手机后发布 `docs/platform_drafts/juejin_article.md`。
 - [x] CSDN 文章已通过审核并公开：`《我用 30 个「坏 Agent」反向测试评测框架：为什么智能体评测的 100 分可能是假的》`，账号 `Prompt597 / 2603_97736084`，2026-12-20 08:36 提交，文章 ID `172778500`，https://blog.csdn.net/2603_97736084/article/details/172778500 （公开页 HTTP 200 已核验）
-- [x] 论文预印本（自存档，非同行评审）已上线：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`，A-Lang-TR-2026-01，9 页 PDF + 可索引 HTML 页面，附 `CITATION.cff` / `citation.bib` / `.zenodo.json` 与 arXiv 提交元数据；入口 https://tian77-jq.github.io/A-Lang/paper/ （尚未获得 arXiv/DOI 编号，不宣称已被收录）
+- [x] 论文预印本（自存档，非同行评审）已上线：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`，A-Lang-TR-2026-01，9 页 PDF + 可索引 HTML 页面，附 `CITATION.cff` / `citation.bib` / `.zenodo.json` 与 arXiv 提交元数据；入口 https://tian77-jq.github.io/A-Lang/paper/ ，GitHub Release 附件 https://github.com/tian77-jq/A-Lang/releases/tag/preprint-A-Lang-TR-2026-01 （尚未获得 arXiv/DOI 编号，不宣称已被收录）
+- [x] 站点收录通知：已向 IndexNow 提交官网、预印本页面、PDF 与 Bench 页（HTTP 202 已接收），并发布 `robots.txt` 与 `sitemap.xml`；Google Scholar 等学术索引需后续抓取，当前不宣称已收录
 - [ ] V2EX / Linux.do：当前系统直连（FlClash 已关闭）访问超时，待网络可达时再发。
 - [ ] PyPI 0.19.10 发布：GitHub Actions `pypa/gh-action-pypi-publish` 报 `invalid-publisher`，需在 PyPI 项目 Settings → Publishing 添加 Trusted Publisher（owner `tian77-jq`、repo `A-Lang`、workflow `publish.yml`、environment `pypi`），或使用 PyPI API token 上传。
 
