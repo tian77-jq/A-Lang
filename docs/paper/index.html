@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智能体评测的下一层：从一个「打分器」到一套「修改器」 · A-Lang 预印本</title>
+<meta name="description" content="现有智能体评测工具大多停留在「给出分数」，但分数既可能被弱断言透支，也无法直接转化为工程改动。本文介绍 A-Lang（alang-dsl）0.19.10 的设计思想与实现：用零第三方依赖的 Python 内嵌 DSL 统一评测、压测、诊断、知识库调参、架构评审和可观测性体检，把评测的交付物从分数变成可执行的优化建议；并通过 L0–L5 断言阶梯、Agent Zoo 判据校验、trace 可观测性以及业务/产品评审，说明如何让评测结论可解释、可复算、可落地。本文同时给出架构拆解、公开实验数据与当前版本的诚实边界。">
+<meta name="author" content="Desheng Tian">
+<meta name="keywords" content="智能体评测, Python 内嵌 DSL, 断言阶梯, 可观测性, LLM agent evaluation, A-Lang, alang-dsl">
+<link rel="canonical" href="https://tian77-jq.github.io/A-Lang/paper/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="智能体评测的下一层：从一个「打分器」到一套「修改器」">
+<meta property="og:description" content="现有智能体评测工具大多停留在「给出分数」，但分数既可能被弱断言透支，也无法直接转化为工程改动。本文介绍 A-Lang（alang-dsl）0.19.10 的设计思想与实现：用零第三方依赖的 Python 内嵌 DSL 统一评测、压测、诊断、知识库调参、架构评审和可观测性体检，把评测的交付物从分数变成可执行的优化建议；并">
+<meta property="og:url" content="https://tian77-jq.github.io/A-Lang/paper/">
+<meta property="og:image" content="https://tian77-jq.github.io/A-Lang/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Highwire Press citation metadata for Google Scholar / academic crawlers -->
+<meta name="citation_title" content="智能体评测的下一层：从一个「打分器」到一套「修改器」">
+<meta name="citation_title" lang="en" content="Beyond a Scorer: A-Lang, a Zero-Dependency Python DSL for Actionable LLM-Agent Evaluation">
+<meta name="citation_author" content="Desheng Tian">
+<meta name="citation_publication_date" content="2026/12/20">
+<meta name="citation_online_date" content="2026/12/20">
+<meta name="citation_technical_report_institution" content="A-Lang Open Source Project">
+<meta name="citation_technical_report_number" content="A-Lang-TR-2026-01">
+<meta name="citation_language" content="zh-CN">
+<meta name="citation_abstract_html_url" content="https://tian77-jq.github.io/A-Lang/paper/">
+<meta name="citation_pdf_url" content="https://tian77-jq.github.io/A-Lang/paper/paper.pdf">
+<meta name="citation_fulltext_html_url" content="https://tian77-jq.github.io/A-Lang/paper/">
+<meta name="citation_keywords" content="agent evaluation; Python-embedded DSL; assertion ladder; observability; retrieval tuning">
+<style>
+:root {
+  --ink: #172033;
+  --muted: #5b6476;
+  --line: #dbe2ee;
+  --accent: #1f5eff;
+  --soft: #f4f7fc;
+}
+* { box-sizing: border-box; }
+html { background: #e9eef6; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #e9eef6;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, Georgia, serif;
+  font-size: 15.5px;
+  line-height: 1.85;
+}
+.paper-shell {
+  max-width: 900px;
+  margin: 28px auto;
+  padding: 52px 64px 60px;
+  background: #fff;
+  border: 1px solid #e4eaf4;
+  box-shadow: 0 18px 55px rgba(19, 42, 82, .10);
+}
+.brandbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  margin-bottom: 30px;
+  border-bottom: 2px solid var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  color: var(--muted);
+}
+.brandbar a { color: var(--ink); text-decoration: none; font-weight: 700; }
+.brandbar .actions { display: flex; gap: 12px; align-items: center; }
+.btn {
+  display: inline-block;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink) !important;
+  font-weight: 650;
+}
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+h1, h2, h3, h4 {
+  font-family: "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #111a2c;
+  line-height: 1.35;
+  page-break-after: avoid;
+}
+h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.02em; }
+h1 + h2 {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 0 0 6px;
+  border: 0;
+  padding: 0;
+}
+h1 + h2 + h3 {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 0 0 22px;
+}
+h2 {
+  font-size: 21px;
+  margin: 40px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+h3 { font-size: 17px; margin: 28px 0 10px; }
+h4 { font-size: 15.5px; margin: 22px 0 8px; }
+p { margin: 0 0 13px; text-align: justify; }
+a { color: #1247c9; text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #0f1b35; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+blockquote {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--soft);
+  color: #344057;
+}
+blockquote p { margin: 0; }
+code {
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: .9em;
+  background: #f1f4fa;
+  border: 1px solid #e2e8f3;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+pre {
+  background: #101827;
+  color: #e7edf8;
+  border-radius: 10px;
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.65;
+  page-break-inside: avoid;
+}
+pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0 22px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  page-break-inside: avoid;
+}
+th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #eef3fb; font-family: "Microsoft YaHei", sans-serif; }
+tr:nth-child(even) td { background: #fafcff; }
+ul, ol { padding-left: 1.55em; margin: 8px 0 15px; }
+li { margin: 4px 0; }
+.footer-note {
+  margin-top: 42px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+}
+.citation {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.65;
+  background: #f7f9fc;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 8px;
+  word-break: break-word;
+}
+@page { size: A4; margin: 17mm 18mm 18mm; }
+@media print {
+  html, body { background: #fff !important; }
+  body { font-size: 10.2pt; line-height: 1.7; }
+  .paper-shell {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .brandbar .actions { display: none; }
+  h1 { font-size: 21pt; }
+  h1 + h2 { font-size: 11pt; margin-bottom: 3pt; }
+  h1 + h2 + h3 { font-size: 9.5pt; margin-bottom: 14pt; }
+  h2 { font-size: 14.5pt; margin-top: 24pt; }
+  h3 { font-size: 12pt; }
+  a { color: #1247c9; }
+  pre { white-space: pre-wrap; font-size: 8.3pt; }
+  table { font-size: 8.8pt; }
+  .footer-note { font-size: 8.5pt; }
+}
+@media (max-width: 700px) {
+  .paper-shell { margin: 0; padding: 28px 20px 40px; border-left: 0; border-right: 0; }
+  .brandbar { align-items: flex-start; flex-direction: column; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 19px; }
+  table { display: block; overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<article class="paper-shell">
+  <div class="brandbar">
+    <a href="../">← A-Lang 官网</a>
+    <div class="actions">
+      <a class="btn btn-primary" href="paper.pdf">下载 PDF</a>
+      <a class="btn" href="https://github.com/tian77-jq/A-Lang/blob/main/docs/paper/paper.md">Markdown 源稿</a>
+      <a class="btn" href="https://github.com/tian77-jq/A-Lang">GitHub</a>
+    </div>
+  </div>
+  <h1>智能体评测的下一层：从一个「打分器」到一套「修改器」</h1>
+<h2>A-Lang（alang-dsl）0.19.10 的设计思想、架构与工程实践</h2>
+<h3>Beyond a Scorer: A-Lang, a Zero-Dependency Python DSL for Actionable LLM-Agent Evaluation</h3>
+<p><strong>预印本 / 技术报告</strong> · A-Lang-TR-2026-01 · 版本 0.19.10 · 2026-12-20</p>
+<p><strong>作者：</strong> 田德盛（Desheng Tian），A-Lang 开源项目<br>
+<strong>代码仓库：</strong> <a href="https://github.com/tian77-jq/A-Lang">https://github.com/tian77-jq/A-Lang</a><br>
+<strong>在线首页：</strong> <a href="https://tian77-jq.github.io/A-Lang/">https://tian77-jq.github.io/A-Lang/</a><br>
+<strong>预印本主页：</strong> <a href="https://tian77-jq.github.io/A-Lang/paper/">https://tian77-jq.github.io/A-Lang/paper/</a></p>
+<blockquote>
+<p>说明：本稿是开源项目 A-Lang 的技术报告与预印本，尚未经过同行评审。文中数字均对应公开仓库中的 A-Lang 0.19.10 实现与可复现实验。</p>
+</blockquote>
+<h2>摘要</h2>
+<p>现有智能体评测工具大多停留在「给出分数」，但分数既可能被弱断言透支，也无法直接转化为工程改动。本文介绍 A-Lang（<code>alang-dsl</code>）0.19.10 的设计思想与实现：用零第三方依赖的 Python 内嵌 DSL 统一评测、压测、诊断、知识库调参、架构评审和可观测性体检，把评测的交付物从分数变成可执行的优化建议；并通过 L0–L5 断言阶梯、Agent Zoo 判据校验、trace 可观测性以及业务/产品评审，说明如何让评测结论可解释、可复算、可落地。本文同时给出架构拆解、公开实验数据与当前版本的诚实边界。</p>
+<p><strong>关键词：</strong> 智能体评测；Python 内嵌 DSL；断言阶梯；可观测性；知识库调参；架构评审</p>
+<h2>Abstract</h2>
+<p>Most LLM-agent evaluation tools stop at producing a score. Such scores can be inflated by weak assertions and rarely translate into engineering actions. This report presents A-Lang (<code>alang-dsl</code> 0.19.10), a zero-dependency Python-embedded domain-specific language that unifies evaluation, stress testing, trace-based diagnosis, retrieval tuning, architecture review, and observability checks. A-Lang turns evaluation outputs from a scalar into prioritized, executable engineering advice. We describe its three-layer architecture, the L0-L5 assertion ladder, the Agent Zoo that audits the discriminating power of assertions, and lessons from reproducible experiments. We also state the limitations of the current implementation and release artifacts.</p>
+<p><strong>Keywords:</strong> agent evaluation; Python-embedded DSL; assertion ladder; observability; retrieval tuning; architecture review</p>
+<hr>
+<p>做智能体项目的人，大多经历过这样的循环：改一版提示词，换一个模型，新增一个专家 Agent，再凭感觉说一句「好像更好了」。如果追问「好了多少、有没有退步、下一步应该改什么」，往往就会卡住。不是因为没有指标库，而是因为评测结果和工程决策之间还缺一层转换：一个分数并不能自动变成一条可执行的修改建议，更无法说明这条建议能省下多少 token、多少延迟，或者会不会让产品更难用。</p>
+<p>A-Lang（发布名 <code>alang-dsl</code>）想解决的正是这个问题。它没有把智能体评测做成又一套看板，而是把「评测、压测、诊断、架构评审、知识库调参、可观测性体检」写成同一门 Python 内嵌 DSL，让评测的终点从分数变成一份可以落地的修改方案。0.19.10 的核心增量也围绕这一点展开：断言阶梯、架构与产品评审、知识库调参、真实踩坑库和可观测性体检，最终都指向同一个输出格式——先给人话结论，再给证据，最后给 P0/P1/P2 建议。</p>
+<hr>
+<h2>1. 评测停在分数之后，真正的问题才开始</h2>
+<p>智能体评测最常见的第一种失真，是<strong>断言太弱，分数却很高</strong>。如果一套评测只检查「有没有返回」「<code>decision</code> 是不是 <code>ANSWER</code>」「引用列表是不是非空」，那么一个只会复述问题的复读机、一个把引用编号贴错的回答、一个用旧知识库数字作答的样本，甚至一个把工具参数填错的 Agent，都可能拿到满分。榜单上看起来 0.95 的分数，可能只证明「程序没崩」，并不能证明「答得对」。</p>
+<p>第二种失真更隐蔽：<strong>分数变化了，但团队不知道该改哪里</strong>。分数从 0.82 掉到 0.76，可能是检索召回不足，可能是向量维度选择不合适，可能是工具参数约束太松，也可能是多智能体之间的职责边界不清。没有 trace、没有逐题断言、没有架构层面的分析，这个 0.76 只是一个结果，不是一条诊断。</p>
+<p>所以 A-Lang 的基本判断是：<strong>评测本身不是终点，评测是一个产生修改建议的诊断过程</strong>。它至少要回答四个问题：</p>
+<ol>
+<li>这个分数是在什么断言强度下得到的，能支持多强的结论？</li>
+<li>如果分数不好，问题发生在哪里？是检索、工具调用、推理、引用，还是架构本身？</li>
+<li>如果要做修改，改什么？收益是什么？成本是什么？</li>
+<li>修改之后，如何用门禁防止回退？</li>
+</ol>
+<p>这四问决定了后面的架构：评测、可观测性、知识库调参、架构评审和产品评审，不是五个彼此孤立的功能，而是同一条诊断链上的不同环节。</p>
+<hr>
+<h2>2. 为什么是 Python 内嵌 DSL，而不是新语言或画布</h2>
+<p>A-Lang 的第一层选择，是把智能体当成 Python 里的一个普通值。</p>
+<pre><code class="language-python">from alang import load, press
+
+agent = load(&quot;mock&quot;)  # 也可以是 callable、MCP 服务、HTTP 适配器或真实模型
+answer = agent(&quot;这份财报的营收口径是什么？&quot;)
+print(answer)
+</code></pre>
+<p><code>load()</code> 把不同后端统一成同一个 <code>Agent</code> 抽象；提问返回统一的 <code>Answer</code>；压测、套件、trace、诊断和报告都围绕这两个对象展开。A-Lang 不发明编译器，也不要求用户学习一门新语法。<code>.alang.py</code> 就是合法 Python，用户可以自然地使用 <code>for</code>、函数、pytest、CI 和版本管理。</p>
+<p>这个选择背后有三个考虑。</p>
+<p>第一，<strong>通用语言的基础设施成本太高，且没有生态就难以生存</strong>。编译器、类型系统、包管理、编辑器插件、调试器和社区生态，任何一项都不是一个评测工具应该重新发明的。SQLAlchemy、pytest、LangGraph 都证明了「寄生在宿主语言上的领域 DSL」是更现实的路径。</p>
+<p>第二，<strong>评测需要确定性，而自然语言不是确定性的</strong>。评测的执行、断言、统计、超时和回归必须可复现；如果整条链路都交给模型自由发挥，结果无法比较。A-Lang 把确定性的执行层留在 Python 里，把判断层留给模型：规则负责计算和约束，模型负责理解和判断，二者不互相替代。</p>
+<p>第三，<strong>自然语言入口和 Python 入口应该汇入同一个内核</strong>。今天的开发者习惯用自然语言描述目标，例如「帮我做一次知识库调参并给出优化建议」；A-Lang 允许自然语言入口把这句话翻译成结构化的动作，再交给同一套 <code>tune</code>、<code>review</code>、<code>verify</code> 执行。入口可以不同，但证据链和建议必须一致。底层接公开大模型 API、本地部署模型或自己的微调模型都可以，评测内核本身不依赖任何外部服务。</p>
+<p>这也是「语言」二字的含义：它不是让用户写更多胶水代码，而是把评测领域里反复出现的动作——提问、断言、压测、故障注入、追溯、调参、评审——变成一套稳定、可组合、可审计的词汇。</p>
+<hr>
+<h2>3. 架构：三层解耦与一条主链</h2>
+<p>A-Lang 的整体结构可以概括为「语言本体独立、能力模块分层、平台后端可替换」。</p>
+<pre><code class="language-text">自然语言入口 ──┐
+               ├──► 统一执行层（python -m alang / DSL）
+Python DSL ────┘          │
+                           ├─ Agent / Answer（mock、callable、MCP、HTTP、模型 API）
+                           ├─ Suite / Assertion / Verify（L0–L5 断言阶梯）
+                           ├─ Press / Faults（压测、限速、故障注入）
+                           ├─ Trace / Observe（结构化 span、延迟、错误、成本）
+                           ├─ Tune / Review / Lessons（知识库、架构、业务、产品）
+                           └─ Report（Markdown + JSON）
+                                    │
+                                    ▼
+                          结论 → 证据 → P0/P1/P2 建议
+</code></pre>
+<p>第一层是<strong>语言本体</strong>，包括 <code>Agent</code>、<code>Answer</code>、<code>press</code>、<code>suite</code>、<code>tracer</code>、<code>virtual_env</code> 等基础抽象。它只依赖 Python 标准库，可单独拷贝运行。A-Lang 不强制用户接入某个平台，也不把评测锁进某个画布或云服务。</p>
+<p>第二层是<strong>评测与诊断能力</strong>。这一层包含套件与断言注册表、L0–L5 断言阶梯、知识库调参、架构与产品评审、真实踩坑库、trace 可观测性体检，以及用于校验评测判据的 Agent Zoo。每个模块都能独立调用，也可以被 <code>pipeline</code> 串成一条流水线。</p>
+<p>第三层是<strong>后端和报告层</strong>。后端可以是 mock、任意可调用对象、MCP 服务、HTTP 适配器、评测中心，或者任意 OpenAI 兼容模型端点；报告层统一输出 Markdown 与 JSON。A-Lang 不把 SDK 和平台绑死，平台可以是后端之一，而不是语言本身。</p>
+<p>一条完整的主链大致如下：</p>
+<pre><code class="language-text">输入任务与数据
+  → 运行套件 / 压测 / 故障注入
+  → 收集 trace 与逐题断言结果
+  → observe 定位慢、错、贵
+  → verify 判断断言强度是否足够
+  → tune 扫知识库切片与向量维度
+  → review 判断架构是否过度设计或偏轻
+  → 输出结论、证据、成本估计与 P0/P1/P2 修改建议
+  → 进入 CI 门禁，防回退
+</code></pre>
+<p>这条链的输出格式刻意统一：<strong>第一段先给人话结论，第二层给专业证据和分项表，最后一层才放机器可读的明细</strong>。评测报告不应该是一堆日志的堆叠；它应该让非专业读者先看懂「要不要改」，再让专业读者按页码和断言逐项核对，最后让 CI 直接读取退出码和 JSON。这种渐进披露不是排版偏好，而是评测产品能否被真正使用的前提。</p>
+<hr>
+<h2>4. 评测的口径本身要被评测：断言阶梯与 Agent Zoo</h2>
+<p>A-Lang 0.19.10 最值得单独讲的设计，是它没有只增加断言数量，而是给断言本身分了级。</p>
+<h3>4.1 六级断言阶梯</h3>
+<table>
+<thead>
+<tr>
+<th>级别</th>
+<th>名称</th>
+<th>判什么</th>
+<th>能看见</th>
+<th>看不见</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L0</td>
+<td>Liveness</td>
+<td>有没有返回</td>
+<td>崩溃、空响应</td>
+<td>所有内容错误</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>Decision</td>
+<td><code>decision</code> / <code>no_error</code></td>
+<td>该拒答却答了</td>
+<td>答错、编引用</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Attribution</td>
+<td>引用 id 是否存在</td>
+<td>凭空伪造的引用</td>
+<td>引对文书但张冠李戴</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>Content</td>
+<td>正文是否包含金标事实</td>
+<td>数字错、答非所问</td>
+<td>事实对但出处错</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>Provenance</td>
+<td>引用是否指向具体文档</td>
+<td>引错文档、断章取义</td>
+<td>引用过期、代码跑不通</td>
+</tr>
+<tr>
+<td>L5</td>
+<td>Verification</td>
+<td>独立复核、重算或执行</td>
+<td>过期数字、坏代码</td>
+<td>需要外部世界的判断</td>
+</tr>
+</tbody>
+</table>
+<p>这张表最重要的用法不是「L5 比 L1 高级」，而是<strong>先确定结论需要哪一级，再检查断言够不够那一级</strong>。只宣称「系统没崩」，L1 就够；要宣称「答案准确」，至少要到 L4 或 L5；不能拿 L1 的分数去和 L5 的分数直接比较。</p>
+<p><code>alang verify</code> 会把这件事做成可复跑的审计：用一组已知缺陷的变异体去测每一级的分辨力，输出 MS（变异得分）、Det（逐题检出率）、RV（排序能力）和校准后的分数。<code>pipeline --require-level L4</code> 则把断言强度变成 CI 门禁：断言只到 L1、却要求 L4，退出码直接为 1，报告照常生成。<code>--cap-score</code> 还会按断言强度封顶，例如只有弱断言时，即使原始分为 100，也会被压到 72 分，避免「高分空壳评测」骗过门禁。</p>
+<p>跨模型横评还能看到另一个现象：同一批模型，L1 排名和 L5 排名可能完全不同。曾在 6 个 Qwen 模型上跑过 38 题 × 3 次 × 6 模型 = 684 次调用，6 个模型从 L1 到 L5 全部出现正掉落，分差在 37.72 到 49.12 分之间；L1 排名第一的模型到 L5 掉到第三，L1 并列第 4.5 名的模型到 L5 升到第一。这些数字不能脱离题库和采样条件当作普遍真理，但它说明一个工程事实：<strong>如果你只报一个总分，你甚至不知道排名代表什么</strong>。</p>
+<h3>4.2 用 Agent Zoo 校验判据的分辨力</h3>
+<p>为了证明「换断言会换冠军」不是口头争论，A-Lang 附带了一个 Agent Zoo：三十个行为可以一句话说清的确定性智能体，各自只放大一种缺陷——编造型、假引用、复读机、空答、必崩、慢但正确、工具零调用、工具参数错误、过度调用、过度自信、欠自信、过期数字、关键词堆砌、引用张冠李戴等。然后用同一批题、九套不同强度的判据去跑它们。</p>
+<p>一个典型结果是：只检查「有引用」的口径下，<code>near_miss_cite</code>（引用真实文档，但正文答的是另一件事）可以拿到 100%；只检查工具调用次数的口径下，<code>tool_fake_trace</code>（伪造轨迹、参数错误）也能拿到 100%。这些不是模型能力问题，而是判据看不见这类错误。</p>
+<p>0.19.10 新增的 <code>citation_supports</code> 试图补上「引用指到文档」与「引用支持答案」之间的鸿沟：它要求正文里的数字在被引文档中出现，并要求正文与被引文档的最长连续匹配达到一定比例。实测中，三个诚实样本仍然保持 100%，而引用错配样本从 100% 降到 0%，关键词堆砌降到 17%，过期数字样本降到 8%。同时它明确写出边界：它不判断时效，不判断答非所问，需要评测方显式提供语料，短句天然宽松。<strong>一个判据的价值，不只在于它能抓住什么，也在于它诚实说出自己抓不住什么。</strong></p>
+<hr>
+<h2>5. 把「细」做到能指导改动：知识库调参与可观测性</h2>
+<p>智能体评测的颗粒度，最终要落到工程参数上。A-Lang 在 0.19.10 里把两个最容易「看起来有指标、实际上没法改」的环节做细了。</p>
+<h3>5.1 知识库调参：切片、重叠与向量维度</h3>
+<p><code>alang tune</code> 会扫描切片策略、块大小、重叠长度和向量维度。内置策略包括 fixed、recursive、sentence、parent_child、ontology；默认块大小为 128、256、512，默认向量维度覆盖 32 到 512。每轮输出块数、句尾完整性、recall@k、precision、MRR、平均上下文成本和耗时。</p>
+<p>它不只是网格搜索，还会给出 P0/P1/P2 建议：</p>
+<ul>
+<li>召回低：先检查切片是否切断语义单元，或增大 k / 调整块大小；</li>
+<li>维持平：可能是块太碎、重叠过多，或检索器没有区分度；</li>
+<li>overlap 没有收益：直接降 overlap，省 token；</li>
+<li>fixed 句尾差：优先换 recursive 或 sentence；</li>
+<li>召回饱和：在容差内选择维度更低、内存更省、延迟更低的配置。</li>
+</ul>
+<p>向量维度尤其容易被忽略。向量越多，索引内存近似按 <code>向量数 × 维度 × 4 字节</code> 增长，检索延迟也随之变化；如果 256 维与 512 维的召回差距落在容差内，就没有必要为最后一点边际收益支付双倍内存和更高的响应时间。这个判断最终会反映到用户体验上：用户感知到的不是「向量维度 512」，而是「为什么这个问答要多等半秒、为什么成本更高」。</p>
+<p>因此 <code>recommend_dim()</code> 和 <code>recommend_chunking()</code> 的原则是：<strong>在召回和 MRR 容差之内，选择最省的配置</strong>。评测建议必须包含成本约束，否则所谓的「最优」只是不计代价的堆资源。</p>
+<h3>5.2 可观测性：慢在哪、错在哪、钱花在哪</h3>
+<p><code>alang observe</code> 读取 <code>alang.trace</code> 的 JSONL（兼容 OpenTelemetry 风格字段，也接受 JSON 数组和内存列表），做四件事：</p>
+<ol>
+<li>慢在哪：span 的 P50/P90/P95/P99、trace 端到端延迟、吞吐、最慢 span、自身耗时归因和每条 trace 的关键路径；</li>
+<li>错在哪：按 span 名和错误签名聚类失败、给出根因候选、用父子关系判断重复调用和递归循环；并列的 root span 不会被误报成循环；</li>
+<li>钱花在哪：token 和成本按模型、按环节归因，缺少数据时直接说明缺少；</li>
+<li>成熟度：从关联、完整、错误可见、延迟、成本、失败归因和容量披露七个维度评分，给出 healthy/degraded/failing/empty 判定与 SLO 检查，并输出 P0/P1/P2 建议。</li>
+</ol>
+<p>这里有一个很小的工程细节，足以说明可观测性为什么要做到链路层：<code>alang press</code> 使用线程池并发压测时，每个 worker 的 <code>agent.ask</code> span 原来和 press 根 span 不是一条 trace，导致整批请求在 <code>observe</code> 里被看成互不相关的散点。0.19.10 增加了 <code>TraceRecorder.bind(trace_id, parent_id)</code>，让 worker 继承批次的 trace 上下文；于是批处理的关键路径、并发耗时的归因和慢请求定位才真正连得起来。</p>
+<p>如果 trace 不连成链，后面的所有诊断都只能靠猜。</p>
+<hr>
+<h2>6. 架构评审与业务知识：不是所有 Agent 都需要多智能体</h2>
+<p>很多团队在做智能体时有一种默认冲动：任务复杂就上多智能体，效果不好就再加一个专家、加一轮辩论。结果常常是调用次数翻倍、延迟上升、职责边界变模糊，遇到一个规则明确的业务，反而比单入口工作流更容易出错。</p>
+<p>A-Lang 的 <code>alang review</code> 把这个问题做成了可解释的架构评审。它内置 13 个业务领域（12 个垂直领域 + 通用兜底） × 9 种架构模式 × 9 个评测维度；输入一份任务画像，包含复杂度、确定性需求、知识密度、工具依赖、多轮程度、独立视角需求、风险合规和成本压力八个轴，输出：</p>
+<ul>
+<li>当前架构与任务的匹配判断：匹配、过度设计、架构偏轻、可选更优；</li>
+<li>推荐架构及其与当前架构的迁移路径；</li>
+<li>技术、业务、产品和评测四个层面的 P0/P1/P2 建议；</li>
+<li>产品就绪度扣分项与下一步评测命令清单。</li>
+</ul>
+<p>举一个真实的对比：财报核验这类任务，很多步骤是确定性计算、口径复算和引用核对。如果主要工作是「取数、核对、标注来源」，那么把它写成单入口工作流，把规则和计算留在代码里，只在需要解释和判断的节点调用模型，往往比四个专家 Agent 互相协商更准确、更便宜、更可审计；在多专家结构下，额外调用量可能是单入口工作流的两到五倍，而在典型流程里把确定性步骤收回代码，能省下 50% 到 80% 的模型调用。反过来，产业研究、尽调、复杂方案评审这类需要独立视角和交叉复核的任务，多智能体才有明确收益。</p>
+<p>这也是「智能体评测」必须包含业务和产品视角的原因。技术层面的分数只能说明系统在当前任务上表现如何，不能回答「这个架构值不值得」「产品能不能让用户信任」「哪些承诺超出了证据」。所以 A-Lang 把从真实项目中沉淀的 11 条踩坑案例做成了 <code>alang lessons</code>：多智能体职责漂移、确定性规则过载、无来源数字、意图标签空间错配、多智能体超时、人工闸门缺失、渐进披露不足、文档口径漂移、自评口径夸大、先多专家后单入口、评测集与诚实拒答。<code>review</code> 会按症状词、领域和架构自动匹配相关案例。</p>
+<p>其中一条经验尤其重要：<strong>规则、模型、工具应该有明确分工</strong>。安全边界、计算和校验适合确定性代码；开放判断适合模型；结果核验和呈现又要回到可追溯的证据。规则太多会压死模型本来应该承担的判断，模型太自由又会污染本来可以算准的数字。好的 Agent 架构不是「全模型化」，也不是「全规则化」，而是把每一层放在它擅长的位置上。</p>
+<hr>
+<h2>7. 诚实边界与工程约束</h2>
+<p>一个评测系统如果只会给漂亮数字，它最终会变成另一个需要被评测的对象。A-Lang 在 0.19.10 中刻意保留了一些「不好看」的边界：</p>
+<ul>
+<li>没有成本数据时，<code>observe</code> 会说缺这一层，不会编造成本数字；</li>
+<li>断言只到 L1 时，不会把总分包装成质量结论；</li>
+<li><code>citation_supports</code> 不判断时效，也不判断答非所问；知识库本身过期时，「忠实引用」仍可能是「忠实传播错误」；</li>
+<li>固定题库、启发式聚类和规则评审都不是普遍真理，领域数据要由使用者提供；</li>
+<li>语言只负责评测和诊断，不替代人工验收、真实并发压测和真实业务审批流程。</li>
+</ul>
+<p>这些边界并不削弱工具的价值，反而让它更适合放进工程流程：当你知道一个指标什么时候不该被相信，你才能把它放进 CI 门禁。</p>
+<p>实现层面，A-Lang 的核心保持零第三方依赖，离线 demo 可以直接运行；报告统一为 Markdown + JSON；测试覆盖从冒烟套件、回归测试到质量门禁和套件自检。当前 0.19.10 版本的工程质量基线是 57 个文件、21555 行代码、质量分 94.35（A），error 和 warning 均为 0。数字本身不是目的，但它说明「评测工具自己也需要被测试」。</p>
+<hr>
+<h2>8. 快速体验</h2>
+<p>当前版本可以直接从 GitHub Release 安装 0.19.10 的 wheel；PyPI 同步后，也可以使用 <code>pip install alang-dsl==0.19.10</code>：</p>
+<pre><code class="language-bash">pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
+</code></pre>
+<p>几个可以直接离线运行的入口：</p>
+<pre><code class="language-bash"># 1. 可观测性体检：慢在哪、错在哪、钱花在哪
+python -m alang observe --demo
+
+# 2. 架构与产品评审
+python -m alang review --preset fin_multiagent --md review.md
+
+# 3. 知识库调参：切片 × 块大小 × 重叠 × 向量维度
+python -m alang tune --k 3 --md tune.md --json tune.json
+
+# 4. 一条命令跑完整流水线，并检查断言是否达到 L4
+python -m alang pipeline --agent mock --require-level L4
+</code></pre>
+<p>在 Python 里，它仍然是普通的 Python 值：</p>
+<pre><code class="language-python">from alang import load, press, suite
+
+agent = load(&quot;mock&quot;)
+
+with suite(&quot;demo&quot;, version=&quot;0.1&quot;) as s:
+    s.case(&quot;这份财报的营收是多少？&quot;, contains=&quot;营收&quot;)
+    s.case(&quot;没有依据时应该怎么回答？&quot;, decision=&quot;ABSTAIN&quot;)
+
+s.run(agent).report()
+
+press(agent, [&quot;营收是多少？&quot;, &quot;请给出处&quot;], qps=20, duration=5).report()
+</code></pre>
+<hr>
+<h2>9. 结语：评测的价值在于让下一次改动更便宜</h2>
+<p>如果只用一句话概括 A-Lang 的设计思想：<strong>评测的终点不是榜单，而是一份让下一次改动更便宜、更可控、更可验证的方案</strong>。</p>
+<p>Python 内嵌 DSL 提供确定性，自然语言入口降低使用门槛；断言阶梯和 Agent Zoo 保证分数不被弱判据透支；知识库调参把向量维度、切片和 token 成本变成可优化参数；架构与产品评审把「该不该上多智能体」放回业务语境；可观测性把 trace 变成诊断原料。它们共同服务于一个朴素的目标：让团队知道现在怎么样、为什么这样、下一步改什么。</p>
+<p>项目地址：<a href="https://github.com/tian77-jq/A-Lang">https://github.com/tian77-jq/A-Lang</a><br>
+在线首页：<a href="https://tian77-jq.github.io/A-Lang/">https://tian77-jq.github.io/A-Lang/</a></p>
+<p>如果这套思路对你有用，欢迎带着一个你真实遇到的评测难题来提 Issue；也欢迎把你踩过的智能体坑交给我，下一版继续沉淀进 <code>lessons</code>。</p>
+  <div class="footer-note">
+    <p><strong>如何引用（BibTeX）</strong></p>
+    <div class="citation">
+      @techreport{tian2026alang,<br>
+      &nbsp;&nbsp;title = {智能体评测的下一层：从一个「打分器」到一套「修改器」},<br>
+      &nbsp;&nbsp;author = {Tian, Desheng},<br>
+      &nbsp;&nbsp;institution = {A-Lang Open Source Project},<br>
+      &nbsp;&nbsp;type = {Technical Report / Preprint},<br>
+      &nbsp;&nbsp;number = {A-Lang-TR-2026-01},<br>
+      &nbsp;&nbsp;year = {2026},<br>
+      &nbsp;&nbsp;month = {dec},<br>
+      &nbsp;&nbsp;note = {Version 0.19.10; not peer-reviewed},<br>
+      &nbsp;&nbsp;url = {https://tian77-jq.github.io/A-Lang/paper/}
+      }
+    </div>
+    <p>本页为 A-Lang 自存档预印本。正式发表状态：未投稿 / 未同行评审。</p>
+  </div>
+</article>
+</body>
+</html>

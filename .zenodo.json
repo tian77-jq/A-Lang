@@ -1,0 +1,38 @@
+{
+  "title": "智能体评测的下一层：从一个「打分器」到一套「修改器」",
+  "description": "<p>A-Lang（<code>alang-dsl</code>）0.19.10 的技术报告与预印本：用零第三方依赖的 Python 内嵌 DSL 统一智能体评测、压测、诊断、知识库调参、架构评审和可观测性体检；提出 L0–L5 断言阶梯，并用 Agent Zoo 反向校验判据的分辨力，把评测结论从分数推进到可执行的 P0/P1/P2 建议。</p><p>本稿未经同行评审，所有数字均对应公开仓库中的 A-Lang 0.19.10 实现与可复现实验。</p>",
+  "upload_type": "publication",
+  "publication_type": "technicalnote",
+  "publication_date": "2026-12-20",
+  "creators": [
+    {
+      "name": "Tian, Desheng",
+      "affiliation": "A-Lang Open Source Project"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "LLM agent evaluation",
+    "Python-embedded DSL",
+    "assertion ladder",
+    "observability",
+    "retrieval tuning",
+    "architecture review",
+    "alang-dsl",
+    "智能体评测"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/tian77-jq/A-Lang",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/tian77-jq/A-Lang/releases/tag/v0.19.10",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    }
+  ],
+  "language": "zho",
+  "version": "0.19.10"
+}

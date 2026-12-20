@@ -13,7 +13,8 @@
 | B 站 3 分钟视频 | https://www.bilibili.com/video/BV1QPULzvEVW |
 | Bench 独立评测页 | https://tian77-jq.github.io/A-Lang/bench/ |
 | 5 分钟上手 | https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md |
-| 技术报告 | https://github.com/tian77-jq/A-Lang/blob/main/docs/TECH_REPORT_A_LANG.md |
+| 预印本 / 技术报告（PDF） | https://tian77-jq.github.io/A-Lang/paper/ |
+| 技术报告（Markdown） | https://github.com/tian77-jq/A-Lang/blob/main/docs/TECH_REPORT_A_LANG.md |
 | PyPI | https://pypi.org/project/alang-dsl/ |
 | Release wheel（0.19.10） | https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl |
 
@@ -39,7 +40,8 @@ python -m alang pipeline --agent mock --require-level L4
 - [x] 小红书图文笔记已发布：`《智能体评测的 100 分，可能是假的？》`，6 张 3:4 配图已上传，2026-12-19，https://www.xiaohongshu.com/explore/6b269f06000000000f02aa5b?xsec_token=YBs6hQX1xlyua6SCpdMNlL-n20XaHB93CqKEsWcekaVZU=&xsec_source=pc_creatormng
 - [x] 量子位投稿邮件已发送：收件人 `ai@qbitai.com`，本机 QQ 邮箱确认“邮件已发送”；正文末尾联系方式填写为发件 QQ 邮箱。
 - [~] 掘金：账号已登录，但提示“需要绑定手机号后才可在社区内发布内容”；已停在绑定手机弹窗，待绑定手机后发布 `docs/platform_drafts/juejin_article.md`。
-- [~] CSDN：账号 `Prompt597 / 2603_97736084` 已登录并绑定微信，文章 `《我用 30 个「坏 Agent」反向测试评测框架：为什么智能体评测的 100 分可能是假的》` 已于 2026-12-20 08:36 提交发布，文章 ID `172778500`，创作中心显示“待审核”；审核通过后公开地址为 https://blog.csdn.net/2603_97736084/article/details/172778500
+- [x] CSDN 文章已通过审核并公开：`《我用 30 个「坏 Agent」反向测试评测框架：为什么智能体评测的 100 分可能是假的》`，账号 `Prompt597 / 2603_97736084`，2026-12-20 08:36 提交，文章 ID `172778500`，https://blog.csdn.net/2603_97736084/article/details/172778500 （公开页 HTTP 200 已核验）
+- [x] 论文预印本（自存档，非同行评审）已上线：`《智能体评测的下一层：从一个「打分器」到一套「修改器」》`，A-Lang-TR-2026-01，9 页 PDF + 可索引 HTML 页面，附 `CITATION.cff` / `citation.bib` / `.zenodo.json` 与 arXiv 提交元数据；入口 https://tian77-jq.github.io/A-Lang/paper/ （尚未获得 arXiv/DOI 编号，不宣称已被收录）
 - [ ] V2EX / Linux.do：当前系统直连（FlClash 已关闭）访问超时，待网络可达时再发。
 - [ ] PyPI 0.19.10 发布：GitHub Actions `pypa/gh-action-pypi-publish` 报 `invalid-publisher`，需在 PyPI 项目 Settings → Publishing 添加 Trusted Publisher（owner `tian77-jq`、repo `A-Lang`、workflow `publish.yml`、environment `pypi`），或使用 PyPI API token 上传。
 
@@ -148,7 +150,7 @@ python -m alang pipeline --agent mock --require-level L4
 | 小红书配图 | `docs/platform_drafts/xiaohongshu/01_cover.png` … `06_cta.png` | 1080×1440，3:4，由 `docs/platform_drafts/make_xiaohongshu_cards.py` 生成 |
 | 量子位 | `docs/platform_drafts/qbitai_pitch.md` | 投稿邮件草稿，收件人 `ai@qbitai.com` |
 
-> 登录检查（2026-12-20 更新）：CSDN 账号 `Prompt597 / 2603_97736084` 已登录并完成微信绑定，文章已于 2026-12-20 提交发布（文章 ID `172778500`，待审核）。掘金账号已登录但需先绑定手机号才能发布；V2EX / Linux.do 当前直连超时。
+> 登录检查（2026-12-20 更新）：CSDN 账号 `Prompt597 / 2603_97736084` 的文章已通过审核并公开（文章 ID `172778500`，公开页 HTTP 200 已核验）。掘金账号已登录但需先绑定手机号才能发布；V2EX / Linux.do 当前直连超时。
 
 ## 3. 发布节奏建议
 

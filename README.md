@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://tian77-jq.github.io/A-Lang/">产品官网</a> ·
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW">3 分钟视频</a> ·
+  <a href="https://tian77-jq.github.io/A-Lang/paper/">预印本 / 技术报告</a> ·
   <a href="https://tian77-jq.github.io/A-Lang/bench/">Bench 评测页</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md">5 分钟上手</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/issues">问题反馈</a>
