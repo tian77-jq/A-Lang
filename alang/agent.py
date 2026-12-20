@@ -569,27 +569,45 @@ class Agent:
             session: str | None = None, **attrs: Any) -> Answer:
         if turns is None:
             turns = [question]
-        with tracer.span("agent.ask", "TURN",
-                         attrs={"agent": self.name, "question": question}) as sp:
-            t0 = time.perf_counter()
-            try:
-                if self.thread_safe:
+        sp = tracer.start("agent.ask", "TURN",
+                          attrs={"agent": self.name, "question": question})
+        t0 = time.perf_counter()
+        try:
+            if self.thread_safe:
+                out = self._backend(question, turns=turns, session=session, **attrs)
+            else:
+                with self._call_lock:
                     out = self._backend(question, turns=turns, session=session, **attrs)
-                else:
-                    with self._call_lock:
-                        out = self._backend(question, turns=turns, session=session, **attrs)
-                ans = _coerce_answer(out)
-            except Exception as exc:  # noqa: BLE001
-                ans = Answer(text="", decision="ERROR",
-                             error="%s: %s" % (type(exc).__name__, exc))
-            if not ans.latency_ms:
-                ans.latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            sp.attributes.update({
-                "decision": ans.decision,
-                "error": ans.error,
-                "latency_ms": ans.latency_ms,
-            })
-            return ans
+            ans = _coerce_answer(out)
+        except Exception as exc:  # noqa: BLE001
+            ans = Answer(text="", decision="ERROR",
+                         error="%s: %s" % (type(exc).__name__, exc))
+        if not ans.latency_ms:
+            ans.latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+        sp.attributes.update({
+            "decision": ans.decision,
+            "error": ans.error,
+            "latency_ms": ans.latency_ms,
+        })
+        # 把 token / 成本 / 模型写入 span：observe 才能把成本归因到这一步，
+        # 而不是只有延迟没有钱花在哪。缺字段不猜 0。
+        if ans.input_tokens is not None:
+            sp.attributes["prompt_tokens"] = ans.input_tokens
+            sp.attributes["input_tokens"] = ans.input_tokens
+        if ans.output_tokens is not None:
+            sp.attributes["completion_tokens"] = ans.output_tokens
+            sp.attributes["output_tokens"] = ans.output_tokens
+        if ans.total_tokens is not None:
+            sp.attributes["total_tokens"] = ans.total_tokens
+        if ans.cost is not None:
+            sp.attributes["cost"] = ans.cost
+        model_name = (ans.usage or {}).get("model") or attrs.get("model")
+        if model_name:
+            sp.attributes["model"] = model_name
+        errored = ans.decision == "ERROR" or bool(ans.error)
+        tracer.end(sp, ok=not errored,
+                   message=(ans.error or "decision=ERROR") if errored else "")
+        return ans
 
     def describe(self) -> dict[str, Any]:
         return self._describe()
@@ -789,6 +807,7 @@ def api_agent(*, base_url: str, api_key: str, model: str,
         latency_ms = round((_time.perf_counter() - t0) * 1000.0, 2)
         msg = data["choices"][0]["message"]["content"] or ""
         usage = dict(data.get("usage") or {})
+        usage.setdefault("model", model)
         est = estimate_cost(usage.get("prompt_tokens", usage.get("input_tokens")),
                             usage.get("completion_tokens", usage.get("output_tokens")),
                             model=model, price=price, peak=peak)

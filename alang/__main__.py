@@ -1080,6 +1080,53 @@ def _cmd_cascade(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_pulse(args: argparse.Namespace) -> int:
+    """全链路体检：把 trace/fit/cascade/反馈/清单/安全测评拼成六维放行单。"""
+    from pathlib import Path
+    import json
+    from .pulse import pulse, pulse_demo
+
+    inputs = [args.trace, args.fit, args.cascade, args.feedback, args.manifest, args.safety]
+    if args.demo and any(inputs):
+        print("--demo 不能与其他证据输入同时使用；演示用 --demo，真实证据分别传文件。")
+        return 2
+    if not args.demo and not any(inputs):
+        print("请至少给一个证据输入：--trace / --fit / --cascade / --feedback / --manifest / --safety，"
+              "或加 --demo 看合成演示。")
+        return 2
+    try:
+        safety_arg = args.safety
+        if isinstance(safety_arg, str) and safety_arg.lstrip().startswith(("{", "[")):
+            safety_arg = json.loads(safety_arg)
+        if args.demo:
+            rep = pulse_demo()
+            if args.slo_p95_ms or args.slo_error_rate:
+                print("提示：--demo 使用内置 SLO（P95 1200ms / 错误率 5%），忽略手动 SLO 参数。")
+        else:
+            rep = pulse(trace=args.trace, fit=args.fit, cascade=args.cascade,
+                        feedback=args.feedback, manifest=args.manifest, safety=safety_arg,
+                        name=args.name or "", slo_p95_ms=args.slo_p95_ms,
+                        slo_error_rate=args.slo_error_rate, min_score=args.min_score)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("pulse 失败：%s" % exc)
+        return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and rep.status != "ready":
+        return 1
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1276,6 +1323,7 @@ def _add_eval_cmds(sub: Any) -> None:
     q.set_defaults(func=_cmd_quality)
     _add_fit_cmd(sub)
     _add_cascade_cmd(sub)
+    _add_pulse_cmd(sub)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
@@ -1514,6 +1562,32 @@ def _add_cascade_cmd(sub: Any) -> None:
     cs.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     cs.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     cs.set_defaults(func=_cmd_cascade)
+
+
+def _add_pulse_cmd(sub: Any) -> None:
+    """全链路体检子命令：六维证据 → 一张放行单。"""
+    pu = sub.add_parser(
+        "pulse",
+        help="全链路体检：可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全")
+    pu.add_argument("--trace", default=None, help="trace 文件：JSONL 或 JSON 数组（同 observe）")
+    pu.add_argument("--fit", default=None, help="fit.json（由 alang fit --json 生成）")
+    pu.add_argument("--cascade", default=None, help="cascade.json（由 alang cascade --json 生成）")
+    pu.add_argument("--feedback", default=None,
+                    help="用户反馈 JSON：{\"items\":[{\"rating\":1-5,\"resolved\":true,\"tags\":[...]}]}")
+    pu.add_argument("--manifest", default=None,
+                    help="智能体清单 JSON：版本、模型、提示词、套件、工具、知识、护栏、文档、测试")
+    pu.add_argument("--safety", default=None,
+                    help="安全评测 JSON：{\"pass_rate\":0.96,\"n_cases\":50}（也可写在 manifest.safety.eval）")
+    pu.add_argument("--name", default=None, help="报告标题 / 智能体名称")
+    pu.add_argument("--slo-p95-ms", type=float, default=0.0, help="trace 的 P95 延迟目标 ms（可选）")
+    pu.add_argument("--slo-error-rate", type=float, default=0.0, help="trace 的错误率目标 0~1（可选）")
+    pu.add_argument("--min-score", type=float, default=70.0, help="放行综合分门槛（默认 70）")
+    pu.add_argument("--demo", action="store_true", help="用内置合成数据看六维报告")
+    pu.add_argument("--gate", action="store_true",
+                    help="不是「可放行」时退出码 1（P0 硬伤 / 证据不足 / 分数未达标 / 有维度 <60）")
+    pu.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    pu.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    pu.set_defaults(func=_cmd_pulse)
 
 
 def _add_tune_cmd(sub: Any) -> None:

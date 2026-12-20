@@ -1,0 +1,30 @@
+{
+  "schema": "alang-feedback/1.0",
+  "note": "合成示例反馈，仅用于演示 Pulse 的满意度统计口径，非真实用户数据",
+  "items": [
+    {"id": "u01", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u02", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u03", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u04", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u05", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u06", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u07", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u08", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u09", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u10", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u11", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u12", "rating": 5, "resolved": true, "tags": []},
+    {"id": "u13", "rating": 4, "resolved": true, "tags": ["有点慢"]},
+    {"id": "u14", "rating": 4, "resolved": true, "tags": ["有点慢"]},
+    {"id": "u15", "rating": 4, "resolved": true, "tags": ["有点慢"]},
+    {"id": "u16", "rating": 4, "resolved": true, "tags": ["有点慢", "格式不统一"]},
+    {"id": "u17", "rating": 4, "resolved": true, "tags": ["格式不统一"]},
+    {"id": "u18", "rating": 4, "resolved": true, "tags": []},
+    {"id": "u19", "rating": 4, "resolved": false, "tags": ["引用不准"]},
+    {"id": "u20", "rating": 4, "resolved": false, "tags": ["引用不准"]},
+    {"id": "u21", "rating": 3, "resolved": false, "tags": ["引用不准"]},
+    {"id": "u22", "rating": 3, "resolved": false, "tags": ["引用不准"]},
+    {"id": "u23", "rating": 2, "resolved": false, "tags": ["引用不准", "答非所问"]},
+    {"id": "u24", "rating": 1, "resolved": false, "tags": ["答非所问"]}
+  ]
+}

@@ -40,6 +40,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 - **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
+- **全链路体检 Pulse**：`alang pulse` 把 trace、fit/cascade、用户反馈、智能体清单与安全评测拼成六维放行单（可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全）；没测的维度不猜分，P0 硬伤一票否决，`--gate` 直接进 CI。👉 [`docs/PULSE_CN.md`](docs/PULSE_CN.md)
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>
@@ -235,6 +236,24 @@ alang cascade --fit fit.json --max-stages 3 --gate --md cascade.md --json cascad
 完整说明：[`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)。
 
 **真实多厂商结果（2026-12-20，6 配置 × 12 题 × 3 次 = 216 次真实调用，约 ¥0.96）：** 单模型推荐 `qwen-plus（裸跑）`（100%，单次成功成本 ¥0.000197，月 ¥1.97）；`alang cascade` 离线编译推荐 **`qwen-flash（裸跑） → qwen-plus（裸跑）`**，升级率 16.7%，估算单次成功成本 **¥0.000121**，较单 qwen-plus 再省 **38.5%**，较旗舰 qwen3.8-max 省 **98.1%**。多阶段数字是依赖「理想校验器」假设的估算，不是上线实测；完整候选表、失败题定位与复现命令见 [`reports/cascade_real_2026-12-20/README.md`](reports/cascade_real_2026-12-20/README.md)。
+
+### New on main — 全链路体检 Pulse：一张能签字的六维放行单
+
+选对模型、排好接力队之后，上线前还差一张总账：**可观测性、成本价格、质量效果、用户满意度、可复用性、安全性**。`alang pulse` 把已有证据拼成六维体检：
+
+```bash
+alang pulse --demo          # 合成演示：故障 trace 被 P0 一票否决
+alang pulse --trace trace.jsonl --fit fit.json --cascade cascade.json \
+  --feedback feedback.json --manifest examples/agent_manifest.json \
+  --slo-p95-ms 6000 --gate --md pulse.md --json pulse.json
+```
+
+- **没测就不猜分**：缺证据的维度标「未测」，综合分只按已测维度权重归一，同时披露覆盖率；
+- **硬伤一票否决**：运行出错 trace ≥20%、明文密钥、未脱敏 PII、副作用工具无人工确认、安全评测 <80% → `blocked`；
+- **不虚高**：满意度按 CSAT 的 Wilson 95% 下界计分；缺安全评测安全分封顶 55；级联节省只作估算提示、不计分；
+- **`--gate` 可直接进 CI**：非 `ready` 退出码 1（P0 / 证据不足 / 综合分低于 70 / 任一维 <60 / 仍有 P1 未关闭）。
+
+示例报告（**trace 与 fit 为真实调用；反馈/清单/安全测评为合成样例**）：真实 qwen-plus 24 次调用 0 错误、P50 772 ms，但 P95 8023 ms 超过 6000 ms 目标；真实 fit 推荐 qwen-plus 单次成功成本 ¥0.000197；Pulse 综合 94.4/100 仍给出「需优化后再放行」，不让平均分掩盖 8 秒尾延迟。完整报告、口径与复现命令见 [`reports/pulse_real_2026-12-20/README.md`](reports/pulse_real_2026-12-20/README.md) 与 [`docs/PULSE_CN.md`](docs/PULSE_CN.md)。
 
 ### New in v0.19.10 (unreleased) — the criteria, turned on themselves
 

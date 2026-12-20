@@ -29,6 +29,8 @@ from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
 from .fit import FitReport, FitRequirement, FitRow, fit_demo, fit_models
 from .cascade import CascadeReport, cascade_demo, compile_cascades
+from .pulse import (PulseDimension, PulseReport, demo_manifest, pulse,
+                    pulse_demo)
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
@@ -95,6 +97,8 @@ __all__ = [
     # 够用线（Model Fit）：中上等模型的过线、成功成本与 pass^k
     "fit_models", "fit_demo", "FitRequirement", "FitRow", "FitReport",
     "compile_cascades", "cascade_demo", "CascadeReport",
+    # 全链路体检（Pulse）：可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全
+    "pulse", "pulse_demo", "PulseReport", "PulseDimension", "demo_manifest",
     "tracer", "TraceRecorder", "Span",
     "virtual_env", "DeployEnv",
     "diagnose", "Diagnosis", "TAXONOMY",

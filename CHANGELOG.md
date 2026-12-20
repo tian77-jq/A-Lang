@@ -60,7 +60,26 @@
   （升级率 16.7%，估算 ¥0.000121/次成功，较单 qwen-plus 省 38.5%，较旗舰 qwen3.8-max 省 98.1%）。
   多阶段为理想校验器假设下的估算，报告中已显式标注。
 - 测试：新增 `tests/smoke_v44.py`（cascade 单元 + CLI 端到端 + 异常路径）。
-- 踩坑库新增 4 条（共 19 条）：
+- **全链路体检 `alang.pulse`**（`PULSE_SCHEMA = "alang-pulse/1.0"`）：把 trace / fit / cascade / 用户反馈 /
+  智能体清单 / 安全测评拼成六维放行单（可观测性 20、成本价格 15、质量效果 20、用户满意度 15、
+  可复用性 10、安全性 20）。缺证据的维度标「未测」不猜分，综合分只按已测维度权重归一；
+  P0（运行出错 trace ≥20%、明文密钥、未脱敏 PII、副作用工具无人工确认、安全评测 <80%）一票否决；
+  满意度按 CSAT 的 Wilson 95% 下界计分；缺安全评测时安全分封顶 55；级联节省只作估算提示不计分。
+  `PulseReport / PulseDimension / pulse / pulse_demo / demo_manifest` 已导出。
+- CLI `alang pulse [--trace] [--fit] [--cascade] [--feedback] [--manifest] [--safety] [--slo-p95-ms]
+  [--slo-error-rate] [--min-score 70] [--demo] [--gate] [--md] [--json]`；`--gate` 在非 `ready` 时退出 1。
+- 埋点修复（`Agent.ask`）：token/成本/模型（`prompt_tokens/completion_tokens/total_tokens/cost/model`）
+  写入 span attributes，`api_agent` 在 usage 补 `model`；被捕获成 `Answer(ERROR)` 的后端异常在 trace 中标为
+  `ERROR` 并带 message（旧实现被上下文管理器标成 OK，导致 trace 错误率“假健康”）。
+- 示例与报告：`examples/agent_manifest.json`、`examples/feedback_sample.json`、
+  `scripts/run_pulse_demo_trace.py`、`reports/pulse_real_2026-12-20/`（真实 qwen-plus 24 次 trace +
+  真实 216 次 fit + 真实 cascade；反馈/清单/安全测评为合成样例并明确标注）。真实 trace 0 错误、P50 772 ms、
+  P95 8023 ms 超过 6000 ms 目标，Pulse 综合 94.4/100 仍给 `needs_work`（P1 未关闭）。
+- 文档：[`docs/PULSE_CN.md`](docs/PULSE_CN.md)（六维口径、计分、放行逻辑、输入格式、边界与后续创想）。
+- 测试：新增 `tests/smoke_v45.py`（六维、未测不猜分、P0 拦截、密钥/PII 不回显、Wilson 小样本、
+  埋点修复、CLI 端到端与 `--gate` 退出码）。
+- 踩坑库新增 8 条（本轮合计 23 条）：
+  - Pulse 相关 4 条：`mean_hides_tail_latency`（均值掩盖尾延迟）、`observability_swallows_error`（埋点吞错误/成本未入 span 的“假健康”）、`unmeasured_scored_as_perfect`（未测维度当满分）、`secrets_pii_in_logs`（密钥/PII 落日志）；
   - `pass_at_1_illusion`：只跑一次高分，重复运行才看见抖动；
   - `cheap_unit_price_not_cost_per_success`：只比 token 单价，不算成功成本；
   - `skills_and_scaffold_missing`：只换更大模型，不测技能包与脚手架配置；
@@ -77,7 +96,7 @@
 - 新增 `tests/smoke_v43.py`：覆盖指标口径（10/12 通过、pass³=3/4、抖动 1/4）、推荐与月节省、
   断言门禁、缺成本诚实处理、多轮/自定义 checks 拒绝、路由预览、`alang fit` CLI 与 `--gate` 退出码；
   追加 Wilson 区间、失败题定位、样本量提醒、`--config` 多模型批量调用与明文密钥拒绝回归。
-- 全量 42 个 `tests/smoke_*.py` 通过；`smoke_v32` 接口冻结检查通过（仅新增导出与子命令）。
+- 全量 44 个 `tests/smoke_*.py` 通过（含 `smoke_v44` cascade、`smoke_v45` pulse）；`smoke_v32` 接口冻结检查通过（仅新增导出与子命令）。
 
 ---
 

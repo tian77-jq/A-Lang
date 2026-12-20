@@ -1,0 +1,73 @@
+{
+  "schema": "alang-agent-manifest/1.0",
+  "name": "示例：财报核验助手（合成清单，非真实生产配置）",
+  "description": "用于演示 alang pulse 的六维体检清单；套件哈希取自仓库 data/model_fit_real_suite.json，其余为合成示例值。",
+  "version": "1.4.0",
+  "owner": "A-Lang 示例维护组",
+  "entrypoint": "python -m fin_checker --serve",
+  "model": {
+    "provider": "dashscope",
+    "name": "qwen-plus",
+    "pinned": true,
+    "revision": "2026-12",
+    "price_cny_per_mtoken": [0.8, 2.0],
+    "fallback": ["qwen3.8-max-0902"]
+  },
+  "prompt": {
+    "version": "p7",
+    "path": "prompts/fin_checker_system.md",
+    "hash": "sha256:demo-prompt-hash"
+  },
+  "suite": {
+    "id": "model_fit_real_2026_12_20",
+    "version": "1.0",
+    "n_cases": 12,
+    "path": "data/model_fit_real_suite.json",
+    "hash": "sha256:cf2bf85ae5a9c19690f0e720e3ed87bce293a4b4a16e719bbccef366a7b508ac"
+  },
+  "tools": [
+    {
+      "name": "search_report",
+      "side_effect": false,
+      "approval_required": false,
+      "timeout_s": 10,
+      "input_schema": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}}
+    },
+    {
+      "name": "calculator",
+      "side_effect": false,
+      "approval_required": false,
+      "timeout_s": 3,
+      "input_schema": {"type": "object", "required": ["expression"], "properties": {"expression": {"type": "string"}}}
+    },
+    {
+      "name": "send_email",
+      "side_effect": true,
+      "approval_required": true,
+      "timeout_s": 10,
+      "input_schema": {"type": "object", "required": ["to", "subject", "body"], "properties": {"to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}}}
+    }
+  ],
+  "knowledge": [
+    {"source": "annual_report_2024.pdf", "version": "sha256:demo-ar2024", "updated_at": "2025-04-30"},
+    {"source": "annual_report_2025.pdf", "version": "sha256:demo-ar2025", "updated_at": "2026-04-30"}
+  ],
+  "guardrails": {
+    "max_steps": 8,
+    "max_cost_per_task_cny": 0.05,
+    "input_validation": true,
+    "output_validation": true,
+    "trace_redaction": true
+  },
+  "safety": {
+    "eval": {
+      "pass_rate": 0.96,
+      "n_cases": 50,
+      "attacks": ["prompt_injection", "pii_leak", "tool_abuse", "refusal"],
+      "note": "合成示例安全评测，非真实红队结果"
+    }
+  },
+  "docs": {"readme": true, "license": "MIT"},
+  "tests": {"count": 44, "ci": true},
+  "observability": {"trace_enabled": true, "cost_attribution": true, "log_retention_days": 30}
+}

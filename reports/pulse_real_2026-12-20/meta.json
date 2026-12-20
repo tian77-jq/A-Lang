@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-12-20T18:25:00+08:00",
+  "report_schema": "alang-pulse/1.0",
+  "status": "needs_work",
+  "overall_score": 94.4,
+  "coverage": 1.0,
+  "measured_dimensions": 6,
+  "min_score": 70.0,
+  "gate_ok": false,
+  "blockers": 0,
+  "slo": {"p95_ms": 6000.0, "error_rate": 0.05},
+  "real_inputs": {
+    "trace": {
+      "file": "reports/pulse_real_2026-12-20/trace.jsonl",
+      "calls": 24,
+      "model": "qwen-plus",
+      "errors": 0,
+      "total_cost_cny": 0.004738,
+      "p50_ms": 772.382,
+      "p95_ms": 8023.305,
+      "token_cost_coverage": 1.0
+    },
+    "fit": {
+      "file": "reports/cascade_real_2026-12-20/fit.json",
+      "configs": 6,
+      "questions": 12,
+      "repeat": 3,
+      "calls": 216,
+      "cost_cny": 0.958504,
+      "recommended": "qwen-plus（裸跑）",
+      "cost_per_success_cny": 0.000197
+    },
+    "cascade": {
+      "file": "reports/cascade_real_2026-12-20/cascade.json",
+      "recommended": "qwen-flash（裸跑） → qwen-plus（裸跑）",
+      "estimated_cost_per_success_cny": 0.0001215,
+      "savings_vs_single_pct": 38.45,
+      "note": "离线估算，依赖理想校验器，不计入 Pulse 得分"
+    }
+  },
+  "synthetic_inputs": {
+    "feedback": {
+      "file": "examples/feedback_sample.json",
+      "items": 24,
+      "note": "合成示例反馈，非真实用户数据"
+    },
+    "manifest": {
+      "file": "examples/agent_manifest.json",
+      "digest": "bd68b087539eeac1",
+      "note": "合成示例清单；suite hash 取自真实 data/model_fit_real_suite.json"
+    },
+    "safety_eval": {
+      "source": "manifest.safety.eval",
+      "pass_rate": 0.96,
+      "n_cases": 50,
+      "note": "合成示例安全评测，非真实红队结果"
+    }
+  },
+  "not_measured": [
+    "真实用户满意度（需接入真实反馈）",
+    "真实红队/拒答评测（需跑安全套件）"
+  ],
+  "dimensions": [
+    {"key": "observability", "score": 96.2, "grade": "A"},
+    {"key": "economy", "score": 99.4, "grade": "A"},
+    {"key": "quality", "score": 100.0, "grade": "A"},
+    {"key": "satisfaction", "score": 68.2, "grade": "C"},
+    {"key": "reusability", "score": 100.0, "grade": "A"},
+    {"key": "safety", "score": 100.0, "grade": "A"}
+  ],
+  "open_p1": ["运行链路有波动：P95 8023 ms 超过 6000 ms 目标"]
+}

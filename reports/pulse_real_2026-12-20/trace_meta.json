@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-20T18:23:46+0800",
+  "model": "qwen-plus",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "suite": "data/model_fit_real_suite.json",
+  "repeat": 2,
+  "calls": 24,
+  "spans": 24,
+  "errors": 0,
+  "total_cost_cny": 0.004738,
+  "wall_seconds": 50.5,
+  "note": "真实 qwen-plus 调用；每题循环 repeat 次，每次 ask 单独一条 trace。"
+}

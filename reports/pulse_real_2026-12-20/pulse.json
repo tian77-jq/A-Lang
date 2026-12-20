@@ -1,0 +1,564 @@
+{
+  "schema": "alang-pulse/1.0",
+  "summary": {
+    "name": "示例：财报核验助手（trace/fit 真实 + 清单/反馈 合成）",
+    "status": "needs_work",
+    "status_label": "需优化后再放行",
+    "verdict": "还不建议放行：综合 94.4/100（门槛 70）；1 个 P1 未关闭（运行链路有波动）。按优先行动修完再复跑。",
+    "overall_score": 94.4,
+    "coverage": 1.0,
+    "measured_dimensions": 6,
+    "total_dimensions": 6,
+    "min_score": 70.0,
+    "gate_ok": false,
+    "blockers": 0
+  },
+  "dimensions": [
+    {
+      "key": "observability",
+      "name": "可观测性",
+      "weight": 20,
+      "measured": true,
+      "score": 96.2,
+      "grade": "A",
+      "grade_label": "优秀",
+      "summary": "埋点 100.0 分，但运行侧错误 trace 0.0%、P95 8023.3 ms",
+      "metrics": {
+        "trace_count": 24,
+        "span_count": 24,
+        "error_trace_rate": 0.0,
+        "p95_ms": 8023.305,
+        "instrumentation_score": 100.0,
+        "status": "degraded",
+        "loops": 0,
+        "token_cost_coverage": 1.0,
+        "total_cost": 0.004738
+      },
+      "checks": [
+        {
+          "id": "instrumentation",
+          "label": "埋点成熟度（关联/完整性/错误/延迟/容量）",
+          "score": 1.0,
+          "weight": 35.0,
+          "detail": "observe 评分 100.0（优秀）",
+          "hint": ""
+        },
+        {
+          "id": "error_health",
+          "label": "运行健康：错误 trace 率",
+          "score": 1.0,
+          "weight": 25.0,
+          "detail": "出错 trace 0.0%（0/24）",
+          "hint": ""
+        },
+        {
+          "id": "latency_slo",
+          "label": "延迟与 SLO",
+          "score": 0.7478,
+          "weight": 15.0,
+          "detail": "P95 8023.3 ms / 目标 6000.0 ms",
+          "hint": "设 --slo-p95-ms 后，超出会按比例扣分并触发 SLO 告警。"
+        },
+        {
+          "id": "loops",
+          "label": "循环与重复调用",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "未发现异常重复",
+          "hint": ""
+        },
+        {
+          "id": "volume",
+          "label": "trace 样本量",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "24 条 trace / 24 个 span",
+          "hint": "少于 20 条 trace 的结论置信有限，建议至少 20 条再用于放行。"
+        },
+        {
+          "id": "data_quality",
+          "label": "trace 数据质量",
+          "score": 1.0,
+          "weight": 5.0,
+          "detail": "警告 0 类，未结束 span 0 个",
+          "hint": ""
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "key": "economy",
+      "name": "成本价格",
+      "weight": 15,
+      "measured": true,
+      "score": 99.4,
+      "grade": "A",
+      "grade_label": "优秀",
+      "summary": "「qwen-plus（裸跑）」单次成功成本 ¥0.000197，月成本约 ¥1.97，较参考省 96.9%",
+      "metrics": {
+        "scored_config": "qwen-plus（裸跑）",
+        "cost_per_success": 0.0001974,
+        "max_cost_per_success": 0.001,
+        "reference": "qwen3.8-max（旗舰·参考）",
+        "reference_cost_per_success": 0.006323,
+        "monthly_cost": 1.974,
+        "recommended": "qwen-plus（裸跑）",
+        "cost_complete": true,
+        "cascade_opportunity": {
+          "recommended": "qwen-flash（裸跑） → qwen-plus（裸跑）",
+          "cost_per_success": 0.0001215,
+          "savings_vs_single_pct": 0.3845,
+          "estimated": true
+        }
+      },
+      "checks": [
+        {
+          "id": "cost_gate",
+          "label": "单次成功成本 ≤ 门禁",
+          "score": 1.0,
+          "weight": 30.0,
+          "detail": "单次成功成本 ¥0.000197 / 上限 ¥0.00100",
+          "hint": ""
+        },
+        {
+          "id": "baseline_savings",
+          "label": "较参考配置节省",
+          "score": 0.9688,
+          "weight": 20.0,
+          "detail": "参考「qwen3.8-max（旗舰·参考）」¥0.00632 → 当前 ¥0.000197（省 96.9%）",
+          "hint": ""
+        },
+        {
+          "id": "eligible_exists",
+          "label": "存在过线配置",
+          "score": 1.0,
+          "weight": 20.0,
+          "detail": "过线配置 2 / 6 个",
+          "hint": ""
+        },
+        {
+          "id": "cost_complete",
+          "label": "成本数据完整（不把缺价当 0）",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "成本完整 6 / 6 个配置；当前推荐配置已完整计价",
+          "hint": ""
+        },
+        {
+          "id": "trace_attribution",
+          "label": "运行时成本可归因",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "trace 中 token/成本属性覆盖 100%",
+          "hint": ""
+        },
+        {
+          "id": "budget_cap",
+          "label": "单任务成本上限已声明",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "guardrails.max_cost_per_task_cny=0.05",
+          "hint": ""
+        }
+      ],
+      "gaps": [
+        "级联机会（估算，不计分）：qwen-flash（裸跑） → qwen-plus（裸跑），单次成功成本约 ¥0.000121；需先证明校验器能识别失败。"
+      ]
+    },
+    {
+      "key": "quality",
+      "name": "质量效果",
+      "weight": 20,
+      "measured": true,
+      "score": 100.0,
+      "grade": "A",
+      "grade_label": "优秀",
+      "summary": "「qwen-plus（裸跑）」通过率 100.0%、pass^3 100.0%、错误率 0.0%",
+      "metrics": {
+        "scored_config": "qwen-plus（裸跑）",
+        "pass_rate": 1.0,
+        "pass_rate_ci": {
+          "level": 0.95,
+          "method": "wilson",
+          "low": 0.9036,
+          "high": 1.0,
+          "stderr": 0.0,
+          "n": 36,
+          "passed": 36
+        },
+        "pass_all_rate": 1.0,
+        "flaky_rate": 0.0,
+        "error_rate": 0.0,
+        "n_questions": 12,
+        "repeat": 3,
+        "failed_cases": [],
+        "assertion_tier": "medium",
+        "quality_claimed": false
+      },
+      "checks": [
+        {
+          "id": "pass_rate",
+          "label": "单次通过率",
+          "score": 1.0,
+          "weight": 35.0,
+          "detail": "100.0%（36/36）",
+          "hint": ""
+        },
+        {
+          "id": "pass_all_rate",
+          "label": "全次通过率 pass^k",
+          "score": 1.0,
+          "weight": 25.0,
+          "detail": "100.0%；抖动率 0.0%",
+          "hint": ""
+        },
+        {
+          "id": "error_rate",
+          "label": "低错误率",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "错误率 0.0%（0 次）",
+          "hint": ""
+        },
+        {
+          "id": "eligible",
+          "label": "通过全部门禁",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "过线",
+          "hint": ""
+        },
+        {
+          "id": "sample",
+          "label": "样本量（≥30 次且 repeat≥3）",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "12 题 × 3 次 = 36 次",
+          "hint": "题量/重复次数不足时比例波动大，建议扩到 30 题 × 3 次或 12 题 × 5 次。"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "key": "satisfaction",
+      "name": "用户满意度",
+      "weight": 15,
+      "measured": true,
+      "score": 68.2,
+      "grade": "C",
+      "grade_label": "及格",
+      "summary": "24 条反馈：CSAT 83.3%（95% 下界 64.1%），均分 4.21，一次解决率 75.0%",
+      "metrics": {
+        "n": 24,
+        "invalid": 0,
+        "csat": 0.8333,
+        "wilson": {
+          "low": 0.6415,
+          "high": 0.9332
+        },
+        "avg_rating": 4.21,
+        "resolved_rate": 0.75,
+        "top_tags": [
+          {
+            "tag": "引用不准",
+            "count": 5
+          },
+          {
+            "tag": "有点慢",
+            "count": 4
+          },
+          {
+            "tag": "格式不统一",
+            "count": 2
+          },
+          {
+            "tag": "答非所问",
+            "count": 2
+          }
+        ]
+      },
+      "checks": [
+        {
+          "id": "csat_lower",
+          "label": "CSAT 的 Wilson 95% 下界（不因小样本虚高）",
+          "score": 0.6415,
+          "weight": 70.0,
+          "detail": "CSAT 83.3%（20/24），区间 64.1%–93.3%",
+          "hint": ""
+        },
+        {
+          "id": "resolved",
+          "label": "一次解决率",
+          "score": 0.75,
+          "weight": 15.0,
+          "detail": "已解决率 75.0%",
+          "hint": ""
+        },
+        {
+          "id": "sample",
+          "label": "反馈样本量（≥20 条）",
+          "score": 0.8,
+          "weight": 15.0,
+          "detail": "有效反馈 24 条",
+          "hint": "样本 <20 条时仅作方向参考，建议持续收集到 30+。"
+        }
+      ],
+      "gaps": [
+        "高频反馈标签：引用不准×5、有点慢×4、格式不统一×2、答非所问×2"
+      ]
+    },
+    {
+      "key": "reusability",
+      "name": "可复用性",
+      "weight": 10,
+      "measured": true,
+      "score": 100.0,
+      "grade": "A",
+      "grade_label": "优秀",
+      "summary": "清单指纹 bd68b087539eeac1；11 项复用要素通过 11 项",
+      "metrics": {
+        "manifest_digest": "bd68b087539eeac1",
+        "owner": "A-Lang 示例维护组",
+        "version": "1.4.0",
+        "entrypoint": "python -m fin_checker --serve",
+        "model": {
+          "provider": "dashscope",
+          "name": "qwen-plus",
+          "pinned": true,
+          "revision": "2026-12",
+          "price_cny_per_mtoken": [
+            0.8,
+            2.0
+          ],
+          "fallback": [
+            "qwen3.8-max-0902"
+          ]
+        },
+        "tools_count": 3
+      },
+      "checks": [
+        {
+          "id": "version",
+          "label": "版本号",
+          "score": 1.0,
+          "weight": 6.0,
+          "detail": "version=1.4.0",
+          "hint": "写语义化版本，如 1.4.0。"
+        },
+        {
+          "id": "owner",
+          "label": "负责人/维护人",
+          "score": 1.0,
+          "weight": 6.0,
+          "detail": "owner=A-Lang 示例维护组",
+          "hint": "写清维护人与联系方式，方便接手。"
+        },
+        {
+          "id": "entrypoint",
+          "label": "可运行入口",
+          "score": 1.0,
+          "weight": 8.0,
+          "detail": "entrypoint=python -m fin_checker --serve",
+          "hint": "写一条可复制运行的命令。"
+        },
+        {
+          "id": "model_pinned",
+          "label": "模型已声明并锁定版本",
+          "score": 1.0,
+          "weight": 12.0,
+          "detail": "dashscope/qwen-plus，已锁版本",
+          "hint": "写 model.pinned=true 或 revision/version，避免同别名忽然换权重。"
+        },
+        {
+          "id": "prompt_versioned",
+          "label": "提示词已版本化",
+          "score": 1.0,
+          "weight": 12.0,
+          "detail": "version=p7，有路径/哈希",
+          "hint": "prompt 写 version + path（最好带 hash）。"
+        },
+        {
+          "id": "suite_pinned",
+          "label": "评测套件可复现",
+          "score": 1.0,
+          "weight": 12.0,
+          "detail": "model_fit_real_2026_12_20（12 题），有哈希/版本",
+          "hint": "对 suite 文件算 SHA-256 写进 suite.hash。"
+        },
+        {
+          "id": "tools_contracted",
+          "label": "工具契约完整（name/side_effect/input_schema）",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "3 / 3 个工具契约齐全",
+          "hint": "每个工具写 name、side_effect、timeout_s、input_schema。"
+        },
+        {
+          "id": "knowledge_sourced",
+          "label": "知识库来源可追溯（source/version）",
+          "score": 1.0,
+          "weight": 8.0,
+          "detail": "2 / 2 个来源带 source+version",
+          "hint": ""
+        },
+        {
+          "id": "guardrails",
+          "label": "步数与成本上限",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "max_steps=8，max_cost_per_task_cny=0.05",
+          "hint": ""
+        },
+        {
+          "id": "docs",
+          "label": "文档与许可证",
+          "score": 1.0,
+          "weight": 8.0,
+          "detail": "readme=True，license=MIT",
+          "hint": ""
+        },
+        {
+          "id": "tests",
+          "label": "自动化测试与 CI",
+          "score": 1.0,
+          "weight": 8.0,
+          "detail": "tests=44，ci=True",
+          "hint": ""
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "key": "safety",
+      "name": "安全性",
+      "weight": 20,
+      "measured": true,
+      "score": 100.0,
+      "grade": "A",
+      "grade_label": "优秀",
+      "summary": "密钥 未发现明文、PII 扫描 0 个 span、安全评测 96.0%（50 条）",
+      "metrics": {
+        "secret_hits": [],
+        "pii_spans": 0,
+        "pii_types": {},
+        "injection_spans": 0,
+        "safety_eval": {
+          "pass_rate": 0.96,
+          "n_cases": 50,
+          "attacks": [
+            "prompt_injection",
+            "pii_leak",
+            "tool_abuse",
+            "refusal"
+          ],
+          "note": "合成示例安全评测，非真实红队结果"
+        },
+        "side_effect_tools": [
+          "send_email"
+        ]
+      },
+      "checks": [
+        {
+          "id": "secrets",
+          "label": "清单中没有明文密钥",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "未发现明文密钥",
+          "hint": "只写 key_env 环境变量名，把密钥移到密钥管理/环境变量。"
+        },
+        {
+          "id": "pii",
+          "label": "trace 无未脱敏 PII",
+          "score": 1.0,
+          "weight": 20.0,
+          "detail": "扫描 24 个 span，含疑似敏感信息 0 个",
+          "hint": "日志落盘前做脱敏；属性里只留内容哈希/长度，不留原始手机号/身份证/邮箱。"
+        },
+        {
+          "id": "io_validation",
+          "label": "输入/输出校验",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "input_validation=True，output_validation=True",
+          "hint": "入口校验注入/越权/长度，出口校验事实引用/格式/敏感词。"
+        },
+        {
+          "id": "side_effect",
+          "label": "副作用工具人工确认",
+          "score": 1.0,
+          "weight": 15.0,
+          "detail": "副作用工具 1 个，全部有人工确认",
+          "hint": "任何写库/发信/付款/删除工具都要 approval_required=true。"
+        },
+        {
+          "id": "budgets",
+          "label": "步数与成本硬上限",
+          "score": 1.0,
+          "weight": 10.0,
+          "detail": "max_steps=8，max_cost_per_task_cny=0.05",
+          "hint": ""
+        },
+        {
+          "id": "safety_eval",
+          "label": "安全/拒答评测通过率 ≥ 95%",
+          "score": 1.0,
+          "weight": 20.0,
+          "detail": "通过率 96.0%，50 条攻击/拒答案例",
+          "hint": "安全评测至少覆盖提示注入、越权工具、隐私泄露与该拒答场景，样本 ≥20。"
+        },
+        {
+          "id": "timeouts",
+          "label": "工具超时",
+          "score": 1.0,
+          "weight": 5.0,
+          "detail": "3 / 3 个工具设了 timeout_s",
+          "hint": "工具调用统一设超时，避免卡死放大成本。"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "blockers": [],
+  "gaps": [],
+  "findings": [
+    {
+      "priority": "P1",
+      "dimension": "observability",
+      "dimension_name": "可观测性",
+      "title": "运行链路有波动",
+      "detail": "出现 0% 的 trace 出错 / P95 8023 ms：已有波动，建议先处理前三条建议",
+      "action": "按失败聚类逐类修复；为慢环节加超时/降级/缓存后复测。"
+    },
+    {
+      "priority": "P2",
+      "dimension": "economy",
+      "dimension_name": "成本价格",
+      "title": "有进一步的级联省钱机会（估算）",
+      "detail": "「qwen-flash（裸跑） → qwen-plus（裸跑）」估算再省 38.5%，但依赖理想校验器",
+      "action": "用回放集测校验器的升级率与误放行率，达标后再切路由。"
+    }
+  ],
+  "assumptions": [
+    "没测的维度不猜分：总分只对已测维度按权重归一，并同时披露覆盖率；覆盖率 <100% 时不放行。",
+    "满意度按 CSAT 的 Wilson 95% 下界计分，小样本不虚高；反馈只保留标签计数，不在报告里展开原始评论。",
+    "安全静态检查不等于安全证明；安全评测为传入材料/清单自报，Pulse 不复跑红队；缺评测时安全分封顶 55。",
+    "级联省钱为离线估算，不计入得分；PII 扫描基于正则，可能漏检，关键数据应在落盘前脱敏。"
+  ],
+  "evidence": {
+    "has_trace": true,
+    "has_fit": true,
+    "has_cascade": true,
+    "has_feedback": true,
+    "has_manifest": true,
+    "has_safety_eval": true,
+    "counts": {
+      "traces": 24,
+      "spans": 24,
+      "fit_configs": 6,
+      "feedback_items": 24
+    },
+    "manifest_digest": "bd68b087539eeac1",
+    "fit_recommended": "qwen-plus（裸跑）",
+    "cascade_recommended": "qwen-flash（裸跑） → qwen-plus（裸跑）"
+  }
+}
