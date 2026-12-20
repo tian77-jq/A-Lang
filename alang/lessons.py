@@ -338,7 +338,7 @@ LESSONS: tuple[Lesson, ...] = (
     Lesson(
         key="pass_at_1_illusion",
         title="单次高分掩盖重复运行掉链子：只看 pass@1",
-        source="τ-bench（ICLR 2025）pass^k 与 Beyond pass@1（arXiv:2603.29231）：重复运行可靠性会衰减",
+        source="τ-bench（ICLR 2025）pass^k；Beyond pass@1（arXiv:2603.29231）；GitHub Copilot harness 评测（2026-06）每配置至少 5 次并以 ±1σ 展示方差",
         layer="评测", priority="P1",
         keywords=("pass@1", "pass^k", "pass_all", "单次通过率", "全次通过率", "重复运行", "抖动",
                   "flaky", "稳定性", "时好时坏", "多跑几次", "一次过"),
@@ -356,7 +356,7 @@ LESSONS: tuple[Lesson, ...] = (
     Lesson(
         key="cheap_unit_price_not_cost_per_success",
         title="只比 token 单价，不算单次成功成本",
-        source="AgentFloor（arXiv:2605.00334）cost per passed task；DAREBench（arXiv:2609.06059）accuracy-cost frontier",
+        source="AgentFloor（arXiv:2605.00334）cost per passed task；DAREBench（arXiv:2609.06059）；Trustworthy LLM Harnesses（Preprints.org 202610.1366）E[成本]/正确率",
         layer="评测", priority="P1",
         keywords=("成功成本", "cost per success", "单价", "便宜模型", "中端模型", "性价比", "token 单价",
                   "省钱", "零收益", "白花", "贵的模型", "旗舰", "降本"),
@@ -374,7 +374,7 @@ LESSONS: tuple[Lesson, ...] = (
     Lesson(
         key="skills_and_scaffold_missing",
         title="只换更大模型，不测技能包与脚手架这个配置",
-        source="KDD 2026 Agentic AI Evaluation Workshop《A Framework for Evaluating Agentic Skills at Scale》；AgentFloor（arXiv:2605.00334）",
+        source="KDD 2026 Workshop《A Framework for Evaluating Agentic Skills at Scale》；Harness or Model?（arXiv:2609.11987）同模型换脚手架每解一题成本差 1.3–1.6 倍",
         layer="技术", priority="P1",
         keywords=("技能包", "skills", "脚手架", "harness", "工具", "提示词", "同一模型", "换模型",
                   "模型+工具", "配置", "中间模型", "够用"),

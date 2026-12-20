@@ -230,8 +230,12 @@ alang fit --target ... --suite my_suite.json --repeat 3 --gate --md fit.md --jso
 - **DAREBench**（arXiv:2609.06059）：精度-成本前沿随工作负载和模态变化。
 - **RouteNLP**（arXiv:2604.23577）、**CRE-Router**（arXiv:2606.27457）：路由能显著降本，但依赖校准的质量估计与升级信号。
 - **AgentMeter**（arXiv:2606.21140）：预算敏感评测应惩罚高成本零奖励的执行。
+- **GitHub Blog（2026-06-25）**《Evaluating performance and efficiency of the GitHub Copilot agentic harness across models and tasks》：以「解决率 vs 每题成本」画配置前沿，每个配置至少跑 5 次并用 ±1σ 椭圆展示 run-to-run 方差；提醒同模型下 harness 差异也可能落在波动范围内。
+- **Harness or Model?**（arXiv:2609.11987）：固定模型与任务、只换脚手架，同一模型在 Opus 4.8 上「每解决一题的成本」可差 1.3–1.6 倍。
+- **Trustworthy LLM Harnesses**（Preprints.org 202610.1366）：提出成功调整指标「期望单次成功成本 = E[成本] / 正确率」，并建议画预算-成功率曲线，避免「提前失败所以看起来便宜」。
+- **AgentRouter**（arXiv:2609.22951）：异构模型路由在多步智能体上可降本约 71.8% 同时保留约 97.3% 前沿质量，但依赖按步骤判断复杂度，不是静态换模型。
 
-这些工作支持同一个产品判断：**评测对象应当是完整配置；先过质量与可靠性门槛，再在过线配置里选总账最省的；旗舰作为参考与难例回退，而不是默认。**
+这些工作支持同一个产品判断：**评测对象应当是完整配置；先过质量与可靠性门槛，再在过线配置里选总账最省的；旗舰作为参考与难例回退，而不是默认。** 其中 `cost_per_success = 总成本 / 通过次数` 正是样本版的 `E[成本] / 正确率`。
 
 ---
 
