@@ -41,7 +41,8 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 - **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
 - **全链路体检 Pulse**：`alang pulse` 把 trace、fit/cascade、用户反馈、智能体清单与安全评测拼成六维放行单（可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全）；没测的维度不猜分，P0 硬伤一票否决，`--gate` 直接进 CI。👉 [`docs/PULSE_CN.md`](docs/PULSE_CN.md)
-- **版本谱系审计 Lineage**：`alang lineage` 用同一套题、同一把断言尺子纵向重跑智能体的多个历史版本，输出通过率曲线（Wilson 区间）、相邻版本配对 McNemar 检验、题级回退门禁，以及通过率看不见的「工具打转 / token / 单次成功成本」退化；天花板时直接说测不出差别，不编造进步。附 huggingface/smolagents 四个真实版本 × 13 题 × 3 次 = 156 次真实调用的实测。👉 [`docs/LINEAGE_CN.md`](docs/LINEAGE_CN.md)
+- **版本谱系审计 Lineage**：`alang lineage` 用同一套题、同一把断言尺子纵向重跑智能体的多个历史版本，输出通过率曲线（Wilson 区间）、相邻版本配对 McNemar 检验、题级回退门禁，以及通过率看不见的「工具打转 / token / 单次成功成本」退化；天花板时直接说测不出差别，并自动做**套件区分度体检（suite_health）**——查题面是否点名工具、负向断言/边界题是否够，给出 P0/P1 改法。附 smolagents 四版本实测，以及 pydantic-ai 三版本 × 两套难度（先天花板、加难后出现失败与抖动）的真实实验。👉 [`docs/LINEAGE_CN.md`](docs/LINEAGE_CN.md)
+- **GitHub 版本雷达 Radar**：`alang radar` 先选靶再跑 Lineage——从 GitHub 公开 release 里找有多个可比版本的项目，自动挑早/中/晚三点版本，用五项公开事实打「可做谱系审计指数」并生成一周选题卡；只负责选靶，不冒充质量排名。附 2026-12-21 真实快照：10 个候选、7 天主排期、3 个备选。👉 [`docs/GITHUB_RADAR_CN.md`](docs/GITHUB_RADAR_CN.md)
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1QPULzvEVW"><img src="https://raw.githubusercontent.com/tian77-jq/A-Lang/main/docs/assets/cover.jpg" alt="A-Lang 三分钟视频：智能体评测的下一层，从打分器到修改器" width="720"></a>
@@ -55,6 +56,7 @@ alang observe --demo                                     # trace 体检：慢/�
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
 alang fit --demo                                         # 够用线选型：过线 + pass^k + 单次成功成本
+alang radar --catalog data/radar_weekly_2026-12-21.json --gate  # GitHub 版本雷达：先选靶，再排一周 Lineage 选题
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 ```
 

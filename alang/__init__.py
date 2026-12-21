@@ -32,6 +32,7 @@ from .cascade import CascadeReport, cascade_demo, compile_cascades
 from .pulse import (PulseDimension, PulseReport, demo_manifest, pulse,
                     pulse_demo)
 from .lineage import lineage_audit, lineage_markdown
+from .radar import fetch_repo, radar_audit, radar_markdown
 from .config import configure_diagnose, persist_from_env, resolve_diagnose
 from .embedding import bag_of_ngrams, make_embedding
 from .eval import eval_suite, list_agents, list_suites
@@ -102,6 +103,8 @@ __all__ = [
     "pulse", "pulse_demo", "PulseReport", "PulseDimension", "demo_manifest",
     # 版本谱系审计（Lineage）：同一套题纵向重跑，看版本优化的 reward 曲线
     "lineage_audit", "lineage_markdown",
+    # GitHub 版本雷达（Radar）：先选靶，再跑 Lineage
+    "radar_audit", "radar_markdown", "fetch_repo",
     "tracer", "TraceRecorder", "Span",
     "virtual_env", "DeployEnv",
     "diagnose", "Diagnosis", "TAXONOMY",

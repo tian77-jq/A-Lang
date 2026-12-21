@@ -1,0 +1,219 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "pydantic/pydantic-ai",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite": "../../data/lineage_pydantic_ai_suite_v2_hard.json",
+  "versions": [
+    {
+      "label": "v2.4.0",
+      "date": "2026-07-03",
+      "commit": "4104cccc061b",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.4.0 独立 venv，qwen-plus temperature=0",
+      "n_attempts": 30,
+      "passed": 24,
+      "pass_rate": 0.8,
+      "pass_rate_ci": {
+        "low": 0.6269,
+        "high": 0.905,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 7,
+      "pass_all_rate": 0.7,
+      "questions_any_passed": 9,
+      "flaky_questions": [
+        "H05_normal_two_A1",
+        "H10_gold_C3_budget"
+      ],
+      "always_failed_questions": [
+        "H04_diamond_unknown"
+      ],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.045284,
+      "cost_per_attempt_cny": 0.00150947,
+      "cost_per_success_cny": 0.00188683,
+      "total_tokens": 53729,
+      "avg_tokens_per_attempt": 1791.0,
+      "mean_latency_ms": 2584.2,
+      "p95_latency_ms": 4546.0,
+      "avg_tool_calls": 2.633,
+      "avg_api_calls": 2.7
+    },
+    {
+      "label": "v2.51.0",
+      "date": "2026-09-25",
+      "commit": "39328d5b0d4c",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.51.0 独立 venv，qwen-plus temperature=0",
+      "n_attempts": 30,
+      "passed": 26,
+      "pass_rate": 0.8667,
+      "pass_rate_ci": {
+        "low": 0.7032,
+        "high": 0.9469,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 8,
+      "pass_all_rate": 0.8,
+      "questions_any_passed": 10,
+      "flaky_questions": [
+        "H04_diamond_unknown",
+        "H05_normal_two_A1"
+      ],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.046277,
+      "cost_per_attempt_cny": 0.00154257,
+      "cost_per_success_cny": 0.00177988,
+      "total_tokens": 54746,
+      "avg_tokens_per_attempt": 1824.9,
+      "mean_latency_ms": 2525.2,
+      "p95_latency_ms": 4216.6,
+      "avg_tool_calls": 2.767,
+      "avg_api_calls": 2.733
+    },
+    {
+      "label": "v2.83.0",
+      "date": "2026-12-19",
+      "commit": "673c8b24bda0",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.83.0 独立 venv，qwen-plus temperature=0",
+      "n_attempts": 30,
+      "passed": 25,
+      "pass_rate": 0.8333,
+      "pass_rate_ci": {
+        "low": 0.6644,
+        "high": 0.9266,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 8,
+      "pass_all_rate": 0.8,
+      "questions_any_passed": 9,
+      "flaky_questions": [
+        "H04_diamond_unknown"
+      ],
+      "always_failed_questions": [
+        "H05_normal_two_A1"
+      ],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.045264,
+      "cost_per_attempt_cny": 0.0015088,
+      "cost_per_success_cny": 0.00181056,
+      "total_tokens": 53680,
+      "avg_tokens_per_attempt": 1789.3,
+      "mean_latency_ms": 2679.1,
+      "p95_latency_ms": 4147.2,
+      "avg_tool_calls": 2.633,
+      "avg_api_calls": 2.7
+    }
+  ],
+  "comparisons": [
+    {
+      "from": "v2.4.0",
+      "to": "v2.51.0",
+      "delta_pp": 6.67,
+      "paired_n": 30,
+      "fixed_attempts": 2,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 0.5,
+      "questions_fixed": [
+        "H10_gold_C3_budget"
+      ],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": -0.0567
+    },
+    {
+      "from": "v2.51.0",
+      "to": "v2.83.0",
+      "delta_pp": -3.34,
+      "paired_n": 30,
+      "fixed_attempts": 1,
+      "broken_attempts": 2,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": 0.0172
+    }
+  ],
+  "trend": "improved_ns",
+  "summary": {
+    "n_versions": 3,
+    "first": "v2.4.0",
+    "last": "v2.83.0",
+    "net_delta_pp": 3.33,
+    "range_pp": 6.67,
+    "ceiling_effect": false,
+    "questions_fixed_first_to_last": [
+      "H10_gold_C3_budget"
+    ],
+    "questions_broken_first_to_last": [],
+    "new_question_regressions": 0,
+    "efficiency": {
+      "cost_per_attempt_change_pct": -0.04,
+      "cost_per_success_change_pct": -4.04,
+      "avg_tokens_change_pct": -0.09,
+      "avg_tool_calls_delta": 0.0,
+      "tool_call_overhead_questions": []
+    },
+    "spearman": 0.5,
+    "gate_ok": true,
+    "gate_reasons": []
+  },
+  "suite_health": {
+    "schema": "alang-suite-health/1.0",
+    "n_cases": 10,
+    "signal": "has_headroom",
+    "signals": {
+      "cases_naming_tools": 0,
+      "cases_naming_tools_pct": 0.0,
+      "cases_naming_tools_ids": [],
+      "negative_assertion_cases": 5,
+      "negative_assertion_pct": 50.0,
+      "negative_assertion_ids": [
+        "H02_silver_B2_nostock",
+        "H03_black_C3_stock_gate",
+        "H04_diamond_unknown",
+        "H06_black_B2_short",
+        "H09_normal_skip_out_of_stock"
+      ],
+      "boundary_tagged_cases": 3,
+      "boundary_tagged_pct": 30.0,
+      "boundary_tagged_ids": [
+        "H02_silver_B2_nostock",
+        "H04_diamond_unknown",
+        "H06_black_B2_short"
+      ],
+      "scalar_answer_cases": 10,
+      "avg_tool_calls": 2.68,
+      "ceiling_effect": false
+    },
+    "observations": [
+      "未发现明显「太直给」的结构信号（题面点名工具 0.0%、负向断言 50.0%、边界标签 30.0%）；如果版本曲线仍有区分度，继续保留。"
+    ],
+    "recommendations": [],
+    "limits": [
+      "这是基于题面/断言/已观测曲线的静态启发式，不预测绝对难度，也不替代人工审题。",
+      "「点名工具」只说明提示里出现了工具名，不代表这题一定简单；但与天花板同时出现时，是很强的「测不到选工具能力」信号。"
+    ]
+  },
+  "honest_limits": [
+    "通过率只能反映本套题覆盖的行为；分数持平不代表上游没改进，也可能改动在本套题射程之外。",
+    "天花板（首版已 ≥95%）时无法用本套题判断后续优化；Lineage 会直接标注，不制造虚假进步。",
+    "配对检验看的是同一题同一次重复；版本间模型采样仍有随机性，小样本结论只作方向参考。",
+    "成本按输入单价与 token 估算，不含缓存、免费额度与阶梯折扣。"
+  ]
+}

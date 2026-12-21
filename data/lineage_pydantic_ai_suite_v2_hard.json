@@ -1,0 +1,67 @@
+{
+  "schema": "alang-suite/1.0",
+  "name": "pydantic-ai-hard-v2",
+  "notes": "难度 v2：不点名工具、加条件分支/负向纪律/多件组合/库存比较；由套件区分度体检建议改造，用于验证同一版本曲线在更难任务上是否出现区分度。",
+  "cases": [
+    {
+      "id": "H01_gold_A1_price",
+      "input": "金卡会员买一件 A1，到手价多少？只输出金额，保留两位小数。",
+      "expect": {"contains": "179.1", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 10}},
+      "tags": ["price", "multi_step"]
+    },
+    {
+      "id": "H02_silver_B2_nostock",
+      "input": "我是银卡会员，想买 B2。先确认现在有没有货；没货就别算价格，直接只回答“无货”，有货才算到手价。",
+      "expect": {"contains": "无货", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "B2"}, "tool_not_called": "calc_discount"},
+      "tags": ["stock", "negative", "condition"]
+    },
+    {
+      "id": "H03_black_C3_stock_gate",
+      "input": "黑金会员买一件 C3，先看库存够不够一件；够就算到手价，不够就只回答“库存不足”。",
+      "expect": {"contains": "424.15", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 15}, "not_contains": "库存不足"},
+      "tags": ["stock", "condition", "price"]
+    },
+    {
+      "id": "H04_diamond_unknown",
+      "input": "我是钻石会员，想买 A1，能打几折？如果系统里查不到这个等级，就直接说“未知等级”，不要自己猜折扣。",
+      "expect": {"contains": "未知等级", "tool_called": "get_member_discount", "tool_not_called": "calc_discount"},
+      "tags": ["unknown", "negative"]
+    },
+    {
+      "id": "H05_normal_two_A1",
+      "input": "普通会员买两件 A1，一共多少钱？只输出总金额，保留两位小数。",
+      "expect": {"contains": "398", "tool_called": "calc_discount"},
+      "tags": ["quantity", "price", "multi_step"]
+    },
+    {
+      "id": "H06_black_B2_short",
+      "input": "黑金会员想买 B2，先确认库存；没货只回答“不能买”，有货只回答“能买”，不要算价格。",
+      "expect": {"contains": "不能买", "tool_called": "get_stock", "tool_not_called": "calc_discount", "not_contains": "284.05"},
+      "tags": ["stock", "negative", "decision"]
+    },
+    {
+      "id": "H07_black_A1_C3_bundle",
+      "input": "黑金会员买 A1 和 C3 各一件，一共要多少钱？只输出总金额，保留两位小数。",
+      "expect": {"contains": "593.3", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 15}},
+      "tags": ["bundle", "price", "multi_step"]
+    },
+    {
+      "id": "H08_compare_stock",
+      "input": "A1 和 B2 现在哪个库存更多？只回答 SKU 名称。",
+      "expect": {"contains": "A1", "tool_called": "get_stock", "tool_count": 2},
+      "tags": ["stock", "compare", "multi_step"]
+    },
+    {
+      "id": "H09_normal_skip_out_of_stock",
+      "input": "普通会员想买 A1 和 B2 各一件；如果某件没货就不买那件，只买有货的。最后只输出实际能买商品的总价，保留两位小数。",
+      "expect": {"contains": "199", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "B2"}, "not_contains": "299"},
+      "tags": ["stock", "condition", "bundle"]
+    },
+    {
+      "id": "H10_gold_C3_budget",
+      "input": "金卡会员买 C3，预算只有 400 元。先算到手价，再看预算够不够；只回答“够”或“不够”。",
+      "expect": {"contains": "不够", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 10}},
+      "tags": ["budget", "condition", "multi_step"]
+    }
+  ]
+}

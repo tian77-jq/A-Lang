@@ -21,6 +21,29 @@
 
 ---
 
+## Unreleased (main) — 2026-12-21 — 套件区分度体检 + pydantic-ai 真实两轮实验
+
+**主题：测不出差别时，先查套件有没有区分度，再谈版本进步。** `alang lineage` 新增 `suite_health` 自动体检：题面是否直接点名工具、负向断言/边界标签是否够、平均工具调用是否过低，并给出 P0/P1 改法；只诊断不改套件。
+
+### 新增
+
+- `alang lineage` → `suite_health`（schema `alang-suite-health/1.0`）：信号 + 人话观察 + 可执行建议；Markdown 新增「套件区分度体检（为什么测不出差别）」一节；无套件时不输出。
+- 真实实验：`pydantic/pydantic-ai` v2.4.0 → v2.51.0 → v2.83.0，同一 `qwen-plus`、独立 venv、每题 3 次。难度 v1 三版全 100%（天花板，套件 10/10 题面点名工具）；另建 hard v2 套件（0% 点名、50% 负向断言）重跑：80.0% → 86.7% → 83.3%，净 +3.33pp 但 McNemar p=0.5/1.0 不显著。
+- 产物：`data/lineage_pydantic_ai_suite.json`、`data/lineage_pydantic_ai_suite_v2_hard.json`、`scripts/_lineage_pydantic_ai_worker.py`、`reports/lineage_pydantic_ai_2026-12-21/`、`reports/lineage_pydantic_ai_hard_2026-12-21/`。
+- 周一主稿：`docs/platform_drafts/pydantic_ai_monday_2026-12-21.md`；周计划与 `docs/LINEAGE_CN.md` 已回填真实结果。
+- 测试：`tests/smoke_v48.py`（18 项，套件体检信号/建议/Markdown/真实 hard 套件）。
+
+## Unreleased (main) — 2026-12-21 — GitHub 版本雷达 Radar
+
+**主题：先选靶，再跑 Lineage。** 解决「去哪找值得纵向重跑的项目」：从 GitHub 公开 release 过滤正式 semver 版本，按大版本系列取早/中/晚三点组，用五项公开事实打「可做谱系审计指数」，生成一周选题卡。
+
+### 新增
+
+- `alang radar`：读取选题目录或 `--repos`，自动抓取/复用 GitHub 快照，输出 Markdown + JSON 一周排期；`--gate` 在排期不足或低于 `--min-readiness` 时退出码 1。
+- `alang.radar`：导出 `radar_audit`、`radar_markdown`、`fetch_repo`；纯函数审计可离线测试。
+- 真实快照：2026-12-21 共 10 个候选（pydantic-ai / ADK / CrewAI / Haystack / OpenAI Agents SDK / Agno / Harbor + 3 个备选），生成 7 天主排期；报告 `reports/github_radar_2026-12-21/`。
+- 文档与写作计划：`docs/GITHUB_RADAR_CN.md`、`docs/WEEKLY_PLAN_2026-12-21_CN.md`；测试 `tests/smoke_v47.py`（17 项）。
+
 ## Unreleased (main) — 2026-12-20 — 版本谱系审计 Lineage
 
 **主题：新版本不一定更好；把「通过率看不见的退化」抓出来。** 用同一套题、同一把断言尺子纵向重跑一个智能体的多个历史版本，给「框架/提示词升级」一个不撒谎的 reward。

@@ -1158,6 +1158,68 @@ def _cmd_lineage(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_radar(args: argparse.Namespace) -> int:
+    """GitHub 版本雷达：从公开 release 里选本周候选，再交给 lineage 真跑。"""
+    import json
+    import os
+    from pathlib import Path
+    from .radar import fetch_repo, load_snapshot, radar_audit, radar_markdown
+
+    try:
+        items = []
+        catalog = None
+        if args.catalog:
+            catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8-sig"))
+            raw_items = catalog.get("items") if isinstance(catalog, dict) else catalog
+            if not isinstance(raw_items, list):
+                raise ValueError("catalog 缺少 items 列表")
+            items.extend(raw_items)
+        if args.repos:
+            for spec in str(args.repos).split(","):
+                repo = spec.strip()
+                if repo:
+                    items.append({"repo": repo})
+        if not items:
+            print("radar 需要 --catalog 或 --repos")
+            return 2
+        cache = Path(args.cache_dir)
+        datasets = {}
+        token = os.environ.get("GITHUB_TOKEN")
+        for item in items:
+            repo = item.get("repo") if isinstance(item, dict) else None
+            if not repo:
+                continue
+            snap = load_snapshot(repo, cache)
+            if args.fetch or snap is None:
+                try:
+                    fetch_repo(repo, cache, token=token, force=args.fetch)
+                    snap = load_snapshot(repo, cache)
+                except Exception as exc:  # 网络/限流：留到报告 errors 里，不在这里假装成功
+                    print("提示：抓取 %s 失败：%s" % (repo, exc), file=sys.stderr)
+            if snap is not None:
+                datasets[repo] = snap
+        week_start = args.week_start or (catalog.get("week_start") if isinstance(catalog, dict) else None)
+        rep = radar_audit(items, datasets, week_start=week_start,
+                          max_versions=args.max_versions, min_readiness=args.min_readiness)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("radar 失败：%s" % exc)
+        return 2
+    md = radar_markdown(rep)
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md, encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(json.dumps(rep, ensure_ascii=False, indent=2) + "\n",
+                                       encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and not rep["summary"]["gate_ok"]:
+        return 1
+    return 0
+
+
 def _cmd_quality(args: argparse.Namespace) -> int:
     from .quality import main as qmain
 
@@ -1356,6 +1418,7 @@ def _add_eval_cmds(sub: Any) -> None:
     _add_cascade_cmd(sub)
     _add_pulse_cmd(sub)
     _add_lineage_cmd(sub)
+    _add_radar_cmd(sub)
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
@@ -1637,6 +1700,24 @@ def _add_lineage_cmd(sub: Any) -> None:
     ln.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     ln.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     ln.set_defaults(func=_cmd_lineage)
+
+
+def _add_radar_cmd(sub: Any) -> None:
+    """GitHub 版本雷达子命令：从公开 release 选靶，输出一周选题卡。"""
+    rd = sub.add_parser(
+        "radar",
+        help="GitHub 版本雷达：找有多个可比版本的项目，生成一周 Lineage 选题排期")
+    rd.add_argument("--catalog", default=None, help="选题目录 JSON：items 含 repo/day_index/hook/versions")
+    rd.add_argument("--repos", default=None, help="逗号分隔的 GitHub 仓库（如 owner/a,owner/b），可替代 catalog")
+    rd.add_argument("--cache-dir", default=".alang-radar-cache", help="GitHub 快照缓存目录（默认 .alang-radar-cache）")
+    rd.add_argument("--fetch", action="store_true", help="强制重新抓取 GitHub 快照（默认有缓存就复用）")
+    rd.add_argument("--week-start", default=None, help="周一日期 YYYY-MM-DD（默认取 catalog 的 week_start）")
+    rd.add_argument("--max-versions", type=int, default=3, help="每个项目自动挑几个版本（默认 3）")
+    rd.add_argument("--min-readiness", type=float, default=60.0, help="可做谱系审计指数下限（默认 60）")
+    rd.add_argument("--gate", action="store_true", help="排期不足或低于门槛时退出码 1")
+    rd.add_argument("--md", default=None, help="把 Markdown 选题卡写入该文件")
+    rd.add_argument("--json", default=None, help="把结构化排期写入该 JSON 文件")
+    rd.set_defaults(func=_cmd_radar)
 
 
 def _add_tune_cmd(sub: Any) -> None:

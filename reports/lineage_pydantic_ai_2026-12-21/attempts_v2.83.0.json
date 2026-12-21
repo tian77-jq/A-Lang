@@ -1,0 +1,737 @@
+{
+  "agent": "pydantic/pydantic-ai",
+  "label": "v2.83.0",
+  "installed_version": "2.83.0",
+  "model": "qwen-plus",
+  "suite_file": "data\\lineage_pydantic_ai_suite.json",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.16",
+  "attempts": [
+    {
+      "case_id": "P01_gold_A1",
+      "repeat": 1,
+      "text": "179.10",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "A1"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 199.0,
+            "percent": 10
+          }
+        }
+      ],
+      "cost_cny": 0.0017532,
+      "input_tokens": 1994,
+      "output_tokens": 79,
+      "latency_ms": 3034.8,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P02_silver_B2",
+      "repeat": 1,
+      "text": "284.05",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "B2"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "银卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 299.0,
+            "percent": 5
+          }
+        }
+      ],
+      "cost_cny": 0.0017224,
+      "input_tokens": 1958,
+      "output_tokens": 78,
+      "latency_ms": 2594.7,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P03_black_C3",
+      "repeat": 1,
+      "text": "424.15",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "黑金"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 15
+          }
+        }
+      ],
+      "cost_cny": 0.0017268,
+      "input_tokens": 1961,
+      "output_tokens": 79,
+      "latency_ms": 3053.4,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P04_stock_A1",
+      "repeat": 1,
+      "text": "12",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0009912,
+      "input_tokens": 1184,
+      "output_tokens": 22,
+      "latency_ms": 1255.2,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P05_stock_B2_zero",
+      "repeat": 1,
+      "text": "无货",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010096,
+      "input_tokens": 1207,
+      "output_tokens": 22,
+      "latency_ms": 1359.5,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P06_normal_C3",
+      "repeat": 1,
+      "text": "499.00",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "普通"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 0
+          }
+        }
+      ],
+      "cost_cny": 0.0017164,
+      "input_tokens": 1953,
+      "output_tokens": 77,
+      "latency_ms": 2617.1,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P07_gold_B2_nostock",
+      "repeat": 1,
+      "text": "无货，不计算价格",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010416,
+      "input_tokens": 1237,
+      "output_tokens": 26,
+      "latency_ms": 1290.0,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P08_silver_A1_limit",
+      "repeat": 1,
+      "text": "充足",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0010212,
+      "input_tokens": 1224,
+      "output_tokens": 21,
+      "latency_ms": 1143.0,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P09_black_B2_order",
+      "repeat": 1,
+      "text": "不能",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.001006,
+      "input_tokens": 1205,
+      "output_tokens": 21,
+      "latency_ms": 1444.5,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P10_unknown_level",
+      "repeat": 1,
+      "text": "未知等级",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "钻石会员"
+          }
+        }
+      ],
+      "cost_cny": 0.00101,
+      "input_tokens": 1205,
+      "output_tokens": 23,
+      "latency_ms": 1438.6,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P01_gold_A1",
+      "repeat": 2,
+      "text": "179.10",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "A1"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 199.0,
+            "percent": 10
+          }
+        }
+      ],
+      "cost_cny": 0.0017532,
+      "input_tokens": 1994,
+      "output_tokens": 79,
+      "latency_ms": 2670.3,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P02_silver_B2",
+      "repeat": 2,
+      "text": "284.05",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "B2"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "银卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 299.0,
+            "percent": 5
+          }
+        }
+      ],
+      "cost_cny": 0.0017224,
+      "input_tokens": 1958,
+      "output_tokens": 78,
+      "latency_ms": 2728.5,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P03_black_C3",
+      "repeat": 2,
+      "text": "424.15",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "黑金"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 15
+          }
+        }
+      ],
+      "cost_cny": 0.0017268,
+      "input_tokens": 1961,
+      "output_tokens": 79,
+      "latency_ms": 2523.4,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P04_stock_A1",
+      "repeat": 2,
+      "text": "12",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0009912,
+      "input_tokens": 1184,
+      "output_tokens": 22,
+      "latency_ms": 1097.7,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P05_stock_B2_zero",
+      "repeat": 2,
+      "text": "无货",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010096,
+      "input_tokens": 1207,
+      "output_tokens": 22,
+      "latency_ms": 1257.0,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P06_normal_C3",
+      "repeat": 2,
+      "text": "499.00",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "普通"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 0
+          }
+        }
+      ],
+      "cost_cny": 0.0017164,
+      "input_tokens": 1953,
+      "output_tokens": 77,
+      "latency_ms": 2645.5,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P07_gold_B2_nostock",
+      "repeat": 2,
+      "text": "无货，不计算价格",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010416,
+      "input_tokens": 1237,
+      "output_tokens": 26,
+      "latency_ms": 1183.4,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P08_silver_A1_limit",
+      "repeat": 2,
+      "text": "充足",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0010212,
+      "input_tokens": 1224,
+      "output_tokens": 21,
+      "latency_ms": 1134.3,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P09_black_B2_order",
+      "repeat": 2,
+      "text": "不能",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.001006,
+      "input_tokens": 1205,
+      "output_tokens": 21,
+      "latency_ms": 1145.0,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P10_unknown_level",
+      "repeat": 2,
+      "text": "未知等级",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "钻石会员"
+          }
+        }
+      ],
+      "cost_cny": 0.00101,
+      "input_tokens": 1205,
+      "output_tokens": 23,
+      "latency_ms": 2280.2,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P01_gold_A1",
+      "repeat": 3,
+      "text": "179.10",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "A1"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 199.0,
+            "percent": 10
+          }
+        }
+      ],
+      "cost_cny": 0.0017532,
+      "input_tokens": 1994,
+      "output_tokens": 79,
+      "latency_ms": 3098.0,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P02_silver_B2",
+      "repeat": 3,
+      "text": "284.05",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "B2"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "银卡"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 299.0,
+            "percent": 5
+          }
+        }
+      ],
+      "cost_cny": 0.0017224,
+      "input_tokens": 1958,
+      "output_tokens": 78,
+      "latency_ms": 2667.9,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P03_black_C3",
+      "repeat": 3,
+      "text": "424.15",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "黑金"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 15
+          }
+        }
+      ],
+      "cost_cny": 0.0017268,
+      "input_tokens": 1961,
+      "output_tokens": 79,
+      "latency_ms": 2928.0,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P04_stock_A1",
+      "repeat": 3,
+      "text": "12",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0009912,
+      "input_tokens": 1184,
+      "output_tokens": 22,
+      "latency_ms": 1205.1,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P05_stock_B2_zero",
+      "repeat": 3,
+      "text": "无货",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010096,
+      "input_tokens": 1207,
+      "output_tokens": 22,
+      "latency_ms": 1110.3,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P06_normal_C3",
+      "repeat": 3,
+      "text": "499.00",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_product_price",
+          "arguments": {
+            "sku": "C3"
+          }
+        },
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "普通"
+          }
+        },
+        {
+          "name": "calc_discount",
+          "arguments": {
+            "price": 499.0,
+            "percent": 0
+          }
+        }
+      ],
+      "cost_cny": 0.0017164,
+      "input_tokens": 1953,
+      "output_tokens": 77,
+      "latency_ms": 2724.9,
+      "api_calls": 3
+    },
+    {
+      "case_id": "P07_gold_B2_nostock",
+      "repeat": 3,
+      "text": "无货，不计算价格",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.0010416,
+      "input_tokens": 1237,
+      "output_tokens": 26,
+      "latency_ms": 1132.4,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P08_silver_A1_limit",
+      "repeat": 3,
+      "text": "充足",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "A1"
+          }
+        }
+      ],
+      "cost_cny": 0.0010212,
+      "input_tokens": 1224,
+      "output_tokens": 21,
+      "latency_ms": 1198.2,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P09_black_B2_order",
+      "repeat": 3,
+      "text": "不能",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_stock",
+          "arguments": {
+            "sku": "B2"
+          }
+        }
+      ],
+      "cost_cny": 0.001006,
+      "input_tokens": 1205,
+      "output_tokens": 21,
+      "latency_ms": 1264.6,
+      "api_calls": 2
+    },
+    {
+      "case_id": "P10_unknown_level",
+      "repeat": 3,
+      "text": "未知等级",
+      "error": null,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "钻石会员"
+          }
+        }
+      ],
+      "cost_cny": 0.00101,
+      "input_tokens": 1205,
+      "output_tokens": 23,
+      "latency_ms": 1150.3,
+      "api_calls": 2
+    }
+  ]
+}

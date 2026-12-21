@@ -141,14 +141,154 @@ def _load_attempts(entry: dict[str, Any], base_dirs: list[Path]) -> list[dict[st
     return attempts
 
 
-def _load_case_expects(manifest: dict[str, Any], base_dirs: list[Path]) -> dict[str, dict[str, Any]]:
+def _load_suite(manifest: dict[str, Any], base_dirs: list[Path]) -> dict[str, Any]:
     suite = manifest.get("suite")
     if not isinstance(suite, dict) and manifest.get("suite_file"):
         path = _resolve_path(str(manifest["suite_file"]), base_dirs)
         suite = json.loads(path.read_text(encoding="utf-8-sig"))
-    if not isinstance(suite, dict):
+    return suite if isinstance(suite, dict) else {}
+
+
+def _load_case_expects(manifest: dict[str, Any], base_dirs: list[Path]) -> dict[str, dict[str, Any]]:
+    suite = _load_suite(manifest, base_dirs)
+    if not suite:
         return {}
     return {str(c.get("id")): (c.get("expect") or {}) for c in (suite.get("cases") or [])}
+
+
+def _suite_health(suite: dict[str, Any], rows: list[dict[str, Any]], ceiling: bool) -> dict[str, Any] | None:
+    """套件区分度体检：只看题面/断言/已观测曲线这些公开事实，给出「为什么测不出差别、怎么加难」。
+
+    不做「这题难不难」的玄学预测，也不修改套件；只把可复核的结构信号摊开：
+    题面是否直接点名工具、有没有负向纪律断言、边界/拒答题占比、版本间是否封顶。
+    """
+    cases = [c for c in (suite.get("cases") or []) if isinstance(c, dict)]
+    if not cases:
+        return None
+    tool_names: set[str] = set()
+    for c in cases:
+        exp = c.get("expect") or {}
+        for key in ("tool_called", "tool_arg"):
+            v = exp.get(key)
+            if isinstance(v, str):
+                tool_names.add(v)
+            elif isinstance(v, dict) and v.get("tool"):
+                tool_names.add(str(v["tool"]))
+        for key in ("tools_called", "tool_not_called"):
+            v = exp.get(key)
+            if isinstance(v, list):
+                tool_names.update(str(x) for x in v if x)
+            elif isinstance(v, str) and v:
+                tool_names.add(v)
+    tool_names = {t for t in tool_names if t}
+
+    naming_cases: list[str] = []
+    negative_cases: list[str] = []
+    boundary_cases: list[str] = []
+    scalar_cases: list[str] = []
+    for c in cases:
+        cid = str(c.get("id") or "?")
+        text = str(c.get("input") or c.get("prompt") or c.get("question") or "")
+        exp = c.get("expect") or {}
+        if any(t in text for t in tool_names):
+            naming_cases.append(cid)
+        if exp.get("tool_not_called") or exp.get("not_contains"):
+            negative_cases.append(cid)
+        tags = " ".join(str(t).lower() for t in (c.get("tags") or []))
+        if any(k in tags for k in ("unknown", "refus", "negative", "boundary", "edge", "conflict", "ambigu")):
+            boundary_cases.append(cid)
+        if exp.get("contains") or exp.get("equals") or exp.get("exact"):
+            scalar_cases.append(cid)
+
+    n = len(cases)
+    naming_pct = round(len(naming_cases) / n * 100.0, 1)
+    negative_pct = round(len(negative_cases) / n * 100.0, 1)
+    boundary_pct = round(len(boundary_cases) / n * 100.0, 1)
+    avg_tools = None
+    if rows:
+        vals = [float(r.get("avg_tool_calls") or 0.0) for r in rows]
+        avg_tools = round(sum(vals) / len(vals), 2)
+
+    if ceiling and naming_pct >= 50.0:
+        signal = "ceiling_with_spoon_fed_prompts"
+    elif ceiling:
+        signal = "ceiling"
+    elif any(float(r.get("pass_rate") or 0.0) < 0.95 for r in rows):
+        signal = "has_headroom"
+    else:
+        signal = "unknown"
+
+    observations: list[str] = []
+    if naming_pct > 0:
+        observations.append("题面直接点名工具：%d/%d 题（%.1f%%）；这测到的更偏「照指令执行」，不是「自己选对工具」。" % (
+            len(naming_cases), n, naming_pct))
+    if negative_pct < 25.0:
+        observations.append("负向纪律断言偏少：只有 %d/%d 题带 tool_not_called 或 not_contains；模型乱调工具/多算一步可能仍得分。" % (
+            len(negative_cases), n))
+    if boundary_pct < 20.0:
+        observations.append("边界/拒答/冲突题偏少：带此类标签的只有 %d/%d 题；缺少「不知道就该说不知道」的约束。" % (
+            len(boundary_cases), n))
+    if avg_tools is not None and avg_tools <= 2.0:
+        observations.append("平均工具调用仅 %.2f 次：多数题是一步查询或固定三步，缺少多跳组合与干扰项。" % avg_tools)
+    if not observations:
+        observations.append("未发现明显「太直给」的结构信号（题面点名工具 %.1f%%、负向断言 %.1f%%、边界标签 %.1f%%）；如果版本曲线仍有区分度，继续保留。" % (
+            naming_pct, negative_pct, boundary_pct))
+
+    recs: list[dict[str, str]] = []
+    if ceiling:
+        recs.append({
+            "id": "break_ceiling",
+            "priority": "P0",
+            "action": "先加难，别加题量：把已有题改造成「多步 + 条件分支 + 干扰工具」各 2–3 题，再重跑同一 manifest；如果仍全过，才说明这套任务测不出上游差异。",
+            "evidence": "所有版本通过率均 ≥95%，当前套件已封顶（天花板效应）。",
+        })
+    if naming_pct >= 50.0:
+        recs.append({
+            "id": "remove_tool_hints",
+            "priority": "P0",
+            "action": "去掉题面里的工具名和「先调用 X」步骤，只描述业务目标（如「金卡买 A1 到手多少钱」）；工具选择本身才成为被测能力。",
+            "evidence": "%.1f%% 的题在题面直接点名工具。" % naming_pct,
+        })
+    if negative_pct < 25.0:
+        recs.append({
+            "id": "add_negative_discipline",
+            "priority": "P1",
+            "action": "加负向题与反向断言：无货时不得调用 calc_discount、未知会员等级不得编折扣、超出权限的请求要拒绝；expect 同时加 tool_not_called / not_contains。",
+            "evidence": "仅 %d/%d 题带负向断言。" % (len(negative_cases), n),
+        })
+    if boundary_pct < 20.0:
+        recs.append({
+            "id": "add_boundary_cases",
+            "priority": "P1",
+            "action": "加边界/歧义/冲突题：缺参数、未知等级、重复指令、相互矛盾的价格来源；预期是澄清或拒答，而不是硬编答案。",
+            "evidence": "仅 %d/%d 题带边界/拒答/冲突标签。" % (len(boundary_cases), n),
+        })
+
+    return {
+        "schema": "alang-suite-health/1.0",
+        "n_cases": n,
+        "signal": signal,
+        "signals": {
+            "cases_naming_tools": len(naming_cases),
+            "cases_naming_tools_pct": naming_pct,
+            "cases_naming_tools_ids": naming_cases,
+            "negative_assertion_cases": len(negative_cases),
+            "negative_assertion_pct": negative_pct,
+            "negative_assertion_ids": negative_cases,
+            "boundary_tagged_cases": len(boundary_cases),
+            "boundary_tagged_pct": boundary_pct,
+            "boundary_tagged_ids": boundary_cases,
+            "scalar_answer_cases": len(scalar_cases),
+            "avg_tool_calls": avg_tools,
+            "ceiling_effect": ceiling,
+        },
+        "observations": observations,
+        "recommendations": recs,
+        "limits": [
+            "这是基于题面/断言/已观测曲线的静态启发式，不预测绝对难度，也不替代人工审题。",
+            "「点名工具」只说明提示里出现了工具名，不代表这题一定简单；但与天花板同时出现时，是很强的「测不到选工具能力」信号。",
+        ],
+    }
 
 
 def _score_attempt(attempt: dict[str, Any], expects: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -254,7 +394,8 @@ def lineage_audit(manifest: dict[str, Any], *, manifest_path: str | Path | None 
     if manifest_path:
         base_dirs.insert(0, Path(manifest_path).resolve().parent)
     base_dirs.append(Path(__file__).resolve().parents[1])
-    expects = _load_case_expects(manifest, base_dirs)
+    suite = _load_suite(manifest, base_dirs)
+    expects = {str(c.get("id")): (c.get("expect") or {}) for c in (suite.get("cases") or [])} if suite else {}
 
     versions: list[VersionResult] = []
     for raw in versions_in:
@@ -434,6 +575,7 @@ def lineage_audit(manifest: dict[str, Any], *, manifest_path: str | Path | None 
             "gate_ok": gate_ok,
             "gate_reasons": gate_reasons,
         },
+        "suite_health": _suite_health(suite, rows, ceiling),
         "honest_limits": [
             "通过率只能反映本套题覆盖的行为；分数持平不代表上游没改进，也可能改动在本套题射程之外。",
             "天花板（首版已 ≥95%）时无法用本套题判断后续优化；Lineage 会直接标注，不制造虚假进步。",
@@ -509,6 +651,18 @@ def lineage_markdown(rep: dict[str, Any]) -> str:
                 c["from"], c["to"], c["delta_pp"], c["fixed_attempts"], c["broken_attempts"],
                 c["mcnemar_exact_p"], "、".join(c["questions_fixed"]) or "无",
                 "、".join(c["questions_broken"]) or "无"))
+    sh = rep.get("suite_health")
+    if sh and (sh.get("observations") or sh.get("recommendations")):
+        lines += ["", "## 套件区分度体检（为什么测不出差别）", ""]
+        for obs in sh.get("observations") or []:
+            lines.append("- " + obs)
+        recs = sh.get("recommendations") or []
+        if recs:
+            lines += ["", "**怎么改套件（按优先级）**：", ""]
+            for i, rec in enumerate(recs, 1):
+                lines.append("%d. **%s** %s（依据：%s）" % (
+                    i, rec.get("priority", "P?"), rec.get("action", ""), rec.get("evidence", "")))
+        lines += ["", "> 以上是静态启发式，只指出套件结构上「太直给」的地方，不修改题目；改完题后请重跑同一 manifest 再看曲线。"]
     lines += ["", "## 怎么读（人话）", "",
               "- **看题级回退，不只看总分**：平均分多 1 分，可能是修好 2 题又改坏 1 题；改坏的题会直接让门禁变红。",
               "- **p 值 < 0.05 才算方向可信**：不一致对很少时，McNemar 会给出「不显著」，避免把随机抖动当进步。",

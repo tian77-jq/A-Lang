@@ -1,0 +1,31 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "pydantic/pydantic-ai",
+  "source": "https://github.com/pydantic/pydantic-ai",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite_file": "../../data/lineage_pydantic_ai_suite_v2_hard.json",
+  "versions": [
+    {
+      "label": "v2.4.0",
+      "date": "2026-07-03",
+      "commit": "4104cccc061b",
+      "attempts_file": "attempts_v2.4.0.json",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.4.0 独立 venv，qwen-plus temperature=0"
+    },
+    {
+      "label": "v2.51.0",
+      "date": "2026-09-25",
+      "commit": "39328d5b0d4c",
+      "attempts_file": "attempts_v2.51.0.json",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.51.0 独立 venv，qwen-plus temperature=0"
+    },
+    {
+      "label": "v2.83.0",
+      "date": "2026-12-19",
+      "commit": "673c8b24bda0",
+      "attempts_file": "attempts_v2.83.0.json",
+      "notes": "难度 v2 套件（去工具名、条件分支、负向纪律、多件组合）；pydantic-ai==2.83.0 独立 venv，qwen-plus temperature=0"
+    }
+  ]
+}

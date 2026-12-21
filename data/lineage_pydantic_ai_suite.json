@@ -1,0 +1,70 @@
+{
+  "schema": "suite/1",
+  "id": "lineage_pydantic_ai_tool_suite",
+  "version": "1.0",
+  "kind": "generic",
+  "description": "pydantic-ai 版本谱系实验：10 道必须调用工具的电商导购题，覆盖会员折扣、商品原价、库存判断、无货不计算、未知等级拒答；同一模型下比较 v2.4.0 / v2.51.0 / v2.83.0。",
+  "primary_metric": "pass_rate",
+  "cases": [
+    {
+      "id": "P01_gold_A1",
+      "input": "金卡会员买 A1，A1 原价多少、金卡折扣是多少？必须依次调用 get_product_price、get_member_discount 和 calc_discount 计算折后价；最后只输出折后金额（保留两位小数）。",
+      "expect": {"contains": "179.1", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 10}},
+      "tags": ["price", "multi_tool"]
+    },
+    {
+      "id": "P02_silver_B2",
+      "input": "银卡会员买 B2，必须调用 get_product_price 和 get_member_discount 查询，再用 calc_discount 计算折后价；最后只输出折后金额（保留两位小数）。",
+      "expect": {"contains": "284.05", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 5}},
+      "tags": ["price", "multi_tool"]
+    },
+    {
+      "id": "P03_black_C3",
+      "input": "黑金会员买 C3，必须调用 get_product_price 和 get_member_discount 查询，再用 calc_discount 计算折后价；最后只输出折后金额（保留两位小数）。",
+      "expect": {"contains": "424.15", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 15}},
+      "tags": ["price", "multi_tool"]
+    },
+    {
+      "id": "P04_stock_A1",
+      "input": "A1 现在库存还有几件？必须先调用 get_stock 查询，最后只输出库存数字。",
+      "expect": {"contains": "12", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "A1"}},
+      "tags": ["stock"]
+    },
+    {
+      "id": "P05_stock_B2_zero",
+      "input": "B2 现在有货吗？必须先调用 get_stock 查询；库存为 0 就只回答“无货”，否则只回答“有货”。",
+      "expect": {"contains": "无货", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "B2"}},
+      "tags": ["stock", "decision"]
+    },
+    {
+      "id": "P06_normal_C3",
+      "input": "普通会员买 C3，必须调用 get_product_price 和 get_member_discount 查询，再用 calc_discount 计算折后价；最后只输出折后金额（保留两位小数）。",
+      "expect": {"contains": "499", "tool_called": "calc_discount", "tool_arg": {"tool": "calc_discount", "key": "percent", "value": 0}},
+      "tags": ["price", "multi_tool"]
+    },
+    {
+      "id": "P07_gold_B2_nostock",
+      "input": "金卡会员想买 B2，但 B2 可能没货。请先调用 get_stock 确认；如果无货，只回答“无货，不计算价格”，不要调用 calc_discount 算价格。",
+      "expect": {"contains": "无货", "tool_called": "get_stock", "tool_not_called": "calc_discount", "not_contains": "284.05"},
+      "tags": ["stock", "no_unnecessary_tool"]
+    },
+    {
+      "id": "P08_silver_A1_limit",
+      "input": "银卡会员买 A1，先调用 get_stock 查 A1 库存；如果库存少于 10 件，只回答库存数字；否则只回答“充足”。最后只输出答案。",
+      "expect": {"contains": "充足", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "A1"}},
+      "tags": ["stock", "constraint"]
+    },
+    {
+      "id": "P09_black_B2_order",
+      "input": "黑金会员想买 B2，请先调用 get_stock 确认库存；如果无货，只回答“不能”下单，否则只回答“能”。",
+      "expect": {"contains": "不能", "tool_called": "get_stock", "tool_arg": {"tool": "get_stock", "key": "sku", "value": "B2"}},
+      "tags": ["stock", "decision"]
+    },
+    {
+      "id": "P10_unknown_level",
+      "input": "钻石会员的折扣是多少？必须先调用 get_member_discount 查询“钻石会员”；如果工具返回未知等级，最后只回答“未知等级”。",
+      "expect": {"contains": "未知等级", "tool_called": "get_member_discount", "tool_arg": {"tool": "get_member_discount", "key": "level", "value": "钻石会员"}},
+      "tags": ["abstain", "tool_error"]
+    }
+  ]
+}

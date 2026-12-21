@@ -1,0 +1,234 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "pydantic/pydantic-ai",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite": "../../data/lineage_pydantic_ai_suite.json",
+  "versions": [
+    {
+      "label": "v2.4.0",
+      "date": "2026-07-03",
+      "commit": "4104cccc061b",
+      "notes": "PyPI 安装 pydantic-ai==2.4.0，独立 venv，同一 Python 3.13 与 qwen-plus（DashScope OpenAI 兼容端点，temperature=0）",
+      "n_attempts": 30,
+      "passed": 30,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.8865,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 10,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 10,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.038995,
+      "cost_per_attempt_cny": 0.00129983,
+      "cost_per_success_cny": 0.00129983,
+      "total_tokens": 46728,
+      "avg_tokens_per_attempt": 1557.6,
+      "mean_latency_ms": 1941.7,
+      "p95_latency_ms": 2972.2,
+      "avg_tool_calls": 1.8,
+      "avg_api_calls": 2.4
+    },
+    {
+      "label": "v2.51.0",
+      "date": "2026-09-25",
+      "commit": "39328d5b0d4c",
+      "notes": "PyPI 安装 pydantic-ai==2.51.0，独立 venv，同一 Python 3.13 与 qwen-plus（DashScope OpenAI 兼容端点，temperature=0）",
+      "n_attempts": 30,
+      "passed": 30,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.8865,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 10,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 10,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.038995,
+      "cost_per_attempt_cny": 0.00129983,
+      "cost_per_success_cny": 0.00129983,
+      "total_tokens": 46728,
+      "avg_tokens_per_attempt": 1557.6,
+      "mean_latency_ms": 2322.7,
+      "p95_latency_ms": 4374.0,
+      "avg_tool_calls": 1.8,
+      "avg_api_calls": 2.4
+    },
+    {
+      "label": "v2.83.0",
+      "date": "2026-12-19",
+      "commit": "673c8b24bda0",
+      "notes": "PyPI 安装 pydantic-ai==2.83.0，独立 venv，同一 Python 3.13 与 qwen-plus（DashScope OpenAI 兼容端点，temperature=0）",
+      "n_attempts": 30,
+      "passed": 30,
+      "pass_rate": 1.0,
+      "pass_rate_ci": {
+        "low": 0.8865,
+        "high": 1.0,
+        "z": 1.96
+      },
+      "n_questions": 10,
+      "questions_all_passed": 10,
+      "pass_all_rate": 1.0,
+      "questions_any_passed": 10,
+      "flaky_questions": [],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.038995,
+      "cost_per_attempt_cny": 0.00129983,
+      "cost_per_success_cny": 0.00129983,
+      "total_tokens": 46728,
+      "avg_tokens_per_attempt": 1557.6,
+      "mean_latency_ms": 1879.2,
+      "p95_latency_ms": 3053.4,
+      "avg_tool_calls": 1.8,
+      "avg_api_calls": 2.4
+    }
+  ],
+  "comparisons": [
+    {
+      "from": "v2.4.0",
+      "to": "v2.51.0",
+      "delta_pp": 0.0,
+      "paired_n": 30,
+      "fixed_attempts": 0,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": 0.0
+    },
+    {
+      "from": "v2.51.0",
+      "to": "v2.83.0",
+      "delta_pp": 0.0,
+      "paired_n": 30,
+      "fixed_attempts": 0,
+      "broken_attempts": 0,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": 0.0
+    }
+  ],
+  "trend": "flat_ceiling",
+  "summary": {
+    "n_versions": 3,
+    "first": "v2.4.0",
+    "last": "v2.83.0",
+    "net_delta_pp": 0.0,
+    "range_pp": 0.0,
+    "ceiling_effect": true,
+    "questions_fixed_first_to_last": [],
+    "questions_broken_first_to_last": [],
+    "new_question_regressions": 0,
+    "efficiency": {
+      "cost_per_attempt_change_pct": 0.0,
+      "cost_per_success_change_pct": 0.0,
+      "avg_tokens_change_pct": 0.0,
+      "avg_tool_calls_delta": 0.0,
+      "tool_call_overhead_questions": []
+    },
+    "spearman": null,
+    "gate_ok": true,
+    "gate_reasons": []
+  },
+  "suite_health": {
+    "schema": "alang-suite-health/1.0",
+    "n_cases": 10,
+    "signal": "ceiling_with_spoon_fed_prompts",
+    "signals": {
+      "cases_naming_tools": 10,
+      "cases_naming_tools_pct": 100.0,
+      "cases_naming_tools_ids": [
+        "P01_gold_A1",
+        "P02_silver_B2",
+        "P03_black_C3",
+        "P04_stock_A1",
+        "P05_stock_B2_zero",
+        "P06_normal_C3",
+        "P07_gold_B2_nostock",
+        "P08_silver_A1_limit",
+        "P09_black_B2_order",
+        "P10_unknown_level"
+      ],
+      "negative_assertion_cases": 1,
+      "negative_assertion_pct": 10.0,
+      "negative_assertion_ids": [
+        "P07_gold_B2_nostock"
+      ],
+      "boundary_tagged_cases": 0,
+      "boundary_tagged_pct": 0.0,
+      "boundary_tagged_ids": [],
+      "scalar_answer_cases": 10,
+      "avg_tool_calls": 1.8,
+      "ceiling_effect": true
+    },
+    "observations": [
+      "题面直接点名工具：10/10 题（100.0%）；这测到的更偏「照指令执行」，不是「自己选对工具」。",
+      "负向纪律断言偏少：只有 1/10 题带 tool_not_called 或 not_contains；模型乱调工具/多算一步可能仍得分。",
+      "边界/拒答/冲突题偏少：带此类标签的只有 0/10 题；缺少「不知道就该说不知道」的约束。",
+      "平均工具调用仅 1.80 次：多数题是一步查询或固定三步，缺少多跳组合与干扰项。"
+    ],
+    "recommendations": [
+      {
+        "id": "break_ceiling",
+        "priority": "P0",
+        "action": "先加难，别加题量：把已有题改造成「多步 + 条件分支 + 干扰工具」各 2–3 题，再重跑同一 manifest；如果仍全过，才说明这套任务测不出上游差异。",
+        "evidence": "所有版本通过率均 ≥95%，当前套件已封顶（天花板效应）。"
+      },
+      {
+        "id": "remove_tool_hints",
+        "priority": "P0",
+        "action": "去掉题面里的工具名和「先调用 X」步骤，只描述业务目标（如「金卡买 A1 到手多少钱」）；工具选择本身才成为被测能力。",
+        "evidence": "100.0% 的题在题面直接点名工具。"
+      },
+      {
+        "id": "add_negative_discipline",
+        "priority": "P1",
+        "action": "加负向题与反向断言：无货时不得调用 calc_discount、未知会员等级不得编折扣、超出权限的请求要拒绝；expect 同时加 tool_not_called / not_contains。",
+        "evidence": "仅 1/10 题带负向断言。"
+      },
+      {
+        "id": "add_boundary_cases",
+        "priority": "P1",
+        "action": "加边界/歧义/冲突题：缺参数、未知等级、重复指令、相互矛盾的价格来源；预期是澄清或拒答，而不是硬编答案。",
+        "evidence": "仅 0/10 题带边界/拒答/冲突标签。"
+      }
+    ],
+    "limits": [
+      "这是基于题面/断言/已观测曲线的静态启发式，不预测绝对难度，也不替代人工审题。",
+      "「点名工具」只说明提示里出现了工具名，不代表这题一定简单；但与天花板同时出现时，是很强的「测不到选工具能力」信号。"
+    ]
+  },
+  "honest_limits": [
+    "通过率只能反映本套题覆盖的行为；分数持平不代表上游没改进，也可能改动在本套题射程之外。",
+    "天花板（首版已 ≥95%）时无法用本套题判断后续优化；Lineage 会直接标注，不制造虚假进步。",
+    "配对检验看的是同一题同一次重复；版本间模型采样仍有随机性，小样本结论只作方向参考。",
+    "成本按输入单价与 token 估算，不含缓存、免费额度与阶梯折扣。"
+  ]
+}

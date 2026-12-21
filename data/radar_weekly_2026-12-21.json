@@ -1,0 +1,167 @@
+{
+  "schema": "alang-radar-weekly/1.0",
+  "week_start": "2026-12-21",
+  "theme": "开源智能体版本进化周：从 release notes 到可复现的 reward 曲线",
+  "note": "每天的选题都按同一口径设计：同一套题、同一模型、早/中/晚三个版本、每题多次重复；Radar 只负责选靶，结论必须等 Lineage 真跑完。",
+  "items": [
+    {
+      "repo": "pydantic/pydantic-ai",
+      "day_index": 1,
+      "theme": "类型安全",
+      "series": 2,
+      "versions": ["v2.4.0", "v2.51.0", "v2.83.0"],
+      "hook": "88 个 v2 版本、5 个多月：类型系统越写越厚，Agent 真的更稳了吗？",
+      "why": "pydantic-ai 把「结构化输出 + 类型校验」做成核心卖点，最容易被默认当成「不会错」。但类型安全只保证格式，不保证答案对、工具调对、成本低。用 Lineage 把 v2.4.0、v2.51.0、v2.83.0 放在同一套工具题上，才能看出中间 83 个版本到底修好了什么、又悄悄增加了什么。",
+      "experiment": {
+        "suite": "同一套 12 道必须调工具的结构化输出题（查会员折扣、算价、查库存），断言同时卡答案、工具参数与引用",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["通过率与 Wilson 区间", "Pydantic 校验重试次数", "工具打转（同参重复调用）", "单次成功成本"]
+      },
+      "boundary": "只代表这套题与 qwen-plus 下的表现；跨大版本若 API 变更，适配器成本单独记账，不混进模型成本。"
+    },
+    {
+      "repo": "google/adk-python",
+      "day_index": 2,
+      "theme": "官方框架",
+      "series": 2,
+      "versions": ["v2.0.0", "v2.8.0", "v2.17.1"],
+      "hook": "Google ADK 的 v2 从 0 到 17：28 个版本之后，官方框架更稳了，还是只是更能干了？",
+      "why": "ADK 自带 evaluation、tracing、部署与多智能体编排，release notes 里全是新能力；但新能力不等于旧任务更稳。v2.0.0 是 breaking 大版本起点，v2.8.0 和 v2.17.1 相隔数月，正好检验「加功能」与「修稳定性」是否同向。",
+      "experiment": {
+        "suite": "同一套 12 道工具调用与拒答题，外加 2 道无证据题看是否过度自信",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["通过率", "错误率", "平均工具调用数", "单次成功成本"]
+      },
+      "boundary": "ADK 同时维护 v1 与 v2；本实验固定 v2 系列，不能拿 v1.40 的修复来替 v2 辩护，也不能把 v2 结果外推到 v1。"
+    },
+    {
+      "repo": "crewAIInc/crewAI",
+      "day_index": 3,
+      "theme": "多智能体协作",
+      "series": 1,
+      "versions": ["1.14.1", "1.15.16", "1.15.54"],
+      "hook": "CrewAI 从 1.14 到 1.15.54：62 个版本，角色协作更顺了，还是 token 账单更厚了？",
+      "why": "多智能体框架最容易出现「看起来分工更专业，实际多转两轮、多烧一倍 token」。CrewAI 的 release notes 高频出现执行上下文、审批、RAG、async 等改动，适合用 Lineage 检查通过率之外的成本与延迟是否同向上升。",
+      "experiment": {
+        "suite": "同一套 10 道需要两角色协作的任务（检索 + 核算 + 汇总），固定角色与工具集",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["端到端通过率", "总 token 与单次成功成本", "P95 延迟", "是否出现角色互相复述"]
+      },
+      "boundary": "多智能体任务的随机性高于单 Agent；每版至少 3 次重复，且必须报告抖动题，不拿单次最快结果代表版本。"
+    },
+    {
+      "repo": "deepset-ai/haystack",
+      "day_index": 4,
+      "theme": "RAG 编排",
+      "series": 3,
+      "versions": ["v3.0.0", "v3.3.0", "v3.6.0"],
+      "hook": "Haystack 从 3.0 到 3.6：9 个版本，大版本升级之后答案真的更可信了吗？",
+      "why": "Haystack 3.0 是面向生产 Agent 的大版本，后面 3.3/3.6 陆续加了压缩上下文、工具路由与备份回答。RAG 框架最值得测的不是「有没有返回」，而是引用是否真的支撑答案、找不到证据时会不会硬答。",
+      "experiment": {
+        "suite": "同一套 12 道有据/无据混合题：8 道有原文可查，4 道知识库无覆盖，必须拒答",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["引用支撑率", "无证据题硬答率", "上下文 token", "单次成功成本"]
+      },
+      "boundary": "本地小知识库上的结果不代表 Haystack 在大型生产语料上的表现；检索器与 embedding 版本必须锁定，不能随框架一起漂移。"
+    },
+    {
+      "repo": "openai/openai-agents-python",
+      "day_index": 5,
+      "theme": "Agents SDK",
+      "series": 0,
+      "versions": ["v0.6.0", "v0.17.5", "v0.28.0"],
+      "hook": "OpenAI Agents SDK 从 0.6 到 0.28：SDK 帮你省掉的循环，有没有变成隐藏账单？",
+      "why": "官方 SDK 把 handoff、guardrail、session、tracing 都封装起来，代码更短了，但真实成本可能藏在自动重试、handoff 历史压缩与工具回放里。v0.6.0 本身就有 handoff 破坏性变更，一路到 v0.28.0，适合检验「封装度提高」是否伴随成本上升。",
+      "experiment": {
+        "suite": "同一套 12 道工具调用 + 2 道 handoff 路由题，固定工具清单与最大轮数",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["通过率", "handoff 路由正确率", "工具调用次数", "总 token 与单次成功成本"]
+      },
+      "boundary": "只测同一 DashScope 兼容端点上的 SDK 行为，不代表 OpenAI 官方托管模型；每个版本固定同一模型与温度。"
+    },
+    {
+      "repo": "agno-agi/agno",
+      "day_index": 6,
+      "theme": "框架大版本迁移",
+      "series": 3,
+      "versions": ["v3.0.0", "v3.1.8", "v3.3.5"],
+      "hook": "Agno 3.0 要求数据库迁移，33 个版本之后：升级换来的是更稳，还是更复杂？",
+      "why": "Agno v3.0.0 明确标注 breaking change、要求迁移数据库；随后 v3.1/v3.3 快速加入 checkpoint、决策模型与团队协作。它代表一类典型风险：大版本升级成本已经付了，业务效果是否真的对得起迁移成本？",
+      "experiment": {
+        "suite": "同一套 10 道单 Agent 工具题（不启用云服务和外部数据库），隔离框架升级本身的影响",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["通过率", "异常率", "单次成功成本", "P95 延迟"]
+      },
+      "boundary": "不启用 Agno 云服务、数据库迁移与新决策模型，只测本地核心 Agent 路径；因此不能评价 v3 的大型企业特性。"
+    },
+    {
+      "repo": "harbor-framework/harbor",
+      "day_index": 7,
+      "theme": "评测框架自身",
+      "series": 0,
+      "versions": ["v0.3.0", "v0.21.0", "v0.30.0"],
+      "hook": "评测框架自己从 0.3 到 0.30：旧分数还能和今天的分数横着比吗？",
+      "why": "这是最容易被忽略的一层：评测框架升级后，同一道题的分数也可能因为 schema、超时、沙箱或计分方式变化而漂移。Harbor 是面向 Agent 评测与改进的框架，35 个版本跨度 9 个月，正好做一次「评测器自己的版本谱系审计」。",
+      "experiment": {
+        "suite": "同一道固定任务在三个版本上各跑 3 次，锁定同一模型与同一容器镜像，先只比分数与失败分类",
+        "model": "固定同一模型与温度（按运行环境可用端点）",
+        "repeats": 3,
+        "watch": ["同一任务得分是否一致", "失败分类是否变化", "超时/沙箱行为", "配置 schema 兼容性"]
+      },
+      "boundary": "先把「框架版本」与「模型版本」分开；若旧版无法安装或任务 schema 不兼容，要如实写成迁移成本，而不是直接判质量退步。"
+    },
+    {
+      "repo": "browser-use/browser-use",
+      "slot": "backup",
+      "theme": "浏览器 Agent",
+      "series": "all",
+      "versions": ["0.5.2", "0.12.4", "1.0.12"],
+      "hook": "浏览器 Agent 从 0.5 跨到 1.0：步数更少，账单更厚？",
+      "why": "浏览器 Agent 的版本差异直接体现在动作步数、截图开销与失败重试；0.5.2 到 1.0.12 跨了 77 个正式版本，是天然的长程谱系样本。适合做周末挑战题或下周一加更。",
+      "experiment": {
+        "suite": "本地静态网页 6 个固定操作任务（填写、筛选、翻页、校验），不访问外部网站",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["任务完成率", "平均动作步数", "截图/token 成本", "超时与重试"]
+      },
+      "boundary": "只用本地网站，不测反爬、登录和云浏览器；结果不代表 Browser Use 云服务能力。"
+    },
+    {
+      "repo": "oumi-ai/oumi",
+      "slot": "backup",
+      "theme": "训练与评测一体化",
+      "series": 0,
+      "versions": ["v0.1.3", "v0.6.0", "v0.10.1"],
+      "hook": "从 0.1 到 0.10：训练框架越做越全，评测口径有没有跟上？",
+      "why": "Oumi 覆盖 SFT/RL、评测与部署，版本跨度接近两年；适合聊「评测如何反哺训练 reward」以及工具调用模型的多版本对比。",
+      "experiment": {
+        "suite": "同一套工具调用评测题，先固定模型与推理参数，只测不同版本 Oumi 的评测/运行链路",
+        "model": "按环境可用端点固定同一模型",
+        "repeats": 3,
+        "watch": ["评测结果一致性", "配置兼容性", "失败分类", "运行耗时"]
+      },
+      "boundary": "不做重新训练；只把 Oumi 当评测与推理编排层，不把训练收益算到版本升级头上。"
+    },
+    {
+      "repo": "stanfordnlp/dspy",
+      "slot": "backup",
+      "theme": "程序化提示优化",
+      "series": 3,
+      "hook": "DSPy 从 2.x 到 3.x：自动优化提示词，真的能省下手工调参吗？",
+      "why": "DSPy 的版本演进集中在 optimizer、模块签名与运行时，适合讨论「自动优化出来的 prompt 是否稳定、是否可复现」；可与 A-Lang 的固定题集组合做版本谱系。",
+      "experiment": {
+        "suite": "同一套 10 道分类/抽取/工具题，固定 teacher 模型与编译预算，记录编译成本",
+        "model": "qwen-plus",
+        "repeats": 3,
+        "watch": ["编译前后通过率", "编译成本摊销", "跨版本输出稳定性", "格式失败率"]
+      },
+      "boundary": "编译型框架的成本要单列，不把一次性编译成本隐藏到单次调用里；不同 optimizer 结果不能混为一谈。"
+    }
+  ]
+}
