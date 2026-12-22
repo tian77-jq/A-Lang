@@ -25,6 +25,7 @@
 
 - **价格抓取**：`scripts/update_pricing.py` 新增 `claude.com/pricing` 卡片式解析（17 个 Claude 模型，含 Haiku 5.5 ≤100K/>100K 分档）；URL 回退改为「抓取成功后必须解析出模型才停下」；新增 `--allow-partial`，定时任务 `scripts/run_pricing_update.cmd` 在一个来源 403/改版时仍保留其他来源更新并写日志。`alang/pricing_catalog.json` 已在线更新 Anthropic 17 个模型（含 `claude-sonnet-5.6` 缓存命中价 0.71 元）。OpenAI 官方价页在当前出口网络 403，已用可访问的官方页面文本验证解析器（gpt-6.3-astra / 6.2-sol / 6.1-terra / 6-luna）；失败不覆盖原目录。
 - **真实 trace 接入**：新增 `scripts/verify_real_trace.py` 及两个 worker；真实运行 OpenAI Agents SDK 0.29.0（TracingProcessor 导出 7 span）与 LangGraph 1.3.5（callbacks 导出 9 span），`alang observe --trace-format auto` 均自动识别并生成 96.0 / A 报告，22 项检查全过。证据在 `reports/trace_verify_2026-12-22/`，边界见 `docs/VERIFICATION_2026-12-22.md`（Pydantic AI/OTel 仍为适配器单测；qwen-plus 未入价格目录故成本为 0）。
+- **离线门禁与发布契约**：新增 `tests/run_smoke_all.py`（自动设置 `PYTHONPATH`，支持 `--only` / `--fail-fast` / `--timeout`）一键跑完全部 53 个离线 smoke；新增 `tests/smoke_v53.py` 校验 `pyproject` / `alang.__version__` / `CITATION.cff` / README 版本徽章及 5 份协议规范副本一致；修复 `alang/horizon.py`、`alang/radar.py` 未使用导入与 `alang/agent.py` 静默 `pass`，`alang quality --strict` 达到 `error=0`。今日 53/53 smoke 通过（Python 3.13.16），并已开设公开 Roadmap issue #1 征集框架/trace 接入需求。
 
 ---
 

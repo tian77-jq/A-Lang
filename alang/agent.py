@@ -833,7 +833,8 @@ def api_agent(*, base_url: str, api_key: str, model: str,
                 if isinstance(parsed, dict):
                     raw = parsed
             except _json.JSONDecodeError:
-                pass
+                # 正文不是 JSON（普通文本回答）不是错误：raw 保持空字典。
+                raw = {}
         return Answer(text=msg, decision="ANSWER", latency_ms=latency_ms,
                       usage=usage, raw=raw)
 
