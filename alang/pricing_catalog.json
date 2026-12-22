@@ -1,0 +1,65 @@
+{
+  "schema": "alang-pricing-catalog/1.0",
+  "updated_at": "2026-12-22T15:30:00+08:00",
+  "fx_usd_cny": 7.1,
+  "sources": {
+    "openai": {
+      "url": "https://developers.openai.com/zh-Hans/api/docs/pricing?latest-pricing=flex",
+      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "note": "Standard tier text prices; CNY converted at fx_usd_cny"
+    },
+    "anthropic": {
+      "url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
+      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "note": "Standard base token prices; cache hit price only when official page lists it"
+    }
+  },
+  "models": {
+    "gpt-6.3-astra": {
+      "source": "openai",
+      "source_url": "https://developers.openai.com/zh-Hans/api/docs/pricing?latest-pricing=flex",
+      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 8.0,
+      "output_usd": 40.0,
+      "cached_input_usd": 0.4,
+      "input_cny": 56.8,
+      "output_cny": 284.0,
+      "cached_input_cny": 2.84,
+      "long_context": {
+        "threshold": 272000,
+        "input_usd": 16.0,
+        "output_usd": 60.0,
+        "cached_input_usd": 0.8,
+        "input_cny": 113.6,
+        "output_cny": 426.0,
+        "cached_input_cny": 5.68
+      }
+    },
+    "claude-opus-5.6": {
+      "source": "anthropic",
+      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
+      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 4.0,
+      "output_usd": 20.0,
+      "cached_input_usd": 0.2,
+      "input_cny": 28.4,
+      "output_cny": 142.0,
+      "cached_input_cny": 1.42
+    },
+    "claude-sonnet-5.6": {
+      "source": "anthropic",
+      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
+      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 2.0,
+      "output_usd": 10.0,
+      "input_cny": 14.2,
+      "output_cny": 71.0
+    }
+  }
+}

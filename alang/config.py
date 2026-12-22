@@ -9,7 +9,7 @@
     3. 项目级配置文件 .alangrc（当前目录向上找）
     4. 用户级配置文件 ~/.alang/config.json
     5. provider 快捷名 → 内置端点表（只补 base_url / model，不补 key）
-    6. 通用 key 环境变量（DEEPSEEK_API_KEY / OPENAI_API_KEY / MOONSHOT_API_KEY）
+    6. 通用 key 环境变量（DEEPSEEK_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / MOONSHOT_API_KEY）
     7. 内置默认端点（DeepSeek 官方 OpenAI 兼容端点）
 
 语言本体纯标准库；api_key 永不内置（任何真实端点都需要鉴权），
@@ -33,8 +33,12 @@ BUILTIN_ENDPOINTS: dict[str, dict[str, str]] = {
                  "model": "deepseek-v4-pro",
                  "key_env": "DEEPSEEK_API_KEY"},
     "openai": {"base_url": "https://api.openai.com/v1",
-               "model": "gpt-4o-mini",
+               "model": "gpt-6.3-astra",
                "key_env": "OPENAI_API_KEY"},
+    # Anthropic 提供 OpenAI 兼容层；A-Lang 的 api_agent 走 /chat/completions 即可接入。
+    "anthropic": {"base_url": "https://api.anthropic.com/v1",
+                  "model": "claude-opus-5.6",
+                  "key_env": "ANTHROPIC_API_KEY"},
     "moonshot": {"base_url": "https://api.moonshot.cn/v1",
                  "model": "moonshot-v1-8k",
                  "key_env": "MOONSHOT_API_KEY"},

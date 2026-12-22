@@ -75,7 +75,7 @@ alang-studio = "alang.launcher:main"
 packages = ["alang", "alang.verify"]
 
 [tool.setuptools.package-data]
-alang = ["py.typed", "suites/*/suite.json", "specs/*.md"]
+alang = ["py.typed", "pricing_catalog.json", "suites/*/suite.json", "specs/*.md"]
 
 
 

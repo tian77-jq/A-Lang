@@ -29,9 +29,15 @@ from typing import Any
 
 from .architect import ReviewItem
 
-_TOKEN_KEYS = ("total_tokens", "tokens", "token_usage")
-_PROMPT_KEYS = ("prompt_tokens", "input_tokens")
-_COMPLETION_KEYS = ("completion_tokens", "output_tokens")
+_TOKEN_KEYS = ("total_tokens", "tokens", "token_usage", "gen_ai.usage.total_tokens")
+_PROMPT_KEYS = ("prompt_tokens", "input_tokens", "gen_ai.usage.input_tokens",
+                "gen_ai.usage.prompt_tokens")
+_COMPLETION_KEYS = ("completion_tokens", "output_tokens", "gen_ai.usage.output_tokens",
+                    "gen_ai.usage.completion_tokens")
+_CACHED_KEYS = ("cached_input_tokens", "cached_tokens", "prompt_cache_hit_tokens",
+                "cache_read_input_tokens", "gen_ai.usage.cached_input_tokens",
+                "gen_ai.usage.cache_read.input_tokens",
+                "gen_ai.usage.cache_read_input_tokens")
 _COST_KEYS = ("cost_usd", "cost_cny", "cost", "price")
 _MODEL_KEYS = ("model", "model_name", "gen_ai.request.model")
 
@@ -164,7 +170,18 @@ def _normalize_span(raw: Any, index: int) -> dict[str, Any] | None:
             "attributes": attrs, "index": int(index)}
 
 
-def _parse_text(text: str) -> tuple[list[dict[str, Any]], int, list[str]]:
+def _foreign_adapt(data: Any, trace_format: str = "auto") -> Any:
+    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph）先适配再体检。"""
+    from .trace_adapters import adapt_trace, detect_format
+    if trace_format == "alang":
+        return data
+    fmt = detect_format(data) if trace_format == "auto" else trace_format
+    if fmt in ("alang", "auto"):
+        return data
+    return adapt_trace(data, fmt)
+
+
+def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, Any]], int, list[str]]:
     if not text.strip():
         return [], 0, ["trace 文件为空"]
     warnings: list[str] = []
@@ -172,10 +189,15 @@ def _parse_text(text: str) -> tuple[list[dict[str, Any]], int, list[str]]:
         data: Any = json.loads(text)
     except ValueError:
         data = None
-    if isinstance(data, dict) and isinstance(data.get("spans"), list):
-        data = data["spans"]
-    if isinstance(data, dict) and "name" in data:
-        data = [data]
+    if data is not None:
+        adapted = _foreign_adapt(data, trace_format)
+        if adapted is not data:
+            items = [x for x in adapted if isinstance(x, dict)]
+            return items, len(adapted) - len(items), warnings
+        if isinstance(data, dict) and isinstance(data.get("spans"), list):
+            data = data["spans"]
+        if isinstance(data, dict) and "name" in data:
+            data = [data]
     if isinstance(data, list):
         items = [x for x in data if isinstance(x, dict)]
         skipped = len(data) - len(items)
@@ -203,17 +225,34 @@ def _parse_text(text: str) -> tuple[list[dict[str, Any]], int, list[str]]:
                 warnings.append("第 %d 行不是 JSON 对象，已跳过" % lineno)
     if bad > 3:
         warnings.append("共跳过 %d 行无效数据" % bad)
+    if out:
+        adapted = _foreign_adapt(out, trace_format)
+        if adapted is not out:
+            items = [x for x in adapted if isinstance(x, dict)]
+            return items, bad + len(adapted) - len(items), warnings
     return out, bad, warnings
 
 
-def _load_source(source: Any) -> tuple[list[Any], int, list[str]]:
+def _load_source(source: Any, trace_format: str = "auto") -> tuple[list[Any], int, list[str]]:
     if source is None:
         return [], 0, ["没有提供 trace 数据"]
     if isinstance(source, (str, Path)):
         text = Path(source).read_text(encoding="utf-8", errors="replace")
-        return _parse_text(text)
+        return _parse_text(text, trace_format)
     if isinstance(source, (list, tuple)):
-        return list(source), 0, []
+        items = list(source)
+        if items:
+            adapted = _foreign_adapt(items, trace_format)
+            if adapted is not items:
+                return list(adapted), 0, []
+        return items, 0, []
+    if isinstance(source, dict):
+        adapted = _foreign_adapt(source, trace_format)
+        if adapted is not source:
+            return list(adapted), 0, []
+        if isinstance(source.get("spans"), list):
+            return list(source["spans"]), 0, []
+        return [source], 0, []
     raise TypeError("observe 的 source 需为文件路径、list[dict] 或 list[Span]；收到 %s"
                     % type(source).__name__)
 
@@ -430,20 +469,27 @@ def _usage_of(span: dict[str, Any]) -> dict[str, Any]:
     if total is None and (prompt is not None or completion is not None):
         total = (prompt or 0.0) + (completion or 0.0)
     cost = _pick(merged, _COST_KEYS)
+    cached = _pick(merged, _CACHED_KEYS)
+    if cached is None:
+        details = merged.get("prompt_tokens_details") or merged.get("input_tokens_details")
+        if isinstance(details, dict):
+            cached = _as_float(details.get("cached_tokens"))
     model = ""
     for k in _MODEL_KEYS:
         if merged.get(k):
             model = str(merged[k])
             break
-    has_usage = total is not None or cost is not None
+    has_usage = total is not None or cost is not None or cached is not None
     return {"tokens": total or 0.0, "prompt": prompt or 0.0, "completion": completion or 0.0,
-            "cost": cost or 0.0, "has_usage": has_usage, "model": model}
+            "cached": cached or 0.0, "cost": cost or 0.0, "has_usage": has_usage, "model": model}
 
 
 def _usage_block(spans: list[dict[str, Any]]) -> tuple[dict[str, Any], int]:
-    total_tok = total_prompt = total_completion = total_cost = 0.0
-    by_name: dict[str, dict[str, float]] = defaultdict(lambda: {"tokens": 0.0, "cost": 0.0, "calls": 0})
-    by_model: dict[str, dict[str, float]] = defaultdict(lambda: {"tokens": 0.0, "cost": 0.0, "calls": 0})
+    total_tok = total_prompt = total_completion = total_cached = total_cost = 0.0
+    by_name: dict[str, dict[str, float]] = defaultdict(
+        lambda: {"tokens": 0.0, "cache": 0.0, "cost": 0.0, "calls": 0})
+    by_model: dict[str, dict[str, float]] = defaultdict(
+        lambda: {"tokens": 0.0, "cache": 0.0, "cost": 0.0, "calls": 0})
     covered = 0
     for s in spans:
         u = _usage_of(s)
@@ -453,19 +499,26 @@ def _usage_block(spans: list[dict[str, Any]]) -> tuple[dict[str, Any], int]:
         total_tok += u["tokens"]
         total_prompt += u["prompt"]
         total_completion += u["completion"]
+        total_cached += u["cached"]
         total_cost += u["cost"]
         for bucket, key in ((by_name, s["name"]), (by_model, u["model"] or "unknown")):
             bucket[key]["tokens"] += u["tokens"]
+            bucket[key]["cache"] += u["cached"]
             bucket[key]["cost"] += u["cost"]
             bucket[key]["calls"] += 1
-    tok_rows = [{"name": k, "tokens": round(v["tokens"], 1), "cost": round(v["cost"], 6),
+    tok_rows = [{"name": k, "tokens": round(v["tokens"], 1),
+                 "cache": round(v["cache"], 1), "cost": round(v["cost"], 6),
                  "calls": int(v["calls"])} for k, v in by_name.items()]
     tok_rows.sort(key=lambda r: (-r["tokens"], -r["cost"], r["name"]))
-    model_rows = [{"model": k, "tokens": round(v["tokens"], 1), "cost": round(v["cost"], 6),
+    model_rows = [{"model": k, "tokens": round(v["tokens"], 1),
+                   "cache": round(v["cache"], 1), "cost": round(v["cost"], 6),
                    "calls": int(v["calls"])} for k, v in by_model.items()]
     model_rows.sort(key=lambda r: (-r["tokens"], r["model"]))
     data = {"total_tokens": round(total_tok, 1), "prompt_tokens": round(total_prompt, 1),
-            "completion_tokens": round(total_completion, 1), "total_cost": round(total_cost, 6),
+            "completion_tokens": round(total_completion, 1),
+            "cached_tokens": round(total_cached, 1),
+            "cache_hit_rate": round(_ratio(total_cached, total_prompt), 4) if total_prompt > 0 else None,
+            "total_cost": round(total_cost, 6),
             "has_cost": total_cost > 0, "has_tokens": total_tok > 0,
             "by_name": tok_rows, "by_model": model_rows,
             "coverage": round(_ratio(covered, len(spans)), 3)}
@@ -819,15 +872,21 @@ class ObserveReport:
             return lines + ["- 这批 span 里没有 token / cost 属性：只能看延迟与错误，看不出钱花在哪一步。",
                             "- 建议：模型调用 span 的 attributes 记 `prompt_tokens`、`completion_tokens`、"
                             "`cost_usd`、`model`。", ""]
-        lines.append("- 合计 %.0f tokens（输入 %.0f / 输出 %.0f），成本 %.4f；覆盖 %.0f%% 的 span。"
+        note = ""
+        if tk.get("cached_tokens", 0.0) > 0:
+            rate = tk.get("cache_hit_rate")
+            note = "；缓存命中 %.0f（输入缓存命中率 %s）" % (
+                tk["cached_tokens"], ("%.0f%%" % (rate * 100)) if rate is not None else "未知")
+        lines.append("- 合计 %.0f tokens（输入 %.0f / 输出 %.0f），成本 %.4f；覆盖 %.0f%% 的 span%s。"
                      % (tk.get("total_tokens", 0.0), tk.get("prompt_tokens", 0.0),
                         tk.get("completion_tokens", 0.0), tk.get("total_cost", 0.0),
-                        100 * tk.get("coverage", 0.0)))
+                        100 * tk.get("coverage", 0.0), note))
         if tk.get("by_model"):
-            lines += ["", "| 模型 | 调用次数 | tokens | 成本 |", "|---|---|---|---|"]
+            lines += ["", "| 模型 | 调用次数 | tokens | 缓存命中 | 成本 |", "|---|---|---|---|---|"]
             for r in tk["by_model"]:
-                lines.append("| %s | %d | %.0f | %.4f |"
-                             % (r["model"], r["calls"], r["tokens"], r["cost"]))
+                lines.append("| %s | %d | %.0f | %.0f | %.4f |"
+                             % (r["model"], r["calls"], r["tokens"],
+                                r.get("cache", 0.0), r["cost"]))
         if tk.get("by_name"):
             lines += ["", "| 环节 | 调用次数 | tokens | 成本 |", "|---|---|---|---|"]
             for r in tk["by_name"][:8]:
@@ -879,13 +938,16 @@ class ObserveReport:
 
 def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
             slo_error_rate: float = 0.0, top: int = 5,
-            loop_threshold: int = 4) -> ObserveReport:
+            loop_threshold: int = 4,
+            trace_format: str = "auto") -> ObserveReport:
     """对一份 trace 数据做可观测性体检，返回 ObserveReport。
 
     source: JSONL/JSON 文件路径，或 list[dict]（也接受 Span 对象，经 to_dict）。
+    也支持 OTLP JSON、OpenAI Agents SDK tracing export、LangGraph/LangSmith runs，
+    通过 trace_format="auto" 自动识别（或显式指定 otlp/openai-agents/langgraph）。
     slo_p95_ms / slo_error_rate 传 0 表示不设该项 SLO。
     """
-    raw_items, bad_lines, warnings = _load_source(source)
+    raw_items, bad_lines, warnings = _load_source(source, trace_format)
     spans: list[dict[str, Any]] = []
     skipped = 0
     for i, raw in enumerate(raw_items):

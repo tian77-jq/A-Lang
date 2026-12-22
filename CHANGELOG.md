@@ -21,6 +21,56 @@
 
 ---
 
+## Unreleased (main) — 2026-12-22 — 跨框架真实 Agent 横向实测
+
+**主题：同一模型、同一套 13 道工具题，横向实测三个 GitHub 开源 Agent 框架。**
+
+- 新增 `scripts/run_agent_crossframework.py`、共享工具层 `scripts/agent_cross_common.py` 与三个隔离 worker（OpenAI Agents SDK 0.29.0 / LangGraph 1.3.5 / Agno 3.3.5）；支持 `--skip-run` 复现汇总。
+- 实测：三框架各 13 题 × 3 次，共 117 次真实运行；通过率 OpenAI Agents SDK 94.9%、LangGraph 92.3%、Agno 89.7%，差异在本样本上不显著；失败集中在多跳工具链传参与工具无结果后的续查。
+- 产物：`reports/crossframework_agents_2026-12-22/`（`crossframework.md` / `crossframework.json` / 三份 `attempts_*.json` / `manifest.json`）；文章稿 `docs/platform_drafts/crossframework_agents_2026-12-22.md`。
+- 测试：`tests/smoke_v51.py`（19 项）。
+
+### 边界
+
+- 仅 13 道自建工具题、单模型 `qwen-plus`、单端点、每框架 3 次；仅覆盖单 Agent + 本地工具路径，不能外推为全面排名。
+
+## Unreleased (main) — 2026-12-22 — 长程可靠性 + 框架 trace 适配 + 定时价格抓取
+
+**主题：从「单轮跑分」升级到「长程可靠 + 真实框架轨迹 + 自动跟价」。** 新增 `alang horizon` 评估中断恢复/跨轮状态保持/恢复尝试/卡死率；`observe` 自动识别 OTLP、OpenAI Agents SDK、LangGraph/LangSmith 导出；新增官方价格目录与每日定时抓取脚本。
+
+### 新增
+
+- `alang.horizon` + `alang horizon --input ... [--gate]`：长程可靠性体检（schema `alang-horizon/1.0`）；指标含中断后恢复率、跨轮状态保持率、平均恢复尝试次数、卡死率与 0-100 综合分；缺失证据返回 `None` 并判 `insufficient_evidence`，不猜分。
+- `alang.trace_adapters` + `observe --trace-format auto|alang|otlp|openai-agents|langgraph`：
+  - OTLP JSON（`resourceSpans` / `gen_ai.*`）适配，含 `gen_ai.usage.*` → prompt/completion/cached tokens；
+  - OpenAI Agents SDK tracing export（`trace` / `trace.span` / `span_data`）；
+  - LangGraph / LangSmith runs（`run_type` / ISO 时间 / token 字段）。
+- `alang/pricing_catalog.json` + `alang.pricing_store`：目录快照在启动时叠加到 `PRICING` / `PRICING_CACHED_INPUT` / `LONG_CONTEXT_PRICING`，新模型无需改 Python 代码。
+- `scripts/update_pricing.py`：抓取 OpenAI / Anthropic 固定官方定价页并更新目录；支持 `--source`、`--input` 离线快照、`--dry-run`、`--json`、`--fx`，解析失败不覆盖旧目录。
+- `scripts/run_pricing_update.cmd` + `scripts/install_pricing_task.ps1`：Windows 每日计划任务（默认 09:00，任务名 `A-Lang Pricing Sync`，日志 `reports/pricing_update.log`）；已在本机注册。
+- 测试：`tests/smoke_v50.py`（39 项）；夹具 `tests/fixtures/pricing_openai.md`、`pricing_anthropic.md`。
+
+### 边界
+
+- `horizon` 评估的是**已采集的长程运行结果**（是否中断/恢复/状态检查/步数），不是自动控制真实浏览器或桌面 Agent；接真实 Agent 时由运行器把结果写成该 schema。
+- 价格抓取只认官方页面结构；页面改版或返回验证页时会报错并保留旧目录，不会写入错误价格。
+
+## Unreleased (main) — 2026-12-22 — 前沿模型成本口径：缓存命中 + 长上下文阶梯
+
+**主题：模型上了 1M 上下文和提示缓存，评测的成本账不能还按「全价 × 总输入」算。** 接入 GPT-6.3 Astra 与 Claude Opus 5.6，并让 `api_agent` / `observe` / `alang cost` 统一按缓存命中与阶梯价披露。
+
+### 新增
+
+- `alang cost`：估算单次调用成本；支持 `--cached`（输入中命中缓存的 token）、`--peak`、`--list-models`。
+- `PRICING_CACHED_INPUT` 与 `LONG_CONTEXT_PRICING`：GPT-6.3 Astra 标准 $8/$40（折算 56.8/284 元每百万 token）、缓存输入 $0.40（2.84 元）、>272K 输入切 $16/$60（113.6/426 元）；Claude Opus 5.6 $4/$20（28.4/142 元）、缓存读取 1.42 元；Claude Sonnet 5.6 $2/$10（14.2/71 元）。
+- `BUILTIN_ENDPOINTS`：`openai` 默认模型更新为 `gpt-6.3-astra`；新增 `anthropic`（OpenAI 兼容层 `https://api.anthropic.com/v1`，默认 `claude-opus-5.6`，key 环境变量 `ANTHROPIC_API_KEY`）。
+- `api_agent` 自动读取 `usage.prompt_tokens_details.cached_tokens`（以及 `input_tokens_details.cached_tokens`、`prompt_cache_hit_tokens`、`cache_read_input_tokens`），写入 `usage["cached_input_tokens"]` 参与成本计算。
+- `observe`：`tokens` 新增 `cached_tokens` / `cache_hit_rate`，按模型表新增「缓存命中」列，Markdown 结论明确披露缓存命中量与输入缓存命中率。
+
+### 测试
+
+- `tests/smoke_v49.py`（20 项）：前沿模型价表与汇率、缓存折扣、272K 边界跳档、显式 price 优先、非法 cached 拒绝、api_agent 读取缓存 usage、provider 端点解析、observe 缓存命中率与 Markdown、CLI `alang cost`。
+
 ## Unreleased (main) — 2026-12-21 — 套件区分度体检 + pydantic-ai 真实两轮实验
 
 **主题：测不出差别时，先查套件有没有区分度，再谈版本进步。** `alang lineage` 新增 `suite_health` 自动体检：题面是否直接点名工具、负向断言/边界标签是否够、平均工具调用是否过低，并给出 P0/P1 改法；只诊断不改套件。

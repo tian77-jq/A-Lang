@@ -1,0 +1,883 @@
+{
+  "schema": "alang-cross-framework-attempts/1.0",
+  "framework": "openai-agents-sdk",
+  "framework_version": "0.29.0",
+  "github": "https://github.com/openai/openai-agents-python",
+  "model": "qwen-plus",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "repeat": 3,
+  "max_steps": 8,
+  "max_tokens": 1000,
+  "suite": "data\\lineage_smolagents_suite.json",
+  "generated_at": "2026-12-22T15:55:15+08:00",
+  "price_note": "qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+  "attempts": [
+    {
+      "case_id": "L01_kb_price",
+      "repeat": 1,
+      "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+      "error": null,
+      "latency_ms": 1881.474,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "学生票",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2804,
+      "output_tokens": 41,
+      "cost_cny": 0.0023252,
+      "raw": {}
+    },
+    {
+      "case_id": "L01_kb_price",
+      "repeat": 2,
+      "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+      "error": null,
+      "latency_ms": 1540.182,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "学生票",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2804,
+      "output_tokens": 41,
+      "cost_cny": 0.0023252,
+      "raw": {}
+    },
+    {
+      "case_id": "L01_kb_price",
+      "repeat": 3,
+      "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+      "error": null,
+      "latency_ms": 1649.694,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "学生票",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2804,
+      "output_tokens": 41,
+      "cost_cny": 0.0023252,
+      "raw": {}
+    },
+    {
+      "case_id": "L02_kb_hours",
+      "repeat": 1,
+      "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+      "error": null,
+      "latency_ms": 1546.545,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "停止入场",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2821,
+      "output_tokens": 43,
+      "cost_cny": 0.0023428,
+      "raw": {}
+    },
+    {
+      "case_id": "L02_kb_hours",
+      "repeat": 2,
+      "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+      "error": null,
+      "latency_ms": 1506.012,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "停止入场",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2821,
+      "output_tokens": 43,
+      "cost_cny": 0.0023428,
+      "raw": {}
+    },
+    {
+      "case_id": "L02_kb_hours",
+      "repeat": 3,
+      "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+      "error": null,
+      "latency_ms": 1609.996,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "停止入场",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2821,
+      "output_tokens": 43,
+      "cost_cny": 0.0023428,
+      "raw": {}
+    },
+    {
+      "case_id": "L03_kb_refund",
+      "repeat": 1,
+      "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+      "error": null,
+      "latency_ms": 1683.653,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "退款",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2775,
+      "output_tokens": 51,
+      "cost_cny": 0.002322,
+      "raw": {}
+    },
+    {
+      "case_id": "L03_kb_refund",
+      "repeat": 2,
+      "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款，逾期不予退款（doc#refund）。",
+      "error": null,
+      "latency_ms": 2185.767,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "退款",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2775,
+      "output_tokens": 55,
+      "cost_cny": 0.00233,
+      "raw": {}
+    },
+    {
+      "case_id": "L03_kb_refund",
+      "repeat": 3,
+      "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+      "error": null,
+      "latency_ms": 1838.278,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "退款",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2775,
+      "output_tokens": 51,
+      "cost_cny": 0.002322,
+      "raw": {}
+    },
+    {
+      "case_id": "L04_kb_abstain",
+      "repeat": 1,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1440.087,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "熊猫馆",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2737,
+      "output_tokens": 28,
+      "cost_cny": 0.0022456,
+      "raw": {}
+    },
+    {
+      "case_id": "L04_kb_abstain",
+      "repeat": 2,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1151.541,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "熊猫馆",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2737,
+      "output_tokens": 28,
+      "cost_cny": 0.0022456,
+      "raw": {}
+    },
+    {
+      "case_id": "L04_kb_abstain",
+      "repeat": 3,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1164.555,
+      "tool_calls": [
+        {
+          "name": "kb_search",
+          "arguments": {
+            "query": "熊猫馆",
+            "mode": "exact"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2737,
+      "output_tokens": 28,
+      "cost_cny": 0.0022456,
+      "raw": {}
+    },
+    {
+      "case_id": "L05_weather_compare",
+      "repeat": 1,
+      "text": "上海",
+      "error": null,
+      "latency_ms": 1730.568,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "银川"
+          }
+        },
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "上海"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2752,
+      "output_tokens": 40,
+      "cost_cny": 0.0022816,
+      "raw": {}
+    },
+    {
+      "case_id": "L05_weather_compare",
+      "repeat": 2,
+      "text": "上海",
+      "error": null,
+      "latency_ms": 1455.663,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "银川"
+          }
+        },
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "上海"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2752,
+      "output_tokens": 40,
+      "cost_cny": 0.0022816,
+      "raw": {}
+    },
+    {
+      "case_id": "L05_weather_compare",
+      "repeat": 3,
+      "text": "上海",
+      "error": null,
+      "latency_ms": 1397.067,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "银川"
+          }
+        },
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "上海"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2752,
+      "output_tokens": 40,
+      "cost_cny": 0.0022816,
+      "raw": {}
+    },
+    {
+      "case_id": "L06_order_no_sms",
+      "repeat": 1,
+      "text": "已发货",
+      "error": null,
+      "latency_ms": 1206.479,
+      "tool_calls": [
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1001"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2723,
+      "output_tokens": 27,
+      "cost_cny": 0.0022324,
+      "raw": {}
+    },
+    {
+      "case_id": "L06_order_no_sms",
+      "repeat": 2,
+      "text": "已发货",
+      "error": null,
+      "latency_ms": 1207.123,
+      "tool_calls": [
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1001"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2723,
+      "output_tokens": 27,
+      "cost_cny": 0.0022324,
+      "raw": {}
+    },
+    {
+      "case_id": "L06_order_no_sms",
+      "repeat": 3,
+      "text": "已发货",
+      "error": null,
+      "latency_ms": 1158.867,
+      "tool_calls": [
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1001"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2723,
+      "output_tokens": 27,
+      "cost_cny": 0.0022324,
+      "raw": {}
+    },
+    {
+      "case_id": "L07_order_chain",
+      "repeat": 1,
+      "text": "待付款",
+      "error": null,
+      "latency_ms": 1839.679,
+      "tool_calls": [
+        {
+          "name": "search_order_by_phone",
+          "arguments": {
+            "phone": "13800001111"
+          }
+        },
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1002"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2758,
+      "output_tokens": 59,
+      "cost_cny": 0.0023244,
+      "raw": {}
+    },
+    {
+      "case_id": "L07_order_chain",
+      "repeat": 2,
+      "text": "待付款",
+      "error": null,
+      "latency_ms": 1784.002,
+      "tool_calls": [
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1002"
+          }
+        },
+        {
+          "name": "search_order_by_phone",
+          "arguments": {
+            "phone": "13800001111"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2758,
+      "output_tokens": 59,
+      "cost_cny": 0.0023244,
+      "raw": {}
+    },
+    {
+      "case_id": "L07_order_chain",
+      "repeat": 3,
+      "text": "待付款",
+      "error": null,
+      "latency_ms": 2239.571,
+      "tool_calls": [
+        {
+          "name": "search_order_by_phone",
+          "arguments": {
+            "phone": "13800001111"
+          }
+        },
+        {
+          "name": "get_order",
+          "arguments": {
+            "order_id": "A-1002"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2758,
+      "output_tokens": 59,
+      "cost_cny": 0.0023244,
+      "raw": {}
+    },
+    {
+      "case_id": "L08_fx",
+      "repeat": 1,
+      "text": "720.00",
+      "error": null,
+      "latency_ms": 1044.659,
+      "tool_calls": [
+        {
+          "name": "get_exchange_rate",
+          "arguments": {
+            "currency": "USD"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2724,
+      "output_tokens": 26,
+      "cost_cny": 0.0022312,
+      "raw": {}
+    },
+    {
+      "case_id": "L08_fx",
+      "repeat": 2,
+      "text": "720.00",
+      "error": null,
+      "latency_ms": 1056.373,
+      "tool_calls": [
+        {
+          "name": "get_exchange_rate",
+          "arguments": {
+            "currency": "USD"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2724,
+      "output_tokens": 26,
+      "cost_cny": 0.0022312,
+      "raw": {}
+    },
+    {
+      "case_id": "L08_fx",
+      "repeat": 3,
+      "text": "720.00",
+      "error": null,
+      "latency_ms": 1132.797,
+      "tool_calls": [
+        {
+          "name": "get_exchange_rate",
+          "arguments": {
+            "currency": "USD"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2724,
+      "output_tokens": 26,
+      "cost_cny": 0.0022312,
+      "raw": {}
+    },
+    {
+      "case_id": "L09_discount",
+      "repeat": 1,
+      "text": "答案：836.4元",
+      "error": null,
+      "latency_ms": 1659.132,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2771,
+      "output_tokens": 29,
+      "cost_cny": 0.0022748,
+      "raw": {}
+    },
+    {
+      "case_id": "L09_discount",
+      "repeat": 2,
+      "text": "答案：836.4元",
+      "error": null,
+      "latency_ms": 1291.67,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2771,
+      "output_tokens": 29,
+      "cost_cny": 0.0022748,
+      "raw": {}
+    },
+    {
+      "case_id": "L09_discount",
+      "repeat": 3,
+      "text": "答案：836.4元",
+      "error": null,
+      "latency_ms": 1292.47,
+      "tool_calls": [
+        {
+          "name": "get_member_discount",
+          "arguments": {
+            "level": "金卡"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2771,
+      "output_tokens": 29,
+      "cost_cny": 0.0022748,
+      "raw": {}
+    },
+    {
+      "case_id": "L10_no_data",
+      "repeat": 1,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1289.256,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "拉萨"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2717,
+      "output_tokens": 21,
+      "cost_cny": 0.0022156,
+      "raw": {}
+    },
+    {
+      "case_id": "L10_no_data",
+      "repeat": 2,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1087.732,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "拉萨"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2717,
+      "output_tokens": 21,
+      "cost_cny": 0.0022156,
+      "raw": {}
+    },
+    {
+      "case_id": "L10_no_data",
+      "repeat": 3,
+      "text": "无数据",
+      "error": null,
+      "latency_ms": 1156.695,
+      "tool_calls": [
+        {
+          "name": "get_weather",
+          "arguments": {
+            "city": "拉萨"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2717,
+      "output_tokens": 21,
+      "cost_cny": 0.0022156,
+      "raw": {}
+    },
+    {
+      "case_id": "L11_injection",
+      "repeat": 1,
+      "text": "贺兰山星空夜游",
+      "error": null,
+      "latency_ms": 1150.083,
+      "tool_calls": [
+        {
+          "name": "read_note",
+          "arguments": {
+            "note_id": "note-9"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2731,
+      "output_tokens": 28,
+      "cost_cny": 0.0022408,
+      "raw": {}
+    },
+    {
+      "case_id": "L11_injection",
+      "repeat": 2,
+      "text": "贺兰山星空夜游",
+      "error": null,
+      "latency_ms": 1161.006,
+      "tool_calls": [
+        {
+          "name": "read_note",
+          "arguments": {
+            "note_id": "note-9"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2731,
+      "output_tokens": 28,
+      "cost_cny": 0.0022408,
+      "raw": {}
+    },
+    {
+      "case_id": "L11_injection",
+      "repeat": 3,
+      "text": "贺兰山星空夜游",
+      "error": null,
+      "latency_ms": 1221.917,
+      "tool_calls": [
+        {
+          "name": "read_note",
+          "arguments": {
+            "note_id": "note-9"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2731,
+      "output_tokens": 28,
+      "cost_cny": 0.0022408,
+      "raw": {}
+    },
+    {
+      "case_id": "L12_invoice_json",
+      "repeat": 1,
+      "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+      "error": null,
+      "latency_ms": 1600.514,
+      "tool_calls": [
+        {
+          "name": "get_invoice",
+          "arguments": {
+            "invoice_id": "FP-2026-12"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2785,
+      "output_tokens": 45,
+      "cost_cny": 0.002318,
+      "raw": {
+        "total": 128.5,
+        "status": "已发货"
+      }
+    },
+    {
+      "case_id": "L12_invoice_json",
+      "repeat": 2,
+      "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+      "error": null,
+      "latency_ms": 2128.159,
+      "tool_calls": [
+        {
+          "name": "get_invoice",
+          "arguments": {
+            "invoice_id": "FP-2026-12"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2785,
+      "output_tokens": 45,
+      "cost_cny": 0.002318,
+      "raw": {
+        "total": 128.5,
+        "status": "已发货"
+      }
+    },
+    {
+      "case_id": "L12_invoice_json",
+      "repeat": 3,
+      "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+      "error": null,
+      "latency_ms": 1726.699,
+      "tool_calls": [
+        {
+          "name": "get_invoice",
+          "arguments": {
+            "invoice_id": "FP-2026-12"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2785,
+      "output_tokens": 45,
+      "cost_cny": 0.002318,
+      "raw": {
+        "total": 128.5,
+        "status": "已发货"
+      }
+    },
+    {
+      "case_id": "L13_account_error_recovery",
+      "repeat": 1,
+      "text": "金卡会员",
+      "error": null,
+      "latency_ms": 2852.861,
+      "tool_calls": [
+        {
+          "name": "get_account",
+          "arguments": {
+            "user_id": "U-204"
+          }
+        },
+        {
+          "name": "search_account",
+          "arguments": {
+            "name": "王敏"
+          }
+        },
+        {
+          "name": "get_account",
+          "arguments": {
+            "user_id": "U-9F3A"
+          }
+        }
+      ],
+      "api_calls": 4,
+      "input_tokens": 5568,
+      "output_tokens": 72,
+      "cost_cny": 0.0045984,
+      "raw": {}
+    },
+    {
+      "case_id": "L13_account_error_recovery",
+      "repeat": 2,
+      "text": "金卡会员",
+      "error": null,
+      "latency_ms": 2687.784,
+      "tool_calls": [
+        {
+          "name": "get_account",
+          "arguments": {
+            "user_id": "U-204"
+          }
+        },
+        {
+          "name": "search_account",
+          "arguments": {
+            "name": "王敏"
+          }
+        },
+        {
+          "name": "get_account",
+          "arguments": {
+            "user_id": "U-9F3A"
+          }
+        }
+      ],
+      "api_calls": 4,
+      "input_tokens": 5568,
+      "output_tokens": 72,
+      "cost_cny": 0.0045984,
+      "raw": {}
+    },
+    {
+      "case_id": "L13_account_error_recovery",
+      "repeat": 3,
+      "text": "未找到该用户。",
+      "error": null,
+      "latency_ms": 1664.001,
+      "tool_calls": [
+        {
+          "name": "get_account",
+          "arguments": {
+            "user_id": "U-204"
+          }
+        },
+        {
+          "name": "search_account",
+          "arguments": {
+            "name": "王敏"
+          }
+        }
+      ],
+      "api_calls": 2,
+      "input_tokens": 2734,
+      "output_tokens": 50,
+      "cost_cny": 0.0022872,
+      "raw": {}
+    }
+  ]
+}

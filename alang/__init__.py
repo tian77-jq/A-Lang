@@ -28,6 +28,9 @@ from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
 from .checkpoint import Checkpoint, checkpointed_press
 from .compare import CompareReport, compare
 from .fit import FitReport, FitRequirement, FitRow, fit_demo, fit_models
+from .horizon import (HorizonReport, HorizonRequirement, evaluate_horizon,
+                      horizon_demo)
+from .trace_adapters import (TRACE_FORMATS, adapt_trace, detect_format)
 from .cascade import CascadeReport, cascade_demo, compile_cascades
 from .pulse import (PulseDimension, PulseReport, demo_manifest, pulse,
                     pulse_demo)
@@ -98,6 +101,10 @@ __all__ = [
     "compare", "CompareReport",
     # 够用线（Model Fit）：中上等模型的过线、成功成本与 pass^k
     "fit_models", "fit_demo", "FitRequirement", "FitRow", "FitReport",
+    # 长程可靠性：中断恢复、跨轮状态保持、恢复尝试次数、卡死率
+    "evaluate_horizon", "horizon_demo", "HorizonRequirement", "HorizonReport",
+    # trace 适配：OTLP / OpenAI Agents SDK / LangGraph → observe
+    "adapt_trace", "detect_format", "TRACE_FORMATS",
     "compile_cascades", "cascade_demo", "CascadeReport",
     # 全链路体检（Pulse）：可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全
     "pulse", "pulse_demo", "PulseReport", "PulseDimension", "demo_manifest",

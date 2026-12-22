@@ -1,0 +1,32 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "cross-framework-agents-2026-12-22",
+  "source": "GitHub: openai/openai-agents-python, langchain-ai/langgraph, agno-agi/agno",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite_file": "D:/A-Lang/data/lineage_smolagents_suite.json",
+  "generated_at": "2026-12-22T15:56:55+08:00",
+  "versions": [
+    {
+      "label": "OpenAI Agents SDK 0.29.0",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/openai/openai-agents-python；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "attempts_file": "attempts_openai_agents.json"
+    },
+    {
+      "label": "LangGraph 1.3.5",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/langchain-ai/langgraph；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "attempts_file": "attempts_langgraph.json"
+    },
+    {
+      "label": "Agno 3.3.5",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/agno-agi/agno；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "attempts_file": "attempts_agno.json"
+    }
+  ]
+}

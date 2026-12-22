@@ -1,0 +1,73 @@
+# 长程 Agent 评估与框架 Trace 适配（2026-12-22）
+
+## 1. 长程可靠性：`alang horizon`
+
+`fit` 解决的是「同一题重复跑，谁更稳更省」；`horizon` 补的是长程 Agent 的另一半：
+任务被打断后能不能从检查点恢复、跨轮状态有没有丢、恢复要试几次、有没有卡在步数预算里。
+
+输入是一份运行结果 JSON（字段都可缺省，缺证据不猜分）：
+
+```json
+{
+  "cases": [
+    {
+      "id": "L1",
+      "passed": true,
+      "interrupted": true,
+      "recovered": true,
+      "recovery_attempts": 2,
+      "steps": 14,
+      "step_budget_exceeded": false,
+      "state_checks": [
+        {"name": "用户预算", "passed": true},
+        {"name": "已选商品", "passed": true}
+      ]
+    }
+  ]
+}
+```
+
+运行：
+
+```powershell
+alang horizon --input horizon.json --md horizon.md --json horizon.json --gate
+alang horizon --demo
+```
+
+指标：
+
+- 任务完成率（pass rate）
+- 中断后恢复率（interrupted / recovered）
+- 跨轮状态保持率（state_checks passed / total）
+- 平均恢复尝试次数 / 最大恢复尝试次数
+- 卡死率（step_budget_exceeded / stalled）
+
+综合分 = 完成率 40% + 中断恢复 30% + 状态保持 20% + 非卡死 10%；缺失维度的权重会剔除，
+不会把「没记录」当成满分。`--gate` 未过门禁返回退出码 1，可直接接入 CI。
+
+## 2. 统一 Trace 导入：`alang observe --trace-format auto`
+
+`observe` 现在可直接读三类主流导出，不用手工改写成 A-Lang JSONL：
+
+| 格式 | 识别特征 | 适配内容 |
+|---|---|---|
+| `otlp` | `resourceSpans` / `scopeSpans` / `gen_ai.*` | OTLP AnyValue、父子 span、状态码、token、缓存命中、模型 |
+| `openai-agents` | `object: trace` / `trace.span` / `span_data` | trace/span 层级、`started_at`/`ended_at`、usage、error |
+| `langgraph` | `run_type` / `parent_run_id` / `start_time` | LangSmith runs（chain/llm/tool）、模型、token、error |
+
+示例：
+
+```powershell
+alang observe --trace otel_export.json --trace-format auto
+alang observe --trace openai_agents_export.json
+alang observe --trace langsmith_runs.json
+```
+
+适配后统一进入原有体检：慢在哪、错在哪、根因候选、重复调用、Token/成本去向、
+缓存命中率与可观测性成熟度评分。
+
+## 3. 边界
+
+- `horizon` 评估的是运行器采集好的长程结果，不会代替真实 Agent 执行中断/恢复；
+  真实接入时由运行器把检查点、恢复结果和状态校验写成上述 schema。
+- `trace_adapters` 是纯标准库适配层，不依赖 OpenTelemetry SDK；字段缺失时不会伪造数据。

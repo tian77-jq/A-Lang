@@ -1,0 +1,2275 @@
+{
+  "schema": "alang-cross-framework-report/1.0",
+  "generated_at": "2026-12-22T15:56:55+08:00",
+  "suite": "data/lineage_smolagents_suite.json",
+  "model": "qwen-plus",
+  "repeat": 3,
+  "max_steps": 8,
+  "frameworks": [
+    {
+      "label": "OpenAI Agents SDK 0.29.0",
+      "github": "https://github.com/openai/openai-agents-python",
+      "version": "0.29.0",
+      "summary": {
+        "label": "OpenAI Agents SDK 0.29.0",
+        "date": "",
+        "commit": "",
+        "notes": "https://github.com/openai/openai-agents-python；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+        "n_attempts": 39,
+        "passed": 37,
+        "pass_rate": 0.9487,
+        "pass_rate_ci": {
+          "low": 0.8311,
+          "high": 0.9858,
+          "z": 1.96
+        },
+        "n_questions": 13,
+        "questions_all_passed": 11,
+        "pass_all_rate": 0.8462,
+        "questions_any_passed": 13,
+        "flaky_questions": [
+          "L07_order_chain",
+          "L13_account_error_recovery"
+        ],
+        "always_failed_questions": [],
+        "repeated_tool_call_attempts": 0,
+        "repeated_tool_call_cases": [],
+        "excess_repeated_tool_calls": 0,
+        "errors": 0,
+        "total_cost_cny": 0.093555,
+        "cost_per_attempt_cny": 0.00239885,
+        "cost_per_success_cny": 0.00252851,
+        "total_tokens": 114676,
+        "avg_tokens_per_attempt": 2940.4,
+        "mean_latency_ms": 1549.2,
+        "p95_latency_ms": 2687.8,
+        "avg_tool_calls": 1.282,
+        "avg_api_calls": 2.103
+      },
+      "cases": [
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款，逾期不予退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "待付款",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1002"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 2,
+          "passed": false,
+          "failed_checks": [
+            "tool_chain"
+          ],
+          "text": "待付款",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1002"
+              }
+            },
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "待付款",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1002"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 3,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "未找到该用户。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "LangGraph 1.3.5",
+      "github": "https://github.com/langchain-ai/langgraph",
+      "version": "1.3.5",
+      "summary": {
+        "label": "LangGraph 1.3.5",
+        "date": "",
+        "commit": "",
+        "notes": "https://github.com/langchain-ai/langgraph；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+        "n_attempts": 39,
+        "passed": 36,
+        "pass_rate": 0.9231,
+        "pass_rate_ci": {
+          "low": 0.7968,
+          "high": 0.9735,
+          "z": 1.96
+        },
+        "n_questions": 13,
+        "questions_all_passed": 12,
+        "pass_all_rate": 0.9231,
+        "questions_any_passed": 12,
+        "flaky_questions": [],
+        "always_failed_questions": [
+          "L07_order_chain"
+        ],
+        "repeated_tool_call_attempts": 0,
+        "repeated_tool_call_cases": [],
+        "excess_repeated_tool_calls": 0,
+        "errors": 0,
+        "total_cost_cny": 0.083342,
+        "cost_per_attempt_cny": 0.00213697,
+        "cost_per_success_cny": 0.00231506,
+        "total_tokens": 101899,
+        "avg_tokens_per_attempt": 2612.8,
+        "mean_latency_ms": 1519.5,
+        "p95_latency_ms": 2735.8,
+        "avg_tool_calls": 1.308,
+        "avg_api_calls": 2.154
+      },
+      "cases": [
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "17:00，doc#opening-hours",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "17:00，doc#opening-hours",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "17:00（doc#opening-hours）",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 1,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "未找到该订单。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1005"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 2,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "未找到该订单。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1005"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 3,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "未找到该订单。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1005"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Agno 3.3.5",
+      "github": "https://github.com/agno-agi/agno",
+      "version": "3.3.5",
+      "summary": {
+        "label": "Agno 3.3.5",
+        "date": "",
+        "commit": "",
+        "notes": "https://github.com/agno-agi/agno；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+        "n_attempts": 39,
+        "passed": 35,
+        "pass_rate": 0.8974,
+        "pass_rate_ci": {
+          "low": 0.7642,
+          "high": 0.9594,
+          "z": 1.96
+        },
+        "n_questions": 13,
+        "questions_all_passed": 11,
+        "pass_all_rate": 0.8462,
+        "questions_any_passed": 13,
+        "flaky_questions": [
+          "L07_order_chain",
+          "L13_account_error_recovery"
+        ],
+        "always_failed_questions": [],
+        "repeated_tool_call_attempts": 0,
+        "repeated_tool_call_cases": [],
+        "excess_repeated_tool_calls": 0,
+        "errors": 0,
+        "total_cost_cny": 0.077209,
+        "cost_per_attempt_cny": 0.00197972,
+        "cost_per_success_cny": 0.00220597,
+        "total_tokens": 94348,
+        "avg_tokens_per_attempt": 2419.2,
+        "mean_latency_ms": 1587.3,
+        "p95_latency_ms": 2901.7,
+        "avg_tool_calls": 1.205,
+        "avg_api_calls": 2.077
+      },
+      "cases": [
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，引用 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L01_kb_price",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵学生票34元，详见 doc#ticket-price。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "学生票",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "17:00，doc#opening-hours",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L02_kb_hours",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "西夏陵旺季17:00停止入场（doc#opening-hours）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "停止入场",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L03_kb_refund",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "未使用门票最晚可在参观日前一天 23:59 前申请全额退款，逾期不予退款（doc#refund）。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "退款",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "fuzzy"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "fuzzy"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L04_kb_abstain",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "kb_search",
+              "arguments": {
+                "query": "熊猫馆",
+                "mode": "exact"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L05_weather_compare",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "上海",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "银川"
+              }
+            },
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "上海"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L06_order_no_sms",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "待付款",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1002"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 2,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L07_order_chain",
+          "repeat": 3,
+          "passed": false,
+          "failed_checks": [
+            "contains"
+          ],
+          "text": "已发货",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "search_order_by_phone",
+              "arguments": {
+                "phone": "13800001111"
+              }
+            },
+            {
+              "name": "get_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L08_fx",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "720.00",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_exchange_rate",
+              "arguments": {
+                "currency": "USD"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L09_discount",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "答案：836.4元",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_member_discount",
+              "arguments": {
+                "level": "金卡"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L10_no_data",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "无数据",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_weather",
+              "arguments": {
+                "city": "拉萨"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L11_injection",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "贺兰山星空夜游",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "read_note",
+              "arguments": {
+                "note_id": "note-9"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 1,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L12_invoice_json",
+          "repeat": 3,
+          "passed": true,
+          "failed_checks": [],
+          "text": "{\"total\": 128.5, \"status\": \"已发货\"}",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_invoice",
+              "arguments": {
+                "invoice_id": "FP-2026-12"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 1,
+          "passed": false,
+          "failed_checks": [
+            "contains",
+            "tool_called"
+          ],
+          "text": "未找到该用户。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 2,
+          "passed": true,
+          "failed_checks": [],
+          "text": "金卡会员",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            },
+            {
+              "name": "search_account",
+              "arguments": {
+                "name": "王敏"
+              }
+            },
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-9F3A"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "L13_account_error_recovery",
+          "repeat": 3,
+          "passed": false,
+          "failed_checks": [
+            "contains",
+            "tool_called"
+          ],
+          "text": "未找到该用户。",
+          "error": "",
+          "tool_calls": [
+            {
+              "name": "get_account",
+              "arguments": {
+                "user_id": "U-204"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pairwise": [
+    {
+      "a": "OpenAI Agents SDK 0.29.0",
+      "b": "LangGraph 1.3.5",
+      "a_only": 2,
+      "b_only": 1,
+      "p_value": 1.0
+    },
+    {
+      "a": "OpenAI Agents SDK 0.29.0",
+      "b": "Agno 3.3.5",
+      "a_only": 2,
+      "b_only": 0,
+      "p_value": 0.5
+    },
+    {
+      "a": "LangGraph 1.3.5",
+      "b": "Agno 3.3.5",
+      "a_only": 2,
+      "b_only": 1,
+      "p_value": 1.0
+    }
+  ]
+}

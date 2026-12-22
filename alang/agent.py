@@ -808,9 +808,21 @@ def api_agent(*, base_url: str, api_key: str, model: str,
         msg = data["choices"][0]["message"]["content"] or ""
         usage = dict(data.get("usage") or {})
         usage.setdefault("model", model)
+        # 新版 OpenAI / Anthropic 兼容端点会在 usage 中返回缓存命中 token；
+        # 不读它会把「缓存命中」按全价计，长上下文 Agent 的成本会被高估数倍。
+        details = (usage.get("prompt_tokens_details")
+                   or usage.get("input_tokens_details") or {})
+        cached_in = details.get("cached_tokens") if isinstance(details, dict) else None
+        if cached_in is None:
+            cached_in = usage.get("prompt_cache_hit_tokens")
+        if cached_in is None:
+            cached_in = usage.get("cache_read_input_tokens")
+        if cached_in is not None:
+            usage.setdefault("cached_input_tokens", cached_in)
         est = estimate_cost(usage.get("prompt_tokens", usage.get("input_tokens")),
                             usage.get("completion_tokens", usage.get("output_tokens")),
-                            model=model, price=price, peak=peak)
+                            model=model, price=price, peak=peak,
+                            cached_input_tokens=cached_in)
         if est is not None:
             usage["cost"] = est
         raw: dict[str, Any] = {}
@@ -835,13 +847,20 @@ def api_agent(*, base_url: str, api_key: str, model: str,
 # 参考 DeepSeek 2026-10 官方价（缓存未命中档）：
 #   deepseek-v4-pro: 输入 4.5（空闲）/ 9.0（高峰），输出 13.5 / 27.0
 #   deepseek-flash (V4.1-Flash): 输入 1.0 / 2.0，输出 4.0 / 8.0
+# 2026-12-22 新增前沿模型（美元价 × 7.1 折人民币；仅作预算估算，以官方账单为准）：
+#   gpt-6.3-astra：$8 / $40；缓存命中输入 $0.40；上下文 >272K 时 $16 / $60（缓存输入 $0.80）
+#   claude-opus-5.6：$4 / $20；缓存命中输入 $0.20
+#   claude-sonnet-5.6：$2 / $10（高频日常档；未查到独立缓存命中价，不假设折扣）
+FX_USD_CNY = 7.1
 PRICING: dict[str, tuple[float, float]] = {
     "deepseek-v4-pro": (4.5, 13.5),
     "deepseek-flash": (1.0, 4.0),
-    "deepseek-v4.1-flash": (1.0, 4.0),
     "deepseek-chat": (2.0, 8.0),        # 旧 V3 通道，保留兼容
     "deepseek-reasoner": (4.0, 16.0),
     "gpt-4o-mini": (1.1, 4.4),
+    "gpt-6.3-astra": (56.8, 284.0),
+    "claude-opus-5.6": (28.4, 142.0),
+    "claude-sonnet-5.6": (14.2, 71.0),
     "moonshot-v1-8k": (12.0, 12.0),
     "qwen-turbo": (0.8, 2.0),
     # 阿里云百炼中国内地标准在线价（2026-12-20 查询，元/百万 token；未计缓存/阶梯/免费额度）：
@@ -856,6 +875,61 @@ PRICING: dict[str, tuple[float, float]] = {
     "kimi-k3.1-pro": (13.0, 68.0),
     "deepseek-v4.1-flash": (1.0, 4.0),
 }
+
+# 缓存命中输入价（元 / 百万 token）。未列出的模型不假设折扣，仍按标准输入价计。
+PRICING_CACHED_INPUT: dict[str, float] = {
+    "gpt-6.3-astra": 2.84,      # $0.40
+    "claude-opus-5.6": 1.42,    # $0.20
+}
+
+# 长上下文阶梯价：输入 token 超过阈值后，整次调用的输入/输出/缓存输入均按阶梯价计。
+# 结构：model -> {"threshold": int, "price": (input, output), "cached_input": float}
+LONG_CONTEXT_PRICING: dict[str, dict[str, Any]] = {
+    "gpt-6.3-astra": {
+        "threshold": 272_000,
+        "price": (113.6, 426.0),   # $16 / $60
+        "cached_input": 5.68,      # $0.80
+    },
+}
+
+
+def _apply_pricing_catalog() -> dict[str, Any]:
+    """把 pricing_catalog.json（定时抓取的官方价快照）叠加到内置价表。
+
+    目录只覆盖它声明过的模型，不删除代码里的旧模型；也是「新模型发版后不用改
+    Python 代码，只跑更新脚本」的落点。环境变量 ALANG_PRICING_CATALOG 可指向
+    自定义目录（测试/离线快照）。
+    """
+    global FX_USD_CNY
+    from .pricing_store import catalog_metrics, load_catalog
+    cat = load_catalog()
+    if not cat:
+        return {}
+    fx_val = cat.get("fx_usd_cny")
+    try:
+        fx = float(fx_val) if fx_val is not None else float(FX_USD_CNY)
+    except (TypeError, ValueError):
+        fx = float(FX_USD_CNY)
+    FX_USD_CNY = fx
+    applied: dict[str, Any] = {}
+    models = cat.get("models") or {}
+    if not isinstance(models, dict):
+        return {}
+    for name, entry in models.items():
+        if not isinstance(name, str) or not isinstance(entry, dict):
+            continue
+        m = catalog_metrics(entry, fx)
+        if "price" in m:
+            PRICING[name] = m["price"]
+        if "cached_input" in m:
+            PRICING_CACHED_INPUT[name] = m["cached_input"]
+        if "long_context" in m:
+            LONG_CONTEXT_PRICING[name] = m["long_context"]
+        applied[name] = m
+    return applied
+
+
+PRICING_CATALOG_APPLIED = _apply_pricing_catalog()
 
 
 def _check_tokens(name: str, value: int | None) -> int:
@@ -877,22 +951,44 @@ def _check_tokens(name: str, value: int | None) -> int:
 def estimate_cost(input_tokens: int | None, output_tokens: int | None,
                   model: str | None = None,
                   price: tuple[float, float] | None = None,
-                  peak: bool = False) -> float | None:
+                  peak: bool = False,
+                  cached_input_tokens: int | None = None) -> float | None:
     """按 (元/百万 token) 估算一次调用的成本。
 
     - model 命中 PRICING 表时用表内价；否则需显式传 price。
+    - 显式 price 优先于内置表（缓存折扣与长上下文阶梯均不覆盖显式价）。
+    - cached_input_tokens 是输入 token 中命中提示缓存的子集，按缓存输入价计。
+    - 命中 LONG_CONTEXT_PRICING 且输入超过阈值时，整次调用按长上下文档计价。
     - peak=True 表示按高峰时段价（空闲价 ×2）估算。
     - input/output 都缺失时返回 None（无法估算）。
     - 负数或非整数 token 数抛 ValueError：负成本是脏数据，不是可估算值。
     """
-    ip, op = _check_tokens("input_tokens", input_tokens), _check_tokens("output_tokens", output_tokens)
+    ip = _check_tokens("input_tokens", input_tokens)
+    op = _check_tokens("output_tokens", output_tokens)
+    cached = _check_tokens("cached_input_tokens", cached_input_tokens)
+    if cached > ip:
+        raise ValueError("cached_input_tokens(%d) 不能大于 input_tokens(%d)" % (cached, ip))
     if not ip and not op:
         return None
-    if price is None:
-        price = PRICING.get(model or "")
+    cached_rate: float | None = None
+    if price is not None:
+        pass
+    else:
+        key = model or ""
+        price = PRICING.get(key)
+        if price is not None:
+            cached_rate = PRICING_CACHED_INPUT.get(key)
+            tier = LONG_CONTEXT_PRICING.get(key)
+            if tier and ip > int(tier["threshold"]):
+                price = tuple(tier["price"])  # type: ignore[assignment]
+                cached_rate = tier.get("cached_input")
     if price is None:
         return None
     mult = 2.0 if peak else 1.0
-    in_cost = (ip / 1_000_000) * price[0] * mult
+    if cached and cached_rate is not None:
+        in_cost = ((cached / 1_000_000) * cached_rate
+                   + ((ip - cached) / 1_000_000) * price[0]) * mult
+    else:
+        in_cost = (ip / 1_000_000) * price[0] * mult
     out_cost = (op / 1_000_000) * price[1] * mult
     return round(in_cost + out_cost, 6)

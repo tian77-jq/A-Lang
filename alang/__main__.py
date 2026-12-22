@@ -129,12 +129,50 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cost(args: argparse.Namespace) -> int:
+    """估算单次模型调用成本（支持缓存命中价与长上下文阶梯价）。"""
+    from .agent import (LONG_CONTEXT_PRICING, PRICING, PRICING_CACHED_INPUT,
+                        estimate_cost)
+    if getattr(args, "list_models", False):
+        print("内置模型价表（元 / 百万 token，缓存未命中档）：")
+        for name, (ip, op) in sorted(PRICING.items()):
+            extra = []
+            if name in PRICING_CACHED_INPUT:
+                extra.append("缓存输入 %.2f" % PRICING_CACHED_INPUT[name])
+            tier = LONG_CONTEXT_PRICING.get(name)
+            if tier:
+                extra.append(">%dK 时 %.1f/%.1f" % (
+                    int(tier["threshold"]) // 1000, tier["price"][0], tier["price"][1]))
+            print("  %-22s 输入 %7.2f  输出 %7.2f%s" % (
+                name, ip, op, ("  (" + "；".join(extra) + ")") if extra else ""))
+        return 0
+    try:
+        cost = estimate_cost(args.input, args.output, model=args.model,
+                             peak=args.peak,
+                             cached_input_tokens=args.cached or None)
+    except ValueError as exc:
+        print("成本估算失败：%s" % exc)
+        return 1
+    if cost is None:
+        print("无法估算：模型 %r 不在内置价表，或输入/输出 token 都为 0。" % args.model)
+        print("可运行 `alang cost --list-models` 查看内置模型。")
+        return 1
+    note = ""
+    if args.cached:
+        note += "，缓存命中 %d" % args.cached
+    if args.peak:
+        note += "，高峰价 ×2"
+    print("%s：输入 %d / 输出 %d%s → 约 %.6f 元" % (
+        args.model, args.input, args.output, note, cost))
+    return 0
+
+
 def _cmd_configure(args: argparse.Namespace) -> int:
     if args.from_env:
         result = persist_from_env(args.provider)
         if result is None:
             print("未找到可用的 key 环境变量（DEEPSEEK_API_KEY / OPENAI_API_KEY / "
-                  "MOONSHOT_API_KEY），未写入任何配置。")
+                  "ANTHROPIC_API_KEY / MOONSHOT_API_KEY），未写入任何配置。")
             return 1
         shown = dict(result)
         k = shown["api_key"]
@@ -1264,6 +1302,16 @@ def _add_agent_cmds(sub: Any) -> None:
                    help="从通用 key 环境变量导入并持久化（不手动传 key）")
     c.set_defaults(func=_cmd_configure)
 
+    co = sub.add_parser("cost", help="估算单次模型调用成本（缓存命中价 / 长上下文阶梯价）")
+    co.add_argument("--model", default="gpt-6.3-astra", help="模型名（默认 gpt-6.3-astra）")
+    co.add_argument("--input", type=int, default=0, help="输入 token 数")
+    co.add_argument("--output", type=int, default=0, help="输出 token 数")
+    co.add_argument("--cached", type=int, default=0, help="输入中命中缓存的 token 数")
+    co.add_argument("--peak", action="store_true", help="按高峰时段价（×2）估算")
+    co.add_argument("--list-models", action="store_true", dest="list_models",
+                    help="列出内置模型价表后退出")
+    co.set_defaults(func=_cmd_cost)
+
     d = sub.add_parser("diagnose-config", help="查看当前排错配置解析结果")
     d.set_defaults(func=_cmd_diag_config)
 
@@ -1422,6 +1470,7 @@ def _add_eval_cmds(sub: Any) -> None:
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
+    _add_horizon_cmd(sub)
 
 
 def _review_listing(kind: str) -> int:
@@ -1558,6 +1607,47 @@ def _add_review_cmd(sub: Any) -> None:
     rv.set_defaults(func=_cmd_review)
 
 
+def _cmd_horizon(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    import json
+    from .horizon import HorizonRequirement, evaluate_horizon, horizon_demo
+
+    if args.demo:
+        data = horizon_demo()
+    elif not args.input:
+        print("请给出长程结果文件：--input horizon.json，或加 --demo 看演示样例。")
+        return 2
+    else:
+        data = args.input
+    try:
+        req = HorizonRequirement(
+            min_pass_rate=args.min_pass_rate,
+            min_interrupt_recovery_rate=args.min_interrupt_recovery,
+            min_state_retention_rate=args.min_state_retention,
+            max_avg_recovery_attempts=args.max_avg_recovery_attempts,
+            max_stalled_rate=args.max_stalled_rate,
+        )
+        rep = evaluate_horizon(data, req)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print("读取或评估长程结果失败：%s" % exc)
+        return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    if args.gate and not rep.eligible:
+        return 1
+    return 0
+
+
 def _cmd_observe(args: argparse.Namespace) -> int:
     from pathlib import Path
     import json
@@ -1569,7 +1659,7 @@ def _cmd_observe(args: argparse.Namespace) -> int:
                       slo_error_rate=args.slo_error_rate or 0.0,
                       top=args.top, loop_threshold=args.loop_threshold)
     elif not args.trace:
-        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组），"
+        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph），"
               "或加 --demo 直接看演示样例。")
         return 2
     else:
@@ -1577,7 +1667,8 @@ def _cmd_observe(args: argparse.Namespace) -> int:
             rep = observe(args.trace, name=args.name or Path(args.trace).stem,
                           slo_p95_ms=args.slo_p95_ms or 0.0,
                           slo_error_rate=args.slo_error_rate or 0.0,
-                          top=args.top, loop_threshold=args.loop_threshold)
+                          top=args.top, loop_threshold=args.loop_threshold,
+                          trace_format=getattr(args, "trace_format", "auto"))
         except (OSError, ValueError, TypeError) as exc:
             print("读取 trace 失败：%s" % exc)
             return 2
@@ -1600,7 +1691,10 @@ def _add_observe_cmd(sub: Any) -> None:
     """可观测性体检子命令（单独成函数，控制 _add_eval_cmds 长度）。"""
     ob = sub.add_parser("observe",
                         help="可观测性体检：trace → 慢在哪/错在哪/成本去向/成熟度评分")
-    ob.add_argument("--trace", default=None, help="trace 文件：JSONL 或 JSON 数组")
+    ob.add_argument("--trace", default=None, help="trace 文件：JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph")
+    ob.add_argument("--trace-format", default="auto",
+                    choices=["auto", "alang", "otlp", "openai-agents", "langgraph"],
+                    help="trace 格式（默认 auto 自动识别）")
     ob.add_argument("--demo", action="store_true", help="用内置演示 trace 直接看报告")
     ob.add_argument("--name", default=None, help="报告标题 / 批次名")
     ob.add_argument("--top", type=int, default=5, help="失败聚类/根因/最慢显示条数（默认 5）")
@@ -1612,6 +1706,26 @@ def _add_observe_cmd(sub: Any) -> None:
     ob.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     ob.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     ob.set_defaults(func=_cmd_observe)
+
+
+def _add_horizon_cmd(sub: Any) -> None:
+    """长程 Agent 可靠性体检（中断恢复/状态保持/恢复尝试次数/卡死率）。"""
+    hz = sub.add_parser("horizon", help="长程 Agent 可靠性体检：中断恢复、跨轮状态保持、恢复尝试次数")
+    hz.add_argument("--input", default=None, help="长程运行结果 JSON（cases/runs/results 数组）")
+    hz.add_argument("--demo", action="store_true", help="用内置演示数据直接看报告")
+    hz.add_argument("--min-pass-rate", type=float, default=0.90, help="最低任务完成率（默认 0.90）")
+    hz.add_argument("--min-interrupt-recovery", type=float, default=0.80,
+                    help="最低中断后恢复率（默认 0.80）")
+    hz.add_argument("--min-state-retention", type=float, default=0.90,
+                    help="最低跨轮状态保持率（默认 0.90）")
+    hz.add_argument("--max-avg-recovery-attempts", type=float, default=3.0,
+                    help="平均恢复尝试次数上限（默认 3.0）")
+    hz.add_argument("--max-stalled-rate", type=float, default=0.05,
+                    help="最高卡死率（默认 0.05）")
+    hz.add_argument("--gate", action="store_true", help="未过门禁时退出码 1（CI 门禁）")
+    hz.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    hz.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    hz.set_defaults(func=_cmd_horizon)
 
 
 def _add_fit_cmd(sub: Any) -> None:

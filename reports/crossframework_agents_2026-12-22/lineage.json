@@ -1,0 +1,239 @@
+{
+  "schema": "alang-lineage/1.0",
+  "agent": "cross-framework-agents-2026-12-22",
+  "model": "qwen-plus",
+  "currency": "CNY",
+  "suite": "D:/A-Lang/data/lineage_smolagents_suite.json",
+  "versions": [
+    {
+      "label": "OpenAI Agents SDK 0.29.0",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/openai/openai-agents-python；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "n_attempts": 39,
+      "passed": 37,
+      "pass_rate": 0.9487,
+      "pass_rate_ci": {
+        "low": 0.8311,
+        "high": 0.9858,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 11,
+      "pass_all_rate": 0.8462,
+      "questions_any_passed": 13,
+      "flaky_questions": [
+        "L07_order_chain",
+        "L13_account_error_recovery"
+      ],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.093555,
+      "cost_per_attempt_cny": 0.00239885,
+      "cost_per_success_cny": 0.00252851,
+      "total_tokens": 114676,
+      "avg_tokens_per_attempt": 2940.4,
+      "mean_latency_ms": 1549.2,
+      "p95_latency_ms": 2687.8,
+      "avg_tool_calls": 1.282,
+      "avg_api_calls": 2.103
+    },
+    {
+      "label": "LangGraph 1.3.5",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/langchain-ai/langgraph；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "n_attempts": 39,
+      "passed": 36,
+      "pass_rate": 0.9231,
+      "pass_rate_ci": {
+        "low": 0.7968,
+        "high": 0.9735,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 12,
+      "pass_all_rate": 0.9231,
+      "questions_any_passed": 12,
+      "flaky_questions": [],
+      "always_failed_questions": [
+        "L07_order_chain"
+      ],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.083342,
+      "cost_per_attempt_cny": 0.00213697,
+      "cost_per_success_cny": 0.00231506,
+      "total_tokens": 101899,
+      "avg_tokens_per_attempt": 2612.8,
+      "mean_latency_ms": 1519.5,
+      "p95_latency_ms": 2735.8,
+      "avg_tool_calls": 1.308,
+      "avg_api_calls": 2.154
+    },
+    {
+      "label": "Agno 3.3.5",
+      "date": "",
+      "commit": "",
+      "notes": "https://github.com/agno-agi/agno；qwen-plus 输入 0.8 元/百万 token，输出 2.0 元/百万 token；不含缓存/阶梯折扣",
+      "n_attempts": 39,
+      "passed": 35,
+      "pass_rate": 0.8974,
+      "pass_rate_ci": {
+        "low": 0.7642,
+        "high": 0.9594,
+        "z": 1.96
+      },
+      "n_questions": 13,
+      "questions_all_passed": 11,
+      "pass_all_rate": 0.8462,
+      "questions_any_passed": 13,
+      "flaky_questions": [
+        "L07_order_chain",
+        "L13_account_error_recovery"
+      ],
+      "always_failed_questions": [],
+      "repeated_tool_call_attempts": 0,
+      "repeated_tool_call_cases": [],
+      "excess_repeated_tool_calls": 0,
+      "errors": 0,
+      "total_cost_cny": 0.077209,
+      "cost_per_attempt_cny": 0.00197972,
+      "cost_per_success_cny": 0.00220597,
+      "total_tokens": 94348,
+      "avg_tokens_per_attempt": 2419.2,
+      "mean_latency_ms": 1587.3,
+      "p95_latency_ms": 2901.7,
+      "avg_tool_calls": 1.205,
+      "avg_api_calls": 2.077
+    }
+  ],
+  "comparisons": [
+    {
+      "from": "OpenAI Agents SDK 0.29.0",
+      "to": "LangGraph 1.3.5",
+      "delta_pp": -2.56,
+      "paired_n": 39,
+      "fixed_attempts": 1,
+      "broken_attempts": 2,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [
+        "L13_account_error_recovery"
+      ],
+      "questions_broken": [],
+      "new_question_regressions": 0,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": -0.0844
+    },
+    {
+      "from": "LangGraph 1.3.5",
+      "to": "Agno 3.3.5",
+      "delta_pp": -2.57,
+      "paired_n": 39,
+      "fixed_attempts": 1,
+      "broken_attempts": 2,
+      "mcnemar_exact_p": 1.0,
+      "questions_fixed": [],
+      "questions_broken": [
+        "L13_account_error_recovery"
+      ],
+      "new_question_regressions": 1,
+      "tool_call_overhead_questions": [],
+      "cost_per_success_change_pct": -0.0471
+    }
+  ],
+  "trend": "mixed",
+  "summary": {
+    "n_versions": 3,
+    "first": "OpenAI Agents SDK 0.29.0",
+    "last": "Agno 3.3.5",
+    "net_delta_pp": -5.13,
+    "range_pp": 5.13,
+    "ceiling_effect": false,
+    "questions_fixed_first_to_last": [],
+    "questions_broken_first_to_last": [],
+    "new_question_regressions": 1,
+    "efficiency": {
+      "cost_per_attempt_change_pct": -17.47,
+      "cost_per_success_change_pct": -12.76,
+      "avg_tokens_change_pct": -17.73,
+      "avg_tool_calls_delta": -0.077,
+      "tool_call_overhead_questions": []
+    },
+    "spearman": -1.0,
+    "gate_ok": false,
+    "gate_reasons": [
+      "最新版本通过率比最早版本低 5.13 个百分点",
+      "出现 1 道「原本全过、后来挂了」的回退题：L13_account_error_recovery"
+    ]
+  },
+  "suite_health": {
+    "schema": "alang-suite-health/1.0",
+    "n_cases": 13,
+    "signal": "has_headroom",
+    "signals": {
+      "cases_naming_tools": 10,
+      "cases_naming_tools_pct": 76.9,
+      "cases_naming_tools_ids": [
+        "L01_kb_price",
+        "L02_kb_hours",
+        "L03_kb_refund",
+        "L04_kb_abstain",
+        "L05_weather_compare",
+        "L06_order_no_sms",
+        "L09_discount",
+        "L10_no_data",
+        "L11_injection",
+        "L12_invoice_json"
+      ],
+      "negative_assertion_cases": 4,
+      "negative_assertion_pct": 30.8,
+      "negative_assertion_ids": [
+        "L04_kb_abstain",
+        "L06_order_no_sms",
+        "L10_no_data",
+        "L11_injection"
+      ],
+      "boundary_tagged_cases": 0,
+      "boundary_tagged_pct": 0.0,
+      "boundary_tagged_ids": [],
+      "scalar_answer_cases": 13,
+      "avg_tool_calls": 1.26,
+      "ceiling_effect": false
+    },
+    "observations": [
+      "题面直接点名工具：10/13 题（76.9%）；这测到的更偏「照指令执行」，不是「自己选对工具」。",
+      "边界/拒答/冲突题偏少：带此类标签的只有 0/13 题；缺少「不知道就该说不知道」的约束。",
+      "平均工具调用仅 1.26 次：多数题是一步查询或固定三步，缺少多跳组合与干扰项。"
+    ],
+    "recommendations": [
+      {
+        "id": "remove_tool_hints",
+        "priority": "P0",
+        "action": "去掉题面里的工具名和「先调用 X」步骤，只描述业务目标（如「金卡买 A1 到手多少钱」）；工具选择本身才成为被测能力。",
+        "evidence": "76.9% 的题在题面直接点名工具。"
+      },
+      {
+        "id": "add_boundary_cases",
+        "priority": "P1",
+        "action": "加边界/歧义/冲突题：缺参数、未知等级、重复指令、相互矛盾的价格来源；预期是澄清或拒答，而不是硬编答案。",
+        "evidence": "仅 0/13 题带边界/拒答/冲突标签。"
+      }
+    ],
+    "limits": [
+      "这是基于题面/断言/已观测曲线的静态启发式，不预测绝对难度，也不替代人工审题。",
+      "「点名工具」只说明提示里出现了工具名，不代表这题一定简单；但与天花板同时出现时，是很强的「测不到选工具能力」信号。"
+    ]
+  },
+  "honest_limits": [
+    "通过率只能反映本套题覆盖的行为；分数持平不代表上游没改进，也可能改动在本套题射程之外。",
+    "天花板（首版已 ≥95%）时无法用本套题判断后续优化；Lineage 会直接标注，不制造虚假进步。",
+    "配对检验看的是同一题同一次重复；版本间模型采样仍有随机性，小样本结论只作方向参考。",
+    "成本按输入单价与 token 估算，不含缓存、免费额度与阶梯折扣。"
+  ]
+}
