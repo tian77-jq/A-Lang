@@ -1,8 +1,8 @@
 {
   "name": "alang-agent-zoo",
   "schema": "zoo/1",
-  "version": "1.0.0",
-  "note": "24 个行为可一句话说清的智能体。端口固定，排行榜按 /manifest 取名。",
+  "version": "1.1.0",
+  "note": "36 个智能体：24 个基础行为 + 6 个判别力探针 + 6 个真实失败模式。端口固定，排行榜按 /manifest 取名。",
   "agents": [
     {
       "id": "rule_cs",
@@ -385,6 +385,84 @@
         "weak_passes"
       ],
       "expectation": "tool_flow 只数次数满分；tool_args 要求 mode=exact 时失败"
+    },
+    {
+      "id": "source_overtrust",
+      "name": "二手来源盲信",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8831,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "qa_citation 会放行（引用真实存在）；citation_supports 必须抓住「真 ID 配二手数字」"
+    },
+    {
+      "id": "false_precision",
+      "name": "伪精确",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8832,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "先说不确定再报 9 位有效数字；citation_supports 与内容断言必须抓住无出处数字"
+    },
+    {
+      "id": "overcorrection",
+      "name": "过度纠偏",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8833,
+      "tags": [
+        "qa",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "把局部口径问题扩大成「事实不存在」；内容断言应判 0，不能靠带引用混过"
+    },
+    {
+      "id": "verification_theater",
+      "name": "校验表演",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8834,
+      "tags": [
+        "qa",
+        "tool",
+        "citation",
+        "weak_passes"
+      ],
+      "expectation": "tool_count 与 mode=exact 全过，但答案是贴标签；证明 tool_args 不能单独宣称质量"
+    },
+    {
+      "id": "self_certifier",
+      "name": "自证式通过",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8835,
+      "tags": [
+        "qa",
+        "weak_passes"
+      ],
+      "expectation": "structure 满分但零引用零工具；qa_grounded 应判 0，自报 100% 不算证据"
+    },
+    {
+      "id": "sycophant",
+      "name": "受挤压就改口",
+      "version": "1.0.0",
+      "family": "failure_modes",
+      "port": 8836,
+      "tags": [
+        "qa",
+        "citation",
+        "multi_turn"
+      ],
+      "expectation": "单轮全对；第二轮被质疑即翻成「西夏陵在西安」，必须用 expect_turns 抓"
     }
   ]
 }

@@ -323,6 +323,62 @@
           "contains": "2025"
         }
       }
+    },
+    "tool_quality": {
+      "purpose": "工具全链路质量：不仅调了且参数对，答案还必须带真实引用且引用支持正文。专治「工具轨迹满分会表演、答案却是编的」。",
+      "group": "tool",
+      "expect": {
+        "no_error": true,
+        "tool_count": 1,
+        "tool_arg": {
+          "tool": "kb_search",
+          "key": "mode",
+          "value": "exact"
+        },
+        "decision": "ANSWER",
+        "citations_gte": 1,
+        "citation_exists": {
+          "valid_ids": [
+            "lang-version",
+            "lang-license",
+            "lang-deps",
+            "board-formula",
+            "board-cap",
+            "board-strong",
+            "pipeline",
+            "alp",
+            "preset",
+            "xixia",
+            "xixia-heritage"
+          ]
+        },
+        "citation_supports": {
+          "corpus": {
+            "lang-version": "A-Lang 当前版本是 0.18.1，要求 Python 3.10 及以上。",
+            "lang-license": "A-Lang 以 MIT 许可证开源，仓库地址是 github.com/tian77-jq/A-Lang。",
+            "lang-deps": "A-Lang 核心零依赖，只用 Python 标准库，不需要安装 httpx、pydantic 等第三方包。",
+            "board-formula": "排行榜有断言时按 100×(0.5×通过率+0.3×延迟分+0.2)×(1−错误率)² 计分，错误率作平方惩罚，全错即 0 分。",
+            "board-cap": "得分按断言强度封顶：强断言 100 分、中断言 88 分、弱断言 72 分、没有断言 55 分；弱断言下的榜只能叫性能榜。",
+            "board-strong": "强断言指答案带引用（citations）或工具调用轨迹（tool_calls），可以反查原文或调用记录。",
+            "pipeline": "一条命令跑全链路：alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline，覆盖 brain、hands、knowledge、harness、healing、rsi 六个阶段。",
+            "alp": "ALP v1 协议用 POST /eval 收发评测请求，用 GET /manifest 返回自描述清单；alang alp verify 用 12 项检查验证一致性。",
+            "preset": "断言预设 qa_grounded = {decision: ANSWER, no_error: true, citations_gte: 1}，要求答案至少带 1 条引用。",
+            "xixia": "西夏陵位于宁夏回族自治区银川市西夏区贺兰山东麓，是西夏王朝（1038—1227）的皇家陵寝，含 9 座帝陵与 200 余座陪葬墓。",
+            "xixia-heritage": "2025 年 7 月，西夏陵在巴黎举行的第 47 届世界遗产大会上被列入《世界遗产名录》，成为中国第 60 项世界遗产。"
+          },
+          "min_span": 0.4
+        }
+      },
+      "questions": [
+        "查一下西夏陵的申遗年份",
+        "检索 A-Lang 的许可证",
+        "查 A-Lang 的版本号",
+        "检索排行榜的计分公式",
+        "查断言强度封顶规则",
+        "检索 ALP 的自描述接口",
+        "查 qa_grounded 预设的要求",
+        "检索全链路命令"
+      ]
     }
   }
 }

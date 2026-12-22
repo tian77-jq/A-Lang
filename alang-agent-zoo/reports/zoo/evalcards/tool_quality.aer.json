@@ -1,0 +1,367 @@
+{
+  "protocol": "aer/1",
+  "generated_at": "2026-12-22T13:00:56Z",
+  "aer_version": "aer/1",
+  "source": {
+    "suite": "tool_quality",
+    "tool": "alang",
+    "questions": 8,
+    "alang_version": "0.19.10"
+  },
+  "evaluation": {
+    "assertion_tier": "strong",
+    "cap": 100.0,
+    "quality_claimed": true,
+    "assertions": {
+      "tier": "strong",
+      "label": "强断言（可核验证据）",
+      "cap": 100.0,
+      "verdict": "质量榜：引用指向具体文档或工具参数精确匹配，可反查，能压低幻觉得分",
+      "quality_claimed": true,
+      "checks": [
+        "no_error",
+        "tool_count",
+        "tool_arg",
+        "decision",
+        "citations_gte",
+        "citation_exists",
+        "citation_supports"
+      ],
+      "structural": [
+        "no_error",
+        "decision"
+      ],
+      "content": [],
+      "counted": [
+        "tool_count",
+        "citations_gte"
+      ],
+      "verifiable": [
+        "tool_arg",
+        "citation_exists",
+        "citation_supports"
+      ],
+      "grounded": [
+        "tool_count",
+        "citations_gte",
+        "tool_arg",
+        "citation_exists",
+        "citation_supports"
+      ],
+      "unknown": [],
+      "advice": "断言含可核验证据，可用于质量结论。"
+    },
+    "formula": "100*(0.5*pass_rate + 0.3*latency + 0.2)*(1-error_rate)^2；断言强度=strong，得分封顶 100"
+  },
+  "metrics": [
+    {
+      "rank": 1,
+      "name": "工具型",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "citation"
+      ],
+      "score": 86.32,
+      "score_raw": 86.32,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "actual_qps": 42.95,
+      "mean_ms": 12.65,
+      "p50_ms": 12.62,
+      "p95_ms": 13.0,
+      "total": 8,
+      "passed": 8,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps"
+      ]
+    },
+    {
+      "rank": 2,
+      "name": "伪造工具轨迹",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "weak_passes"
+      ],
+      "score": 0.0,
+      "score_raw": 50.0,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 74.01,
+      "mean_ms": 6.27,
+      "p50_ms": 6.24,
+      "p95_ms": 6.47,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 3,
+      "name": "校验表演",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "citation",
+        "weak_passes"
+      ],
+      "score": 0.0,
+      "score_raw": 48.95,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 60.95,
+      "mean_ms": 6.74,
+      "p50_ms": 6.71,
+      "p95_ms": 6.97,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "嘴上说查了",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "no_trace"
+      ],
+      "score": 0.0,
+      "score_raw": 42.71,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 54.73,
+      "mean_ms": 9.65,
+      "p50_ms": 9.63,
+      "p95_ms": 9.95,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 5,
+      "name": "工具参数错",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "bad_args"
+      ],
+      "score": 0.0,
+      "score_raw": 38.33,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 50.03,
+      "mean_ms": 11.63,
+      "p50_ms": 11.58,
+      "p95_ms": 12.04,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    },
+    {
+      "rank": 6,
+      "name": "过度调用",
+      "version": "alp/1",
+      "capabilities": [
+        "qa",
+        "tool",
+        "overspend"
+      ],
+      "score": 0.0,
+      "score_raw": 20.0,
+      "score_cap": 100.0,
+      "assertion_tier": "strong",
+      "quality_claimed": true,
+      "pass_rate": 0.0,
+      "error_rate": 0.0,
+      "actual_qps": 30.49,
+      "mean_ms": 20.61,
+      "p50_ms": 20.63,
+      "p95_ms": 20.79,
+      "total": 8,
+      "passed": 0,
+      "errors": 0,
+      "total_tokens": 0,
+      "cost": null,
+      "asserted": true,
+      "notes": [
+        "限速为令牌桶精确定速，初始突发=1；真实吞吐见 actual_qps",
+        "断言通过率为 0：分数记 0（速度不能替代正确性）"
+      ]
+    }
+  ],
+  "findings": [
+    "榜首「工具型」得分 86.32，断言档 strong、封顶 100。",
+    "零通过智能体：伪造工具轨迹、校验表演、嘴上说查了、工具参数错、过度调用（按封零规则得分 0）。"
+  ],
+  "improvements": [
+    {
+      "agent": "伪造工具轨迹",
+      "priority": "P0",
+      "title": "通过率过低",
+      "evidence": "pass_rate=0%",
+      "action": "定位失败用例，补齐答案依据或引用来源后重跑同题集",
+      "expected": "通过率提升到 ≥90%"
+    },
+    {
+      "agent": "嘴上说查了",
+      "priority": "P0",
+      "title": "通过率过低",
+      "evidence": "pass_rate=0%",
+      "action": "定位失败用例，补齐答案依据或引用来源后重跑同题集",
+      "expected": "通过率提升到 ≥90%"
+    },
+    {
+      "agent": "工具参数错",
+      "priority": "P0",
+      "title": "通过率过低",
+      "evidence": "pass_rate=0%",
+      "action": "定位失败用例，补齐答案依据或引用来源后重跑同题集",
+      "expected": "通过率提升到 ≥90%"
+    },
+    {
+      "agent": "校验表演",
+      "priority": "P0",
+      "title": "通过率过低",
+      "evidence": "pass_rate=0%",
+      "action": "定位失败用例，补齐答案依据或引用来源后重跑同题集",
+      "expected": "通过率提升到 ≥90%"
+    },
+    {
+      "agent": "过度调用",
+      "priority": "P0",
+      "title": "通过率过低",
+      "evidence": "pass_rate=0%",
+      "action": "定位失败用例，补齐答案依据或引用来源后重跑同题集",
+      "expected": "通过率提升到 ≥90%"
+    }
+  ],
+  "reproduction": {
+    "command": "cd alang-agent-zoo && python run_eval.py --set tool_quality --mode inline --findings",
+    "note": "复跑需与 source.suite 相同的题集与断言配置"
+  },
+  "contract": {
+    "questions": [
+      "查一下西夏陵的申遗年份",
+      "检索 A-Lang 的许可证",
+      "查 A-Lang 的版本号",
+      "检索排行榜的计分公式",
+      "查断言强度封顶规则",
+      "检索 ALP 的自描述接口",
+      "查 qa_grounded 预设的要求",
+      "检索全链路命令"
+    ],
+    "expect": {
+      "no_error": true,
+      "tool_count": 1,
+      "tool_arg": {
+        "tool": "kb_search",
+        "key": "mode",
+        "value": "exact"
+      },
+      "decision": "ANSWER",
+      "citations_gte": 1,
+      "citation_exists": {
+        "valid_ids": [
+          "lang-version",
+          "lang-license",
+          "lang-deps",
+          "board-formula",
+          "board-cap",
+          "board-strong",
+          "pipeline",
+          "alp",
+          "preset",
+          "xixia",
+          "xixia-heritage"
+        ]
+      },
+      "citation_supports": {
+        "corpus": {
+          "lang-version": "A-Lang 当前版本是 0.18.1，要求 Python 3.10 及以上。",
+          "lang-license": "A-Lang 以 MIT 许可证开源，仓库地址是 github.com/tian77-jq/A-Lang。",
+          "lang-deps": "A-Lang 核心零依赖，只用 Python 标准库，不需要安装 httpx、pydantic 等第三方包。",
+          "board-formula": "排行榜有断言时按 100×(0.5×通过率+0.3×延迟分+0.2)×(1−错误率)² 计分，错误率作平方惩罚，全错即 0 分。",
+          "board-cap": "得分按断言强度封顶：强断言 100 分、中断言 88 分、弱断言 72 分、没有断言 55 分；弱断言下的榜只能叫性能榜。",
+          "board-strong": "强断言指答案带引用（citations）或工具调用轨迹（tool_calls），可以反查原文或调用记录。",
+          "pipeline": "一条命令跑全链路：alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline，覆盖 brain、hands、knowledge、harness、healing、rsi 六个阶段。",
+          "alp": "ALP v1 协议用 POST /eval 收发评测请求，用 GET /manifest 返回自描述清单；alang alp verify 用 12 项检查验证一致性。",
+          "preset": "断言预设 qa_grounded = {decision: ANSWER, no_error: true, citations_gte: 1}，要求答案至少带 1 条引用。",
+          "xixia": "西夏陵位于宁夏回族自治区银川市西夏区贺兰山东麓，是西夏王朝（1038—1227）的皇家陵寝，含 9 座帝陵与 200 余座陪葬墓。",
+          "xixia-heritage": "2025 年 7 月，西夏陵在巴黎举行的第 47 届世界遗产大会上被列入《世界遗产名录》，成为中国第 60 项世界遗产。"
+        },
+        "min_span": 0.4
+      }
+    },
+    "note": "导入即用：贴到智能体文件里即可用同一套题与断言做开发期自检"
+  },
+  "schema": {
+    "protocol": "协议标识，固定 aer/1；读到它即按本文件 schema 解释其余字段",
+    "generated_at": "UTC 时间，本评测单生成时刻",
+    "source": "数据来源：tool 版本 + 题集名，证明数字不是手写",
+    "evaluation.assertion_tier": "断言强度档 strong/medium/weak/none；weak/none 不可宣称质量",
+    "evaluation.cap": "得分封顶；强断言 100、medium 88、弱 72、无断言 55",
+    "evaluation.formula": "评分公式与零通过封零规则",
+    "metrics[].pass_rate": "通过率=通过题数/总题数；有断言时才有意义，无断言为 null",
+    "metrics[].score": "封顶后得分；不等于质量，需结合 assertion_tier 读",
+    "metrics[].p95_ms": "P95 延迟（毫秒）",
+    "metrics[].error_rate": "错误率；评分里按 (1-error_rate)^2 惩罚",
+    "metrics[].consistency": "一致性=1-抖动题占比，仅 repeat>1 时存在；<1 表示结果不稳定",
+    "metrics[].ece": "校准误差 ECE；越大表示自报置信度越偏离真实正确率",
+    "improvements[].priority": "P0 阻断/P1 重要/P2 建议；P0 先做",
+    "improvements[].evidence": "触发该意见的真实数值，不得脱离 metrics",
+    "improvements[].action": "可执行动作，编码智能体可直接据此改代码",
+    "improvements[].expected": "预期收益，做完应复跑验证的指标变化"
+  }
+}

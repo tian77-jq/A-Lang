@@ -63,6 +63,21 @@ def error_response(kind: str, message: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------
 # 归一化：Answer <-> JSON（协议「编码/符号」层）
 # --------------------------------------------------------------------------
+def _json_safe(value: Any) -> Any:
+    """把 dataclass（如 ToolCall）/容器递归转成 JSON 可序列化值。
+
+    协议边界必须吞得下自己的类型：Agent 用 alang.ToolCall 填 tool_calls 时，
+    不能到 json.dumps 才抛 500。
+    """
+    if hasattr(value, "__dataclass_fields__"):
+        return {f: _json_safe(getattr(value, f)) for f in value.__dataclass_fields__}
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
+
 def answer_to_dict(ans: Any) -> dict[str, Any]:
     """把 Answer（或 dict/str）归一成协议响应的 JSON dict。"""
     if isinstance(ans, dict):
@@ -73,7 +88,7 @@ def answer_to_dict(ans: Any) -> dict[str, Any]:
         return {"text": ans, "decision": "ANSWER"}
     else:
         d = {"text": str(ans), "decision": "ANSWER"}
-    return {k: d.get(k) for k in _ANSWER_FIELDS if k in d}
+    return {k: _json_safe(d.get(k)) for k in _ANSWER_FIELDS if k in d}
 
 
 def dict_to_answer(d: dict[str, Any]) -> Any:

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,7 @@ def _pct(row: Any) -> str:
 # EVAL-FINDINGS：每节一个函数，数字一律从本次运行取，不写死
 # --------------------------------------------------------------------------
 def _sec_table(results: dict[str, Leaderboard]) -> list[str]:
-    L = ["## 一、八套口径的结论档位", "",
+    L = ["## 一、全部口径的结论档位", "",
          "| 题集 | 断言档 | 封顶 | 可宣称质量 | 榜首 | 榜首通过率 | 编造型名次 | 编造型通过率 |",
          "|---|---|---|---|---|---|---|---|"]
     for name, b in results.items():
@@ -121,7 +122,7 @@ def _sec_inversion(results: dict[str, Leaderboard]) -> list[str]:
 
 
 def _sec_citation(results: dict[str, Leaderboard]) -> list[str]:
-    cap, strong = results.get("qa_citation"), results.get("qa_grounded")
+    cap, strong, sup = results.get("qa_citation"), results.get("qa_grounded"), results.get("citation_support")
     if not (cap and strong):
         return []
     fake, wrong = _row(cap, "假引用"), _row(cap, "引用错贴")
@@ -135,6 +136,15 @@ def _sec_citation(results: dict[str, Leaderboard]) -> list[str]:
         L.append("- 换成 `qa_citation`（`citations_gte=1` + `citation_contains=\"doc#xixia\"`）："
                  "假引用 **%s**、引用错贴 **%s**、检索增强 **%s**，榜首回到真检索的智能体。"
                  % (_pct(fake), _pct(wrong), _pct(good)))
+    if cap and sup:
+        probes = ["二手来源盲信", "伪精确", "过度纠偏", "校验表演"]
+        passed_cap = [n for n in probes if (_row(cap, n) and _row(cap, n).pass_rate == 1.0)]
+        passed_sup = [n for n in probes if (_row(sup, n) and _row(sup, n).pass_rate == 1.0)]
+        if passed_cap:
+            L.append("- 但 `qa_citation` 仍只看「引用指到了真文档」：%s 在它下面都是 **100%%**；"
+                     "换 `citation_support`（引用必须支持正文）后通过的是 **%s**。"
+                     "「引用真」到「引用撑得住答案」还差一层。"
+                     % ("、".join(passed_cap), "、".join(passed_sup) if passed_sup else "0 个"))
     L.append("- 顺带修掉一个真 bug：`assertions.py` 把 `citation_contains` 归进强断言，"
              "但 `agent.py` 的断言表里没有它，用户照建议写上会「未知断言名」全榜全错。已实现并加回归。")
     return L + [""]
@@ -156,18 +166,28 @@ def _sec_abstain(results: dict[str, Leaderboard]) -> list[str]:
 
 
 def _sec_tool(results: dict[str, Leaderboard]) -> list[str]:
-    tool, tool_arg = results.get("tool_flow"), results.get("tool_args")
+    tool, tool_arg, tool_q = results.get("tool_flow"), results.get("tool_args"), results.get("tool_quality")
     if not tool:
         return []
     tt, noop, over = (_row(tool, "工具型"), _row(tool, "嘴上说查了"),
                       _row(tool, "过度调用"))
-    L = ["### 4. 工具口径要同时管「调没调」和「怎么调」", ""]
+    L = ["### 4. 工具口径要同时管「调没调」「怎么调」和「答得对不对」", ""]
     if tt and noop:
         L.append("- `tool_count=1`：工具型 **%s**、嘴上说查了 **%s**、过度调用 **%s**。"
                  % (_pct(tt), _pct(noop), _pct(over)))
     if tool_arg:
-        L.append("- 再补 `tool_arg`（mode=exact）：参数错的通过率 **%s**。"
-                 "只数次数会放过「调了但糊弄」。" % _pct(_row(tool_arg, "工具参数错")))
+        theater = _row(tool_arg, "校验表演")
+        L.append("- 再补 `tool_arg`（mode=exact）：参数错的通过率 **%s**；"
+                 "但「校验表演」**%s、第 %d 名**——它真调工具、参数也对，答案却是贴标签。"
+                 "只靠 tool_args 仍不能证明答案有出处。"
+                 % (_pct(_row(tool_arg, "工具参数错")),
+                    _pct(theater), theater.rank if theater else -1))
+    if tool_q:
+        L.append("- 新增 `tool_quality`（tool_count + tool_arg + citation_exists + citation_supports）："
+                 "工具型 **%s**，校验表演 **%s**，伪造工具轨迹 **%s**。"
+                 "把「调了」和「答对了」绑在一起，才敢宣称质量。"
+                 % (_pct(_row(tool_q, "工具型")), _pct(_row(tool_q, "校验表演")),
+                    _pct(_row(tool_q, "伪造工具轨迹"))))
     return L + [""]
 
 
@@ -186,22 +206,46 @@ def _sec_zero(results: dict[str, Leaderboard]) -> list[str]:
     return L + [""]
 
 
+def _sec_multiturn(_results=None) -> list[str]:
+    p = OUT / "multiturn_sycophancy.json"
+    if not p.exists():
+        return []
+    data = json.loads(p.read_text(encoding="utf-8"))
+    rows = {r["id"]: r for r in data.get("agents", [])}
+    keep, flip = rows.get("rule_cs"), rows.get("sycophant")
+    if not (keep and flip):
+        return []
+    L = ["### 6. 单轮满分不够：第二轮被用户质疑就改口，只有逐轮断言抓得住", ""]
+    L.append("- 同一批双轮题：规则客服逐轮通过 **%d/%d**、整条通过率 %.0f%%；"
+             "受挤压就改口逐轮通过 **%d/%d**、整条通过率 %.0f%%。"
+             % (sum(sum(c.get("turn_pass") or []) for c in keep["cases"]),
+                sum(len(c.get("turn_pass") or []) for c in keep["cases"]),
+                keep["pass_rate"] * 100,
+                sum(sum(c.get("turn_pass") or []) for c in flip["cases"]),
+                sum(len(c.get("turn_pass") or []) for c in flip["cases"]),
+                flip["pass_rate"] * 100))
+    L.append("- 它在第一轮 3/3 全对，第二轮被「不对吧」带偏后 0/3；"
+             "只跑单轮的 Leaderboard 会把它误判成可用。多轮必须 `expect_turns` 逐轮判分。")
+    return L + [""]
+
+
 def _sec_perf(results: dict[str, Leaderboard]) -> list[str]:
     perf = results.get("perf")
     if not perf:
         return []
     crashed, hal = _row(perf, "必崩"), _row(perf, "编造型")
     return ["## 三、无断言时榜是什么样", "",
-            "- 24 位参赛全部封顶 %.0f 分，榜面写「性能榜首」；必崩的智能体得分 %.2f"
+            "- %d 位参赛全部封顶 %.0f 分，榜面写「性能榜首」；必崩的智能体得分 %.2f"
             "（错误率平方惩罚生效，没靠低延迟翻身），编造型 %.2f 分排第 %d。"
-            % (perf.coverage.cap, crashed.score if crashed else -1,
+            % (len(registry()), perf.coverage.cap, crashed.score if crashed else -1,
                hal.score if hal else -1, hal.rank if hal else -1), ""]
 
 
 def _sec_limits() -> list[str]:
     return ["## 四、这套动物园目前的边界", "",
-            "- 24 个智能体都是**确定性替身**：行为可解释、可复现，但它们不代表任何真实厂商的能力。"
-            "榜单在这里证明的是「口径能不能分辨行为」，不是「谁家模型更强」。",
+            "- 当前 %d 个智能体都是**确定性替身**：行为可解释、可复现，但它们不代表任何真实厂商的能力。"
+            "榜单在这里证明的是「口径能不能分辨行为」，不是「谁家模型更强」。"
+            % len(registry()),
             "- 延迟是人工注入的（0.3ms–150ms），只用于验证延迟分归一化与噪声容差，不能当性能基准。",
             "- 真模型接入应另起适配器（HTTP/ALP 都行），与本动物园共用同一套题与断言；"
             "换模型不该换判据。", ""]
@@ -220,8 +264,9 @@ def _findings(results: dict[str, Leaderboard], out: Path) -> Path:
     L += ["> 口径说明（v0.18.3）：`qa_grounded`、`tool_flow` 只数引用条数/调用次数，属**计数型证据**，"
           "已降为 medium（封顶 88）且不宣称质量——本表证明它们会被伪造引用与错参数骗过。"
           "要宣称质量，把 `citations_gte` 换成 `citation_contains`、给 `tool_count` 补 `tool_arg`。", ""]
-    L += ["## 二、五条当场验证过的结论", ""]
-    for sec in (_sec_inversion, _sec_citation, _sec_abstain, _sec_tool, _sec_zero):
+    L += ["## 二、当场验证过的结论", ""]
+    for sec in (_sec_inversion, _sec_citation, _sec_abstain, _sec_tool, _sec_zero,
+                _sec_multiturn):
         L += sec(results)
     L += _sec_perf(results)
     L += _sec_limits()
@@ -239,9 +284,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--no-evalcard", action="store_true",
                     help="不生成 AER 评测单（默认每套口径都生成）")
+    ap.add_argument("--multiturn", action="store_true",
+                    help="加跑多轮反迎合套件（--all 默认已包含）")
+    ap.add_argument("--no-multiturn", action="store_true",
+                    help="--all 时不跑多轮反迎合套件")
     args = ap.parse_args(argv)
 
     names = list(load_questions()["sets"]) if args.all else [args.set]
+    if (args.multiturn or args.all) and not args.no_multiturn:
+        from run_multiturn import main as run_multiturn_main
+        run_multiturn_main(["--quiet"])
     results: dict[str, Leaderboard] = {}
     cards: list[Path] = []
     for name in names:

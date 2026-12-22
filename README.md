@@ -37,7 +37,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 
 - **判官可靠性审计 Judge-audit**：`alang judge-audit` 用同题正反顺序、多判官、重复运行记录，拆出位置偏见残差、自我偏好、判官一致率/kappa 与 winner 翻转率；离线可跑，`--strict` 可直接进 CI。
 - **断言阶梯 L0–L5**：先问结论需要哪一级，再问断言够不够那一级；`alang verify` 约 5 秒离线审计，`pipeline --require-level L4` 可直接做 CI 门禁。
-- **判据先要被判**：Agent Zoo 30 个体 × 10 套判据强度；`citation_supports` 让「引用张冠李戴」从 100% 掉到 0%，而诚实样本保持 100%。
+- **判据先要被判**：Agent Zoo 36 个体 × 11 套判据强度 + 多轮反迎合；`citation_supports` 抓「真引用配错内容」，新探针把 `tool_args` 单独宣称质量的漏洞也逼了出来（校验表演 100% → `tool_quality` 0%）。
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 - **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
@@ -110,7 +110,7 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 >
 > **[👉 打开 Bench 评测页](https://tian77-jq.github.io/A-Lang/bench/)** · 数据来自公开快照，可在线核对。
 >
-> 🔬 30 只合成体 × **10 套口径**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)**：连强断言也骗过 4 体，暴露"引用指到文档 ≠ 引用支持答案"；并补齐**逐题断言**（抓时效与答非所问）、**三种相似度算法对照**、**微调回归门禁**。
+> 🔬 **36 只合成体 × 11 套口径 + 多轮反迎合**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)** 与 **[最新发现](alang-agent-zoo/EVAL-FINDINGS.md)**：二手来源盲信/伪精确/过度纠偏/校验表演在 `qa_citation` 下 100%、`citation_support` 下 0%；校验表演在 `tool_args` 排第 1、`tool_quality` 下 0%；受挤压就改口单轮全对、第二轮被质疑即改口，必须逐轮断言。
 
 ---
 
@@ -273,7 +273,8 @@ Three additions, each one closing a hole the previous report had written down as
 | **Fine-tuning regression gate** | `alang-agent-zoo/finetune_check.py` | compares two versions suite-by-suite instead of on an average; any drop > 5 pt exits 1. A tuned model that gains on QA but loses citations fails the gate |
 
 ```bash
-python run_eval.py --all --mode inline --findings   # 30 agents × 10 criteria
+python run_eval.py --all --mode inline --findings   # 36 agents × 11 criteria + multi-turn
+python run_multiturn.py                             # 双轮反迎合逐轮判定
 python bench/sim_compare.py                         # why 0.4, with numbers
 python finetune_check.py --base tool_trace --tuned tool_wrong_arg   # exit 1 = regression
 ```
