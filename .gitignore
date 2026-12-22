@@ -54,3 +54,8 @@ alang-agent-zoo/bench/logs/
 # ---- 跨框架实测的隔离安装目录（很大，不入库）----
 .agent_cross_vendor/
 
+# ---- 本地发布会话（含登录态，绝不入库）----
+.chrome-*/
+.edge-pub/
+chrome_session_backup/
+

@@ -1,0 +1,133 @@
+{
+  "project": "A-Lang",
+  "captured_at": "2026-12-22 17:50:00 +08:00",
+  "platforms": [
+    {
+      "name": "CSDN",
+      "published_count": 3,
+      "read_metric": "阅读量",
+      "reads": 846,
+      "likes": 8,
+      "favorites": 25,
+      "status": "已发布",
+      "notes": "CSDN 创作中心作品数据页总量；未拿到逐篇阅读"
+    },
+    {
+      "name": "小红书",
+      "published_count": 5,
+      "read_metric": "笔记管理页首列计数（推断为浏览/观看）",
+      "reads": 34,
+      "likes": 0,
+      "favorites": 2,
+      "status": "5 篇已发布，最新 1 篇待审核",
+      "notes": "内容分析页提示暂未开通数据权限，无法二次核验首列指标名；2 为页面另一列收藏类计数"
+    },
+    {
+      "name": "知乎",
+      "published_count": 7,
+      "read_metric": "阅读",
+      "reads": 22,
+      "likes": 1,
+      "favorites": 3,
+      "status": "已发布",
+      "notes": "12-22 新发 4 篇阅读 0-6；逐篇数据来自创作中心内容分析"
+    },
+    {
+      "name": "阿里云开发者社区",
+      "published_count": 1,
+      "read_metric": "阅读",
+      "reads": 20,
+      "likes": null,
+      "favorites": null,
+      "status": "已发布",
+      "notes": "《智能体也会“过拟合”…》文章页"
+    },
+    {
+      "name": "掘金",
+      "published_count": 3,
+      "read_metric": "阅读",
+      "reads": 14,
+      "likes": null,
+      "favorites": null,
+      "status": "旧文已发布；新文账号受限未成功发布",
+      "notes": "个人主页侧栏 3 篇文章 / 14 阅读 / 0 粉丝"
+    },
+    {
+      "name": "微信公众号",
+      "published_count": 2,
+      "read_metric": "阅读",
+      "reads": 7,
+      "likes": null,
+      "favorites": null,
+      "status": "已发表 2 篇；三协议文章保存草稿，待扫码验证",
+      "notes": "发表记录：今天 09:24 阅读 0；周六 13:51 阅读 7；总用户数 0"
+    },
+    {
+      "name": "腾讯云开发者社区",
+      "published_count": 1,
+      "read_metric": "阅读",
+      "reads": 2,
+      "likes": 0,
+      "favorites": 0,
+      "status": "旧文已发布；新文审核中",
+      "notes": "账号累计阅读量 2"
+    },
+    {
+      "name": "51CTO",
+      "published_count": 0,
+      "read_metric": "阅读",
+      "reads": 0,
+      "likes": 0,
+      "favorites": 0,
+      "status": "新文待审核；公开博客暂无内容",
+      "notes": "创作中心数据页显示 --，公开博客人气 0 / 原创 0"
+    },
+    {
+      "name": "开源中国",
+      "published_count": 0,
+      "read_metric": "阅读",
+      "reads": 0,
+      "likes": null,
+      "favorites": null,
+      "status": "自动审核未通过，已提交人工复审",
+      "notes": "可见文章页显示未通过 / 待复审，阅读 0"
+    },
+    {
+      "name": "InfoQ",
+      "published_count": 0,
+      "read_metric": "阅读",
+      "reads": 0,
+      "likes": null,
+      "favorites": null,
+      "status": "已提交创作者申请，尚无已发布文章",
+      "notes": "不计入已发布统计"
+    }
+  ],
+  "platform_reads_total": 945,
+  "platform_reads_strict_labeled_only": 911,
+  "github": {
+    "stars": 0,
+    "forks": 0,
+    "watchers": 0,
+    "open_issues": 0,
+    "views_14d": 7,
+    "views_14d_uniques": 3,
+    "clones_14d": 472,
+    "clones_14d_uniques": 191,
+    "referrers_14d": [],
+    "latest_tag": "v0.19.10",
+    "paths_14d": [
+      {"path": "/tian77-jq/A-Lang/tree/main/.github/workflows", "count": 3, "uniques": 2},
+      {"path": "/tian77-jq/A-Lang/releases/tag/v0.18.0", "count": 3, "uniques": 1},
+      {"path": "/tian77-jq/A-Lang", "count": 1, "uniques": 1}
+    ]
+  },
+  "pypi": {
+    "package": "alang-dsl",
+    "latest_version": "0.19.9",
+    "downloads_last_day": 20,
+    "downloads_last_week": 69,
+    "downloads_last_month": 1109,
+    "note": "PyPI 最新版本落后 GitHub Tag v0.19.10 一个版本"
+  }
+}

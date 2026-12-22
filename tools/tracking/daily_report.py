@@ -104,6 +104,18 @@ def fetch_github(token: str | None) -> dict[str, Any]:
                     out["latest_release"] = d[0].get("tag_name")
             except Exception:  # noqa: BLE001
                 out[key + "_count"] = None
+        for key, ep in [("referrers", "traffic/popular/referrers"),
+                        ("paths", "traffic/popular/paths")]:
+            try:
+                d = _get(f"{base}/{ep}", token)
+                out[key] = [{
+                    "label": x.get("referrer") or x.get("path") or "",
+                    "title": x.get("title") or "",
+                    "count": x.get("count"),
+                    "uniques": x.get("uniques"),
+                } for x in d[:10]]
+            except Exception as exc:  # noqa: BLE001
+                out[key] = {"error": "%s: %s" % (type(exc).__name__, exc)}
     else:
         out["traffic_note"] = "无 git 凭据，traffic 访问/克隆数据不可得"
     return out
@@ -125,6 +137,11 @@ def fetch_pypi() -> dict[str, Any]:
             out[key] = _get(base + "/" + ep).get("data")
         except Exception as exc:  # noqa: BLE001
             out[key + "_error"] = "%s: %s" % (type(exc).__name__, exc)
+    try:
+        meta = _get("https://pypi.org/pypi/" + PYPI_PKG + "/json")
+        out["latest_version"] = (meta.get("info") or {}).get("version")
+    except Exception as exc:  # noqa: BLE001
+        out["latest_version_error"] = "%s: %s" % (type(exc).__name__, exc)
     return out
 
 
@@ -208,6 +225,23 @@ def _section_github(g: dict[str, Any]) -> list[str]:
     L.append("| 最新 Tag | %s |" % _fmt_v(g.get("latest_tag")))
     L.append(_traffic_row("近14天访问量", g.get("views", {})))
     L.append(_traffic_row("近14天克隆量", g.get("clones", {})))
+    refs = g.get("referrers")
+    if isinstance(refs, list):
+        if refs:
+            L += ["", "**近14天外部引荐来源**：", "",
+                  "| 来源 | 访问 | 独立 |", "|---|---:|---:|"]
+            for x in refs:
+                L.append("| %s | %s | %s |" % (
+                    _fmt_v(x.get("label")), _fmt_v(x.get("count")),
+                    _fmt_v(x.get("uniques"))))
+        else:
+            L += ["", "**近14天外部引荐来源**：无记录（GitHub 仅保留近 14 天且样本过小时可能为空）"]
+    paths = g.get("paths")
+    if isinstance(paths, list) and paths:
+        L += ["", "**近14天热门路径**：", ""]
+        for x in paths[:5]:
+            L.append("- `%s`：%s 次（%s 独立）" % (
+                x.get("label"), _fmt_v(x.get("count")), _fmt_v(x.get("uniques"))))
     for key, note in (("base_error", "> ⚠️ GitHub 基础指标获取失败：%s"),
                       ("traffic_note", "> 说明：%s")):
         if g.get(key):
@@ -221,7 +255,8 @@ def _section_pypi(p: dict[str, Any]) -> list[str]:
     L = ["## 三、PyPI 下载详情", "",
          "- 近 1 天 / 7 天 / 30 天：**%s / %s / %s**" % (
              _fmt_v(recent.get("last_day")), _fmt_v(recent.get("last_week")),
-             _fmt_v(recent.get("last_month")))]
+             _fmt_v(recent.get("last_month"))),
+         "- PyPI 最新版本：**%s**" % _fmt_v(p.get("latest_version"))]
     overall = p.get("overall") or []
     if isinstance(overall, list) and overall:
         by_day: dict[Any, dict[Any, Any]] = {}
@@ -272,6 +307,7 @@ def _section_pypi(p: dict[str, Any]) -> list[str]:
 def _section_summary(rec: dict[str, Any]) -> list[str]:
     g = rec.get("github", {})
     recent = (rec.get("pypi") or {}).get("recent", {})
+    pypi_version = (rec.get("pypi") or {}).get("latest_version")
     star, ld = g.get("stars"), recent.get("last_day")
     L = ["## 四、一句话小结", ""]
     if isinstance(star, int) and isinstance(ld, int):
@@ -282,6 +318,10 @@ def _section_summary(rec: dict[str, Any]) -> list[str]:
                 recent.get("last_month", 0), (g.get("pushed_at") or "-")[:10]))
     else:
         L.append("部分数据源不可用，已在上文如实标注 N/A；详见概览表。")
+    if pypi_version and g.get("latest_tag") and pypi_version != g.get("latest_tag"):
+        L.append("")
+        L.append("> ⚠️ 版本提示：PyPI 为 `%s`，GitHub 最新 Tag 为 `%s`，两者未同步。" % (
+            pypi_version, g.get("latest_tag")))
     L += ["", "---", "",
           "_数据来源：GitHub REST API、PyPI pypistats API。"
           "所有数字取自实时公开接口，未做估算。_"]
