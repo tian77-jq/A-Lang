@@ -59,3 +59,6 @@ alang-agent-zoo/bench/logs/
 .edge-pub/
 chrome_session_backup/
 
+# ---- 内部数据总档案（长期资产，绝不入库/不推送）----
+project-archive/
+
