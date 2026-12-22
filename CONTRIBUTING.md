@@ -30,7 +30,7 @@ python tests/smoke.py
 
 ```bash
 python -m compileall -q alang
-python tests/smoke_v02.py          # 全量 smoke 建议把 tests/smoke_v*.py 都跑一遍
+python tests/run_smoke_all.py     # 一键跑完全部离线 smoke（自动设置 PYTHONPATH）
 python -m alang quality --strict   # 要求 error=0 warning=0
 python tools/suite_gate_selftest.py
 ```

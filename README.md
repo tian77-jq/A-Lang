@@ -62,6 +62,8 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 
 每条命令都输出 Markdown + JSON（可接 CI），报告结构统一为「先结论、再证据、再建议」。
 
+> **如果 A-Lang 帮你省了一次评测返工**：欢迎给仓库一个 [Star](https://github.com/tian77-jq/A-Lang)，或把真实失败案例 / 想接入的框架发到 [Issues](https://github.com/tian77-jq/A-Lang/issues) · [Discussions](https://github.com/tian77-jq/A-Lang/discussions)。被采纳的案例会进入回归集和下一版发布说明。
+
 ### 和常见工具的区别（定位差异，不是优劣）
 
 | 你可能已经用过 | 它擅长的 | A-Lang 多走的一步 |
