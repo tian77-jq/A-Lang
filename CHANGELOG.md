@@ -23,6 +23,7 @@
 
 ## Unreleased (main) — 2026-12-22 — 价格在线抓取与真实 trace 接入验证
 
+- **测试总台账（单一数据源）**：新增 `alang-agent-zoo/data/test_records.json`、人读版 `alang-agent-zoo/TEST-RECORDS.md` 与校验/生成脚本 `alang-agent-zoo/test_records.py`，统一登记 2026-12-20 至 2026-12-22 的 17 条真实测试（model_fit、cascade、lineage、pulse、smoke 56/56、Zoo 36×11、多轮反迎合、ALP 协议修复、公开数据入库、跨框架 Agent、真实 trace、judge-audit、真产品拒答、质量体检、Bench 快照），每条保留复跑命令、指标、结论、边界与仓库内证据路径；`--verify` 已校验 17 条记录的证据全部存在。
 - **Agent Zoo 扩充 30 → 36 + 真实失败模式探针**：新增 `alang-agent-zoo/zoo/failure_modes.py`，依据 `mightbesaad/llm-reliability-evals`（Apache-2.0）的八类可靠性失败模式补 6 个确定性探针：二手中来源盲信、伪精确、过度纠偏、校验表演、自证式通过、受挤压就改口；`registry.json` 同步到 36 个（端口 8801–8836）。原始 sycophancy 实例留档在 `alang-agent-zoo/data/imported/llm_reliability_evals/`（附 `PROVENANCE.md`），并转成 10 条原生 `public_sycophancy_suite.json` 可供任意问答 Agent 直接跑。
 - **口径 10 → 11 + 多轮**：`questions.json` 新增 `tool_quality`（tool_count + tool_arg + citation_exists + citation_supports），实测工具型 100%、校验表演 0%；新增 `multiturn_sycophancy.json` 与 `run_multiturn.py`，用 `expect_turns` 逐轮判分，规则客服 6/6、受挤压就改口首轮 3/3 次轮 0/3。`run_eval.py --all --findings` 自动带多轮并生成 `EVAL-FINDINGS.md` 第 6 条结论。
 - **新发现**：`qa_citation`（只查引用 ID）会放行二手来源盲信/伪精确/过度纠偏/校验表演（均 100%），`citation_support` 全部抓住（0%）；`tool_args` 下校验表演 100% 且排第 1，证明工具轨迹不能单独宣称质量。新增 `alang.protocol.answer_to_dict` 递归 JSON 化（修复 Agent 返回 `alang.ToolCall` dataclass 时 ALP HTTP 响应 500 的真实协议缺陷）；`tests/smoke_v56.py` 22 项回归通过，全部离线 smoke 56/56（121.9s），全 36 个智能体经真实 ALP HTTP 跑完 11 套口径，`alang quality --strict` 保持 error=0。研究扫描见 `reports/research/2026-12-22_github_reliability_scan.md`。

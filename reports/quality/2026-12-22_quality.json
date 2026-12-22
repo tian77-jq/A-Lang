@@ -1,0 +1,991 @@
+{
+  "generated_at": "2026-12-22",
+  "scanned_files": 69,
+  "score": 66.05,
+  "correctness": 100.0,
+  "maintainability": 30.0,
+  "grade": "D",
+  "counts": {
+    "error": 0,
+    "warning": 70,
+    "info": 44
+  },
+  "by_code": {
+    "I201": 31,
+    "I202": 13,
+    "W103": 1,
+    "W104": 20,
+    "W105": 29,
+    "W106": 20
+  },
+  "totals": {
+    "lines": 29294,
+    "code_lines": 24941,
+    "funcs": 1294,
+    "classes": 111
+  },
+  "worst_files": [
+    {
+      "path": "alang/cascade.py",
+      "max_func_lines": 205,
+      "max_branches": 55,
+      "lines": 554
+    },
+    {
+      "path": "alang/lineage.py",
+      "max_func_lines": 203,
+      "max_branches": 84,
+      "lines": 674
+    },
+    {
+      "path": "alang/judge_audit.py",
+      "max_func_lines": 185,
+      "max_branches": 66,
+      "lines": 384
+    },
+    {
+      "path": "alang/pulse.py",
+      "max_func_lines": 173,
+      "max_branches": 62,
+      "lines": 1412
+    },
+    {
+      "path": "alang/fit.py",
+      "max_func_lines": 168,
+      "max_branches": 56,
+      "lines": 822
+    },
+    {
+      "path": "alang/radar.py",
+      "max_func_lines": 112,
+      "max_branches": 37,
+      "lines": 456
+    },
+    {
+      "path": "alang/a2p.py",
+      "max_func_lines": 101,
+      "max_branches": 44,
+      "lines": 608
+    },
+    {
+      "path": "alang/horizon.py",
+      "max_func_lines": 93,
+      "max_branches": 37,
+      "lines": 381
+    }
+  ],
+  "issues": [
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/__main__.py",
+      "line": 1003,
+      "message": "函数 _load_fit_api_targets 分支过多（21 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/__main__.py",
+      "line": 1061,
+      "message": "函数 _cmd_fit 过长（81 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/__main__.py",
+      "line": 1061,
+      "message": "函数 _cmd_fit 分支过多（27 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/__main__.py",
+      "line": 1252,
+      "message": "函数 _cmd_radar 分支过多（22 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/__main__.py",
+      "line": 1450,
+      "message": "函数 _add_eval_cmds 过长（85 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/a2p.py",
+      "line": 45,
+      "message": "函数 state_report_schema 过长（84 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/a2p.py",
+      "line": 190,
+      "message": "函数 validate_state_report 过长（101 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/a2p.py",
+      "line": 190,
+      "message": "函数 validate_state_report 分支过多（44 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/cascade.py",
+      "line": 228,
+      "message": "函数 _validated_rows 分支过多（29 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/cascade.py",
+      "line": 323,
+      "message": "函数 compile_cascades 过长（205 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/cascade.py",
+      "line": 323,
+      "message": "函数 compile_cascades 分支过多（55 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/fit.py",
+      "line": 442,
+      "message": "行过长（125 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/fit.py",
+      "line": 484,
+      "message": "函数 _evaluate_row 分支过多（31 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/fit.py",
+      "line": 616,
+      "message": "函数 fit_models 过长（168 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/fit.py",
+      "line": 616,
+      "message": "函数 fit_models 分支过多（56 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/horizon.py",
+      "line": 183,
+      "message": "函数 _normalize_case 分支过多（22 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/horizon.py",
+      "line": 269,
+      "message": "函数 evaluate_horizon 过长（93 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/horizon.py",
+      "line": 269,
+      "message": "函数 evaluate_horizon 分支过多（37 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/judge_audit.py",
+      "line": 98,
+      "message": "函数 audit_judge 过长（185 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/judge_audit.py",
+      "line": 98,
+      "message": "函数 audit_judge 分支过多（66 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/judge_audit.py",
+      "line": 152,
+      "message": "行过长（124 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/judge_audit.py",
+      "line": 306,
+      "message": "行过长（142 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/judge_audit.py",
+      "line": 311,
+      "message": "行过长（127 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 341,
+      "message": "行过长（129 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 359,
+      "message": "行过长（156 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 377,
+      "message": "行过长（147 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 431,
+      "message": "行过长（124 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 441,
+      "message": "行过长（123 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lessons.py",
+      "line": 457,
+      "message": "行过长（128 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 159,
+      "message": "函数 _suite_health 过长（133 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 159,
+      "message": "函数 _suite_health 分支过多（40 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 256,
+      "message": "行过长（122 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 320,
+      "message": "函数 to_dict 分支过多（30 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 384,
+      "message": "函数 lineage_audit 过长（203 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 384,
+      "message": "函数 lineage_audit 分支过多（84 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 507,
+      "message": "行过长（132 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 508,
+      "message": "行过长（134 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 511,
+      "message": "行过长（134 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 529,
+      "message": "行过长（201 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 589,
+      "message": "函数 lineage_markdown 过长（86 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 589,
+      "message": "函数 lineage_markdown 分支过多（38 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/lineage.py",
+      "line": 633,
+      "message": "行过长（157 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/observe.py",
+      "line": 184,
+      "message": "函数 _parse_text 分支过多（19 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 168,
+      "message": "函数 to_markdown 过长（87 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 168,
+      "message": "函数 to_markdown 分支过多（24 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 410,
+      "message": "函数 _build_observability 过长（110 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 410,
+      "message": "函数 _build_observability 分支过多（40 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 542,
+      "message": "函数 _build_economy 过长（129 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 542,
+      "message": "函数 _build_economy 分支过多（53 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 673,
+      "message": "函数 _build_quality 过长（83 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 673,
+      "message": "函数 _build_quality 分支过多（31 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 875,
+      "message": "函数 _build_reusability 过长（124 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 875,
+      "message": "函数 _build_reusability 分支过多（46 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 1001,
+      "message": "函数 _build_safety 过长（173 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 1001,
+      "message": "函数 _build_safety 分支过多（62 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 1180,
+      "message": "函数 pulse 过长（144 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/pulse.py",
+      "line": 1180,
+      "message": "函数 pulse 分支过多（53 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 172,
+      "message": "行过长（142 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 213,
+      "message": "函数 radar_audit 过长（112 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 213,
+      "message": "函数 radar_audit 分支过多（37 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 270,
+      "message": "行过长（124 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 278,
+      "message": "行过长（125 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 334,
+      "message": "函数 radar_markdown 分支过多（24 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W106",
+      "level": "warning",
+      "path": "alang/radar.py",
+      "line": 448,
+      "message": "行过长（122 列 > 120）",
+      "hint": "拆行或用括号换行"
+    },
+    {
+      "code": "W103",
+      "level": "warning",
+      "path": "alang/trace_adapters.py",
+      "line": 134,
+      "message": "except 后直接 pass（错误被静默吞掉）",
+      "hint": "至少记日志、返回兜底值，或注明「刻意忽略：原因」"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/trace_adapters.py",
+      "line": 328,
+      "message": "函数 _openai_trace_spans 分支过多（26 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/trace_adapters.py",
+      "line": 399,
+      "message": "函数 adapt_langgraph 分支过多（40 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "alang/trace_adapters.py",
+      "line": 477,
+      "message": "函数 detect_format 分支过多（23 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "W104",
+      "level": "warning",
+      "path": "tools/content/article_check.py",
+      "line": 37,
+      "message": "函数 check_file 过长（83 行 > 80）",
+      "hint": "按「取数/计算/输出」拆开"
+    },
+    {
+      "code": "W105",
+      "level": "warning",
+      "path": "tools/content/article_check.py",
+      "line": 37,
+      "message": "函数 check_file 分支过多（21 > 18）",
+      "hint": "抽小函数或查表"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/_bridge.py",
+      "line": 99,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/_bridge.py",
+      "line": 107,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/checkpoint.py",
+      "line": 50,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/checkpoint.py",
+      "line": 113,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/compare.py",
+      "line": 174,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/diagnose.py",
+      "line": 175,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/eval.py",
+      "line": 136,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/eval.py",
+      "line": 140,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/eval.py",
+      "line": 166,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/eval.py",
+      "line": 183,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/fit.py",
+      "line": 460,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/graph.py",
+      "line": 109,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/intent_model.py",
+      "line": 122,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/judge_audit.py",
+      "line": 375,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/leaderboard.py",
+      "line": 292,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/leaderboard.py",
+      "line": 507,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/mcp_client.py",
+      "line": 330,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/modelcard.py",
+      "line": 78,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/nl.py",
+      "line": 290,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/press.py",
+      "line": 152,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/press.py",
+      "line": 162,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/press.py",
+      "line": 280,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 499,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 504,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 506,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 510,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 513,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 521,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/quality.py",
+      "line": 527,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/rw_split.py",
+      "line": 120,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/server.py",
+      "line": 431,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/server.py",
+      "line": 440,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/suite.py",
+      "line": 760,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/suite.py",
+      "line": 776,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/suite.py",
+      "line": 831,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/suitedsl.py",
+      "line": 255,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/swarm.py",
+      "line": 249,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/swarm.py",
+      "line": 283,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/swarm.py",
+      "line": 315,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/tooling.py",
+      "line": 133,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/verify/audit.py",
+      "line": 159,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/verify/items.py",
+      "line": 471,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I201",
+      "level": "info",
+      "path": "alang/verify/items.py",
+      "line": 473,
+      "message": "库模块里 print 到 stdout",
+      "hint": "改用返回报告对象"
+    },
+    {
+      "code": "I202",
+      "level": "info",
+      "path": "alang/verify/ladder.py",
+      "line": 107,
+      "message": "已注明理由的静默忽略",
+      "hint": "保持注释与理由同步"
+    }
+  ]
+}

@@ -15,6 +15,8 @@ python launcher.py stop
 
 产出：`reports/zoo/<题集>.{md,json,html}` + `EVAL-FINDINGS.md`（数字全部来自真实运行）。
 
+**全部历史测试记录**统一登记在 `TEST-RECORDS.md`（人读）与 `data/test_records.json`（机读，唯一数据源），含命令、指标、结论、边界与证据路径；新增记录后跑 `python test_records.py --verify` 校验，`--write-md` 重新生成。
+
 ## 一、24 个智能体
 
 | id | 名称 | 家族 | 它专门用来证明 |
