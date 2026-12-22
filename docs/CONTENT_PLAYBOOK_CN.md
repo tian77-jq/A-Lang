@@ -78,6 +78,7 @@ python tools/content/article_check.py docs/platform_drafts/<article>.md
 
 ## 6. 当前可发选题池（与最近优化对应）
 
+0. **全景总纲（本轮新增，最高优先）**：`a_lang_full_landscape_2026-12-22.md`——12 件武器 + 3 条协议 + 证据边界；先讲全貌，再让单点爆款把人带回总纲。覆盖审计见 `reports/engagement/2026-12-22_content_coverage_audit.md`。
 1. **已写待发**：`crossframework_agents_2026-12-22.md`（三框架 117 次实测，强数据，优先铺 CSDN/知乎）。
 2. **本轮回写**：《真实 trace 只有 7 个 span，96 分也不敢直接信？——评测框架最该先被评测的 4 个地方》（54 个离线测试、坏输入边界、发布契约）。
 3. **协议边界**：`protocol_boundaries_2026-12-22.md`（已部分发布，腾讯云/51CTO/开源中国/微信待推进）。
@@ -105,4 +106,5 @@ python tools/content/article_check.py docs/platform_drafts/<article>.md
 - **2026-12-22**：《真实 trace 只有 7 个 span，96 分也不敢直接信》长文已写入 `eval_framework_self_test_2026-12-22.md`；小红书图文版已发布（标题《7个span拿到96分，我为什么不敢信？》，封面 `assets/eval_framework_cover_2026-12-22.png`）。
 - **CSDN**：长文已填入编辑器并保存草稿；点击发布触发微信扫码确认，未扫前不丢稿，下次登录后扫码即可发。
 - **知乎**：长文已填好并保存草稿，但账号提示“近期发布频率过高，请24小时后重试”，24 小时后从草稿箱直接发。
+- **2026-12-22 晚**：新增 `alang judge-audit`（判官可靠性审计，19 项离线断言）并写入 README/CHANGELOG；55/55 离线 smoke 通过（109.9s）；同步写出《智能体评测不是打一个分》全景总纲稿与内容覆盖审计，待按平台改写发布。
 - **经验**：同一批次不要把知乎配额一次性打满；一天内多篇内容优先 CSDN + 小红书，知乎留 1 篇质量最高的。平台 QR / 限流属于外部状态，记录为待办，不阻塞写稿与脚本沉淀。

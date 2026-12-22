@@ -35,6 +35,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 
 **为什么是 A-Lang**
 
+- **判官可靠性审计 Judge-audit**：`alang judge-audit` 用同题正反顺序、多判官、重复运行记录，拆出位置偏见残差、自我偏好、判官一致率/kappa 与 winner 翻转率；离线可跑，`--strict` 可直接进 CI。
 - **断言阶梯 L0–L5**：先问结论需要哪一级，再问断言够不够那一级；`alang verify` 约 5 秒离线审计，`pipeline --require-level L4` 可直接做 CI 门禁。
 - **判据先要被判**：Agent Zoo 30 个体 × 10 套判据强度；`citation_supports` 让「引用张冠李戴」从 100% 掉到 0%，而诚实样本保持 100%。
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。

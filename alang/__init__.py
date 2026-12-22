@@ -30,6 +30,7 @@ from .compare import CompareReport, compare
 from .fit import FitReport, FitRequirement, FitRow, fit_demo, fit_models
 from .horizon import (HorizonReport, HorizonRequirement, evaluate_horizon,
                       horizon_demo)
+from .judge_audit import audit_judge, judge_audit_markdown, demo_cases as judge_audit_demo
 from .trace_adapters import (TRACE_FORMATS, adapt_trace, detect_format)
 from .cascade import CascadeReport, cascade_demo, compile_cascades
 from .pulse import (PulseDimension, PulseReport, demo_manifest, pulse,
@@ -142,6 +143,8 @@ __all__ = [
     "match_lessons", "list_lessons", "list_rule_layers", "get_lesson",
     # 可观测性体检（observe）：trace → 慢/错/成本/成熟度
     "observe", "ObserveReport", "demo_trace",
+    # 判官可靠性审计（LLM-as-Judge 位置偏见/自我偏好/一致性/重复稳定性）
+    "audit_judge", "judge_audit_markdown", "judge_audit_demo",
     "parse_intent", "NLIntent", "ACTIONS", "run", "register", "unregister",
     "clear_registry",
     "INTENT_ACTIONS", "build_intent_prompt", "parse_intent_label", "local_intent",

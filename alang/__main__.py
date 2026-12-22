@@ -1531,6 +1531,35 @@ def _add_eval_cmds(sub: Any) -> None:
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
     _add_horizon_cmd(sub)
+    _add_judge_audit_cmd(sub)
+
+
+def _add_judge_audit_cmd(sub: Any) -> None:
+    """判官可靠性审计（LLM-as-Judge 位置偏见 / 自我偏好 / 一致性 / 重复稳定性）。"""
+    ja = sub.add_parser("judge-audit", help="判官可靠性审计：位置偏见、自我偏好、判官一致性、重复翻转率")
+    ja.add_argument("--input", default=None, help="判官记录 JSON（数组或 {cases:[...]}）")
+    ja.add_argument("--demo", action="store_true", help="用内置合成演示数据")
+    ja.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    ja.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    ja.add_argument("--strict", action="store_true", help="verdict 不是 pass 时返回非零")
+    ja.set_defaults(func=_cmd_judge_audit)
+
+
+def _cmd_judge_audit(args: argparse.Namespace) -> int:
+    from .judge_audit import main as jamain
+
+    argv = []
+    if args.input:
+        argv += ["--input", args.input]
+    if args.demo:
+        argv.append("--demo")
+    if args.md:
+        argv += ["--md", args.md]
+    if args.json:
+        argv += ["--json", args.json]
+    if args.strict:
+        argv.append("--strict")
+    return jamain(argv)
 
 
 def _review_listing(kind: str) -> int:
