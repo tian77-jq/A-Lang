@@ -88,3 +88,14 @@ OpenAI Agents SDK 的单次通过率最高（94.9%），但 13 道题里只有 1
 - 本次原始结果与报告：`reports/crossframework_agents_2026-12-22/`（`crossframework.md` / `crossframework.json` / 三份 `attempts_*.json` / `manifest.json`）
 
 一句话：**Agent 框架的价值不在“帮你写一个 while 循环”，而在同样的模型下，能不能让工具链更稳、错误恢复更可靠、成本更可见。** 这三件事，都值得用同一套题真跑一遍再下结论。
+
+---
+
+**复现与反馈**
+
+- 安装（0.19.10 从 GitHub Release；PyPI 待同步）：`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl`
+- GitHub（MIT，欢迎 Star / Issue）：<https://github.com/tian77-jq/A-Lang>
+- 5 分钟上手：<https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md>
+- 真实问题/想接入的框架：<https://github.com/tian77-jq/A-Lang/issues/1>
+
+如果这篇帮你少踩一次选型或工具链的坑，欢迎给仓库一个 Star，或把你的失败 trace 发到 Issue——被采纳的案例会进入下一版回归集。
