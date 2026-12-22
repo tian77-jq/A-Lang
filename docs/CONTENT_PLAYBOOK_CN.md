@@ -48,7 +48,9 @@
 
 写作口吻：像一个工程师复盘踩坑，而不是产品发布会。术语第一次出现用一句口语解释。
 
-## 4. 平台改写矩阵
+## 4. 平台改写矩阵（简版）
+
+> 全平台逐项写法、当前登录/审核状态、旧文能否重发、资产缺口见 [`PLATFORM_PLAYBOOK_CN.md`](PLATFORM_PLAYBOOK_CN.md)。
 
 | 平台 | 角色 | 写法 | 频率/注意 |
 |---|---|---|---|
@@ -64,7 +66,8 @@
 发布前：
 
 ```bash
-python tools/content/article_check.py docs/platform_drafts/<article>.md
+python tools/content/article_check.py docs/platform_drafts/<article>.md --platform csdn
+# 其他平台：--platform zhihu | wechat | xiaohongshu
 ```
 
 必须满足：标题有数字/冲突；前 600 字有结论与数字；有真实实验或数据；有边界说明；有仓库/安装命令；有 Star/Issue/Discussions CTA。
