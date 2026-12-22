@@ -57,6 +57,12 @@ def test_schema_and_docs():
     ok("A2P_SPEC docs 与包内副本一致", doc_spec == pkg_spec and "a2p/1" in doc_spec)
     ok("规范包含关键边界说明",
        "不控制" in doc_spec and "ALP" in doc_spec and "horizon" in doc_spec)
+    doc_bounds = (ROOT / "docs" / "PROTOCOL_BOUNDARIES.md").read_text(encoding="utf-8")
+    pkg_bounds = (ROOT / "alang" / "specs" / "PROTOCOL_BOUNDARIES.md").read_text(encoding="utf-8")
+    ok("三协议边界文档 docs 与包内副本一致",
+       doc_bounds == pkg_bounds and all(x in doc_bounds for x in ("ALP", "A2P", "AER")))
+    ok("A2P 规范不再把测试编号当发布版本",
+       "在 v52" not in doc_spec and "alang/specs/PROTOCOL_BOUNDARIES.md" in doc_spec)
 
 
 def test_build_and_validate():

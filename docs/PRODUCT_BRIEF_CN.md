@@ -33,7 +33,9 @@ run("帮我比较 LangGraph 和 LlamaIndex")     # 一行自然语言，驱动�
 | 🧪 **评测中心** | 数据集、意图标注、P/R/F1、可信度(ECE)、代码可执行验证 | `Dataset` / `evaluate_intent` / `trust_report` / `verify_code` |
 | 🔥 **压力与混沌** | 精确令牌桶限速、并发压测、5 类故障注入、断点续跑 | `press` / `inject_faults` / `checkpointed_press` |
 | 🏆 **排行榜** | 多智能体同题同限速跑分，公开打分公式，"秒崩"服务无法靠快取胜 | `Leaderboard` / `leaderboard` |
-| 🔌 **ALP 评测协议** | 自创纯 HTTP 协议，第三方无需 import A-Lang 即可接入被评测 | `alp_serve` / `load_agent` |
+| 🔌 **ALP 评测协议** | 自创纯 HTTP 协议，第三方无需 import A-Lang 即可接入被评测（问答面） | `alp_serve` / `load_agent` |
+| 🧭 **A2P 状态上报协议** | 长程运行的 JSON/JSONL 状态报告：中断/恢复/步数预算/跨轮状态检查（过程面） | `alang.horizon` / `A2PRecorder` / `alang a2p validate` |
+| 🩺 **AER 评测单** | 评测后的指标、发现、改进建议与复跑命令，交接给下游（诊断面） | `eval_record` / `alang evalcard` |
 | 🧠 **意图识别小模型** | Qwen3-0.6B + LoRA 微调，98.7% test 准确率，本地零成本 | `local_intent` / `parse_intent` |
 | 🤖 **自然语言驱动** | 一句话驱动评测/压测/切片/诊断/列表，云端+本地三级回退 | `run` / `parse_intent` |
 
@@ -59,7 +61,7 @@ run("帮我比较 LangGraph 和 LlamaIndex")     # 一行自然语言，驱动�
 ## 四、设计亮点（为什么不是又一个玩具库）
 
 1. **零依赖、可离线**：核心纯标准库。云端 DeepSeek 带熔断器，失败或无 key 时**毫秒级回退本地**，不联网、不报错。设 `ALANG_LOCAL_ONLY=1` 可强制全程离线。
-2. **自创评测协议 ALP**：纯 HTTP（`/manifest` + `/eval`），第三方用任意语言写一个 HTTP 服务就能被评测，**不需要 import A-Lang**，5 分钟接入（见 `docs/ALP_QUICKSTART.md`）。
+2. **自创协议三件套：ALP / A2P / AER**：ALP（`alp/1`）是纯 HTTP 的问答面（`/manifest` + `/eval`），第三方用任意语言写一个 HTTP 服务就能被评测，**不需要 import A-Lang**（见 `docs/ALP_QUICKSTART.md`）；A2P（`a2p/1`）是过程面，用 JSON/JSONL 状态报告记录长程运行的中断、恢复与状态检查；AER（`aer/1`）是诊断面，把评测结果与可执行改进建议交接给下游。边界见 `docs/PROTOCOL_BOUNDARIES.md`。
 3. **排行榜防作弊**：打分 `100 × base × (1−error)²`，错误率平方惩罚——一个"秒崩"的服务无法靠低延迟登顶；延迟做 min-max 归一化和噪声容差，避免微秒抖动拉开虚假差距。
 4. **可信度可核验**：`trust_report()` 给出 ECE 校准误差与置信度差距，不只报一个准确率数字；`verify_code()` 真的把大模型生成的代码跑起来验证。
 5. **双驱动**：Python DSL 与自然语言等价——命令行 `python -m alang run "帮我压测 mock"` 一句话即可跑。

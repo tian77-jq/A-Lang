@@ -32,7 +32,7 @@
 - `alang horizon --input ...` 自动识别 A2P 输入并映射为长程指标：完成率、中断后恢复率、跨轮状态保持率、恢复尝试次数（缺失时可从 `events` 的 `recovery.attempt`/`run.resumed` 推导）、卡死率；缺失证据保持 `null`，不猜分；非法 A2P 明确报错（CLI 退出 2），不会静默当作旧格式。
 - CLI：`alang a2p spec | schema [--out] | demo [--out] | validate --input ... [--json ...]`；退出码 0 合规 / 1 有错误 / 2 读取或格式失败。
 - 文档与契约：`docs/A2P_SPEC.md`、`docs/A2P_STATE.schema.json`，并同步包内副本 `alang/specs/A2P_SPEC.md`、`alang/specs/A2P_STATE.schema.json`（`package-data` 增加 `specs/*.json`）；新增 `docs/PROTOCOL_BOUNDARIES.md` 明确「ALP 问答面 / A2P 过程面 / AER 诊断面」三分边界。
-- 测试：`tests/smoke_v52.py`（48 项）；回归通过 `smoke_v17` / `smoke_v19` / `smoke_v50` / `smoke_v51`。
+- 测试：`tests/smoke_v52.py`（50 项，含三协议边界文档副本同步校验）；回归通过 `smoke_v17` / `smoke_v19` / `smoke_v27` / `smoke_v32` / `smoke_v50` / `smoke_v51`。
 
 ### 边界
 

@@ -297,5 +297,5 @@ alang horizon --input runs.a2p.jsonl --gate
 ## 10. 历史与命名
 
 - **ALP**（Agent Link Protocol，`alp/1`）已在 v0.19 随 A-Lang 发布，用于第三方智能体一键接入评测。
-- **A2P**（`a2p/1`）在 v52 作为并列协议引入：取「Agent-to-Protocol」之意，强调智能体主动按协议上报自身运行状态；与 ALP 不冲突、不替代，两者可以同时使用。
-- 本规范正文在仓库 `docs/A2P_SPEC.md`，并同步打包到 `alang/specs/A2P_SPEC.md`；JSON Schema 同步为 `docs/A2P_STATE.schema.json` 与 `alang/specs/A2P_STATE.schema.json`。
+- **A2P**（`a2p/1`）在 2026-12-22 的 Unreleased 阶段作为并列协议引入：取「Agent-to-Protocol」之意，强调智能体主动按协议上报自身运行状态；与 ALP、AER 分工互补（问答面 / 过程面 / 诊断面），可以同时使用。
+- 本规范正文在仓库 `docs/A2P_SPEC.md`，并同步打包到 `alang/specs/A2P_SPEC.md`；JSON Schema 同步为 `docs/A2P_STATE.schema.json` 与 `alang/specs/A2P_STATE.schema.json`；三协议边界文档在 `docs/PROTOCOL_BOUNDARIES.md`，包内副本在 `alang/specs/PROTOCOL_BOUNDARIES.md`。
