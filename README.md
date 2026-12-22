@@ -596,6 +596,7 @@ The evaluation layer is identical for all four, which is what makes cross-backen
   `protocol: "a2p/1"` automatically, so no full trace or prompt upload is needed and A-Lang never
   controls the agent's internal flow. Protocol ≠ SDK: any language can emit the JSON.
   👉 Spec: [`docs/A2P_SPEC.md`](docs/A2P_SPEC.md) · Schema: [`docs/A2P_STATE.schema.json`](docs/A2P_STATE.schema.json) ·
+  Protocol boundaries (ALP = Q&A face, A2P = process face, AER = diagnosis face): [`docs/PROTOCOL_BOUNDARIES.md`](docs/PROTOCOL_BOUNDARIES.md) ·
   CLI: `alang a2p spec / schema / validate --input runs.a2p.jsonl / demo`.
 - **HTML report export (report)** — `report_html()` / `write_html()` turn any result object
   (`PressReport` / `CompareReport` / `IntentEvalReport` / `trust_report` / `ExecReport`) into a

@@ -31,14 +31,21 @@
 
 ---
 
-## 2. 与 ALP 的关系
+## 2. 与 ALP / AER 的关系
+
+三个协议各管一段：**ALP 管问答面，A2P 管过程面，AER 管诊断面**。完整边界见 [`PROTOCOL_BOUNDARIES.md`](PROTOCOL_BOUNDARIES.md)。
 
 | 协议 | 解决的问题 | 典型交换 | 现有入口 |
 |---|---|---|---|
-| **ALP**（`alp/1`） | 异构智能体**怎么问、怎么答**：请求归一化、回答字段统一、压测/一致性检查 | `GET /manifest`、`POST /eval` | `alang alp serve / verify / spec` |
-| **A2P**（`a2p/1`） | 长程运行**过程可核对**：中断、恢复、步数、状态检查 | JSON / JSONL 状态报告（文件或任意通道） | `alang a2p spec / schema / validate / demo`；`alang horizon` 自动识别 |
+| **ALP**（`alp/1`） | 异构智能体**怎么问、怎么答**：请求归一化（自然语言或代码驱动均可）、每轮回答字段统一、压测/一致性检查 | `GET /manifest`、`POST /eval`；响应含 `text` / `decision` / `citations` / `tool_calls` / `usage` / `error` 等 | `alang alp serve / verify / spec` |
+| **A2P**（`a2p/1`） | 长程运行**过程可核对**：中断、恢复、恢复尝试、步数预算、跨轮状态检查、过程事件节点 | JSON / JSONL 状态报告与 `events`（文件或任意通道） | `alang a2p spec / schema / validate / demo`；`alang horizon` 自动识别 |
+| **AER**（`aer/1`） | **评测结果与优化建议**：指标、发现、`improvements[]`（优先级/证据/动作/验收）、复跑命令 | `xxx.aer.json` + `xxx.aer.md` | `alang evalcard make / read / spec` |
 
-两者互补，不互相替代：一个只提供 HTTP 问答接口的 Agent 用 ALP 就能被评测；一个会跨小时运行、会被中断恢复的 Agent，还需要 A2P 把运行过程讲清楚。
+- **ALP 的输出是「单轮回答契约」**，不是整份评测报告：它带 `tool_calls`、`usage`、`citations` 等逐轮证据；**评测后的架构/模型/工具/路由优化建议不在 ALP 响应里**，而由 AER 基于聚合指标产出，避免把接入协议和诊断报告混在一起。
+- **A2P 的过程证据是 AER 的输入之一**：AER 可以同时消费 ALP 的问答指标与 A2P 的中断/恢复/状态证据，再给出分类改进建议。
+- **A2P 不搬运完整轨迹**：`events` 只记录过程节点，完整 trace 通过 `artifacts.trace_ref` 指针按需取。
+
+两者互补，不互相替代：一个只提供 HTTP 问答接口的 Agent 用 ALP 就能被评测；一个会跨小时运行、会被中断恢复的 Agent，还需要 A2P 把运行过程讲清楚；评测完成后，AER 把结论与下一步优化建议交给任意下游智能体。
 
 > 版本策略：`a2p/1` 与 `alp/1` 一样走「小版本只加可选字段、破坏性修改才升主版本」的路线。实现方遇到不认识的字段应忽略，不得因此拒收整条报告。
 
