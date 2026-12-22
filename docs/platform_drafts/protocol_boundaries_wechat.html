@@ -1,0 +1,190 @@
+<blockquote style="margin:16px 0;padding:12px 14px;background:#f0fdfa;border-left:3px solid #0ea5a4;color:#155e63;font-size:14px;line-height:1.8;">
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">先说结论：评测智能体不是「问一句、打个分」就完了。它至少有三次交接：<strong style="color:#0f172a;">怎么问、怎么答</strong>，<strong style="color:#0f172a;">长程运行中间发生了什么</strong>，<strong style="color:#0f172a;">评测完之后下一步改什么</strong>。A-Lang 现在的答案是三份独立协议：<strong style="color:#0f172a;">ALP 管问答面，A2P 管过程面，AER 管诊断面</strong>。三份契约各管一段，可以单独实现，也可以连起来用。</p>
+</blockquote>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">之前写 A2P 时我一直在强调一句话：A2P 不是 SDK，也不是运行器。它只约定一份 JSON 状态报告，让外部 runner 把中断、恢复、步数预算、跨轮状态检查写清楚，<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang horizon</code> 就能直接读。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">但写着写着发现，光说「A2P 管过程」还不够。<strong style="color:#0f172a;">ALP、A2P、AER 三者到底谁管什么、谁不该管什么，必须一次讲清楚</strong>，否则边界一乱，协议就会变成什么都往里塞的大筐。</p>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">一、为什么不能做一个「全能协议」</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">最直接的诱惑是：既然 ALP 已经管智能体接入了，那把它扩一扩，加上过程事件、加上评测报告、再加上架构优化建议，不就行了？</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">不行。这三个东西的<strong style="color:#0f172a;">数据来源、产出时机、消费方</strong>完全不同：</p>
+<table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;line-height:1.6;color:#334155;">
+<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f1f5f9;font-weight:700;text-align:left;"ead>
+<tr>
+<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f1f5f9;font-weight:700;text-align:left;">协议</th>
+<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f1f5f9;font-weight:700;text-align:left;">回答的问题</th>
+<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f1f5f9;font-weight:700;text-align:left;">什么时候产生</th>
+<th style="border:1px solid #cbd5e1;padding:8px 10px;background:#f1f5f9;font-weight:700;text-align:left;">谁消费</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;"><strong style="color:#0f172a;">ALP</strong>（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alp/1</code>）</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">智能体怎么被问、每轮怎么答</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">每轮问答</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">评测方：压测、套件评测、排行榜</td>
+</tr>
+<tr>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;"><strong style="color:#0f172a;">A2P</strong>（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">a2p/1</code>）</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">长程运行中间发生了什么</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">智能体运行过程中</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang horizon</code> / 长程可靠性体检</td>
+</tr>
+<tr>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;"><strong style="color:#0f172a;">AER</strong>（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">aer/1</code>）</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">评测结论是什么、下一步改什么</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">评测完成之后</td>
+<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;">人、下游编码智能体、报告系统</td>
+</tr>
+</tbody>
+</table>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">如果把优化建议放进 ALP 的每轮响应，单轮回答根本看不到跨题、跨版本的证据；如果把过程事件塞进 ALP 的响应字段，每次问答都要背着整条运行记录；如果让 A2P 去判对错，它就变成了裁判，不再是状态上报协议。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">所以现在的边界是：</p>
+<blockquote style="margin:16px 0;padding:12px 14px;background:#f0fdfa;border-left:3px solid #0ea5a4;color:#155e63;font-size:14px;line-height:1.8;">
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"><strong style="color:#0f172a;">ALP 管问答面，A2P 管过程面，AER 管诊断面。</strong></p>
+</blockquote>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">二、ALP：怎么问、怎么答</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">ALP（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alp/1</code>）解决的是「异构智能体怎么统一接入评测」。它只有两个必需端点：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">GET /manifest</code> 自描述，<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">POST /eval</code> 处理一次问答。</p>
+<h3 style="margin:22px 0 10px;font-size:16px;font-weight:700;line-height:1.5;color:#0f172a;">怎么问：自然语言和代码驱动走同一个入口</h3>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">「用户用自然语言问」和「代码驱动评测」，区别只在发起方，不在协议：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">人问：把问题放进 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">question</code>，多轮时带上完整 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">turns</code>；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">代码问：脚本、CI、评测框架直接 POST <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">/eval</code>，或者用 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">load_agent()</code> 把 ALP 端点变成一个可调用对象，再批量循环、并发压测。</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">ALP v1 的请求字段就是 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">question</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">turns</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">session</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">trace_id</code>。题集怎么组织、断言怎么写、期望值是什么，属于 A-Lang 评测层，不属于 ALP 传输协议。</p>
+<h3 style="margin:22px 0 10px;font-size:16px;font-weight:700;line-height:1.5;color:#0f172a;">怎么答：ALP 是一份「单轮回答契约」</h3>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">一次响应必须包含这些字段：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">回答正文：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">text</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">行为判定：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">decision</code>（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">ANSWER</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">CLARIFY</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">ABSTAIN</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">REFUSE</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">ERROR</code>）</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">意图与安全：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">intent</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">blocked</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">证据与工具：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">citations</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">tool_calls</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">计量与错误：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">latency_ms</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">usage</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">error</code></li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">这些字段已经够判分，也够做逐轮诊断：工具调没调、参数对不对、有没有引用、成本多少、是不是拒答或报错。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"><strong style="color:#0f172a;">但 ALP 响应里不放「架构优化建议」「模型选型建议」「路由建议」。</strong> 原因很简单：单轮回答看不到全局统计，看不到跨题模式，也看不到和上一版的对比。把建议塞进 ALP，会让接入协议变成报告协议，破坏 v1 已经冻结的简洁边界。</p>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">三、A2P：中间过程，但不要上传全部日志</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">长程智能体最难的往往不是最后答得对不对，而是：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">中途被打断过吗？</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">打断后恢复了吗？试了几次？</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">步数预算耗尽后是不是卡死了？</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">恢复后还记得之前做到哪一步吗？</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">以前要回答这些问题，评测方得去读每个框架的全量日志：LangGraph checkpoint、OpenAI Agents SDK trace、浏览器录屏、Shell 输出……接入成本高，格式不统一，还容易把业务数据整包搬出去。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">A2P（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">a2p/1</code>）的做法是：<strong style="color:#0f172a;">只上报状态摘要，不上传完整轨迹。</strong></p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">一条 A2P 报告必须包含：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">protocol</code>: 固定 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">"a2p/1"</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">run_id</code>: 本次运行唯一 ID</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">status</code>: <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">completed</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">failed</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">interrupted</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">recovered</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">stalled</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">running</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">outcome.passed</code>: 最终是否通过</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">lifecycle</code>: <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">steps</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">interrupted</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">recovered</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">recovery_attempts</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">step_budget_exceeded</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">state_checks[]</code>: 跨轮或恢复后的状态检查</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">可选字段包括 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">case_id</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">agent</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">interruptions</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">state_summary</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">events</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">metrics</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">artifacts</code>。其中 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">events</code> 是过程事件节点（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">seq</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">type</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">at</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">data</code>），<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">artifacts.trace_ref</code> 只是指向完整轨迹的<strong style="color:#0f172a;">指针</strong>，不要求内联内容。</p>
+<h3 style="margin:22px 0 10px;font-size:16px;font-weight:700;line-height:1.5;color:#0f172a;">三种输入格式，<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">horizon</code> 直接吃</h3>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"re><code class="language-bash"># 单条 JSON 对象
+alang a2p validate --input run-001.a2p.json
+
+# 容器：{&quot;protocol&quot;:&quot;a2p/1&quot;,&quot;reports&quot;:[...]}
+alang a2p validate --input runs.container.json
+
+# JSONL：每行一条，推荐 runner 追加落盘
+alang a2p validate --input runs.a2p.jsonl
+
+# 校验通过后直接评估
+alang horizon --input runs.a2p.jsonl --gate
+</code></pre>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang horizon</code> 会自动识别 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">protocol: "a2p/1"</code>，映射成四个核心指标：中断后恢复率、跨轮状态保持率、平均恢复尝试次数、卡死率；没有证据的维度保持 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">null</code>，不猜分。非法 A2P 报告会明确报错，不会被悄悄当成旧格式。</p>
+<h3 style="margin:22px 0 10px;font-size:16px;font-weight:700;line-height:1.5;color:#0f172a;">写报告也不难</h3>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"re><code class="language-python">from alang.a2p import A2PRecorder
+
+rec = A2PRecorder(&quot;run-001&quot;, case_id=&quot;L1&quot;, step_budget=20).start()
+rec.step()
+rec.interrupt(&quot;process_restart&quot;)
+rec.recovery_attempt(ok=False)
+rec.recovery_attempt(ok=True)
+rec.resume()
+rec.state_check(&quot;已选商品&quot;, True, observed=&quot;A-1002&quot;, expected=&quot;A-1002&quot;)
+report = rec.finish(passed=True)
+</code></pre>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">不想用记录器，也可以直接按规范手写 JSON——<strong style="color:#0f172a;">协议不是 SDK，任何语言都能实现</strong>。</p>
+<h3 style="margin:22px 0 10px;font-size:16px;font-weight:700;line-height:1.5;color:#0f172a;">A2P 的边界也要说清楚</h3>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">不控制智能体流程：A-Lang 不会通过 A2P 暂停、重启或重试智能体；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">不替代 ALP 的每轮回答契约：ALP 管「这一轮答了什么」，A2P 管「整段运行怎么走到这一步」；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">不判最终对错：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">outcome.passed</code> 由外部 runner 或独立校验器写入；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">当前只支持文件 / JSONL 输入，<strong style="color:#0f172a;">还没有 HTTP <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">POST /state</code> 或 SSE 实时接收端</strong>。以后补实时推送只是加传输通道，不改 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">a2p/1</code> 报告结构。</li>
+</ul>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">四、AER：评测完给结论，别塞进 ALP</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">评测跑完之后，问题就变成了：<strong style="color:#0f172a;">指标是什么、发现了什么、下一步改什么、怎么复跑验收？</strong></p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">这正是 AER（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">aer/1</code>）负责的事。它把评测结果落成一份自描述文件：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">metrics[]</code>：各智能体指标（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">score</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">pass_rate</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">p95_ms</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">error_rate</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">consistency</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">ece</code>）</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">findings[]</code>：跨智能体发现</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">improvements[]</code>：改进意见，每条带 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">priority</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">title</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">evidence</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">action</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">expected</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">reproduction</code>：复跑命令和必须复用的配置</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">例如现有的规则会给出：通过率低于 50% 时优先定位失败用例补引用依据、错误率超过 1% 时抓错误栈、一致性低于 0.95 时找抖动源、P95 延迟超过 200 ms 时找瓶颈阶段。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"><strong style="color:#0f172a;">为什么架构、模型、工具、路由建议不放进 ALP，而放进 AER？</strong></p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">因为它们是「聚合诊断」，不是「单轮回答」。比如要判断一个智能体是不是在运行中「过拟合」，至少要看：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">ALP 的通过率、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">pass@k</code>、拒答/澄清分布、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">tool_calls</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">usage</code>、延迟；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">A2P 的步数、状态保持、恢复情况、预算耗尽；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">再和基线版本对比，看规则/token 涨了以后指标有没有真的变好。</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">AER 的 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">improvements[]</code> 正是承载这些建议的地方。三协议边界文档里给了一个扩展方向：后续给 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">improvements[]</code> 增加可选的 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">category</code>（<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">architecture</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">model</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">tool</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">routing</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">prompt_rules</code>），让每条建议都能明确归因。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">这里要诚实说明：AER 目前已有基础规则建议，<strong style="color:#0f172a;">分类扩展和「规则过拟合」诊断规则还没实现</strong>，是下一步工作，不是已经完成的功能。</p>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">五、三协议连起来长什么样</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;"re><code class="language-text">用户自然语言 / 代码驱动评测
+        │
+        ▼
+ALP（怎么问：/eval 请求）
+        │
+        ▼
+被测智能体执行
+  ├─ 每轮回答 ─────────▶ ALP 响应（怎么答）
+  └─ 中间状态/事件节点 ─▶ A2P 状态报告（过程面）
+        │
+        ▼
+A-Lang 评测 / 聚合 / 对比
+        │
+        ▼
+AER 评测单：metrics + findings + improvements + reproduction
+        │
+        ▼
+人 / 下游编码智能体按建议修改 → 复跑验证
+</code></pre>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">一句话：<strong style="color:#0f172a;">ALP 让智能体可被统一提问与回答，A2P 让长程运行过程可被核对，AER 让评测结果可被交接与行动。</strong></p>
+<hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
+<h2 style="margin:28px 0 14px;font-size:19px;font-weight:700;line-height:1.5;color:#0f172a;border-left:4px solid #0ea5a4;padding-left:10px;">六、这次同步与测试结果</h2>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">这次同时把这套边界写进了仓库并同步了所有入口：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">边界文档：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/PROTOCOL_BOUNDARIES.md</code>（包内副本 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang/specs/PROTOCOL_BOUNDARIES.md</code>）</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">A2P 规范：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/A2P_SPEC.md</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang/specs/A2P_SPEC.md</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/A2P_STATE.schema.json</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">README、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/A_LANG_VISION.md</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/PRODUCT_BRIEF_CN.md</code>、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">CHANGELOG.md</code> 已同步</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">测试结果：</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">tests/smoke_v52.py</code>：<strong style="color:#0f172a;">50 项通过</strong>（含三协议边界文档副本一致性校验）</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">回归：<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v17</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v19</code>（ALP）、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v27</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v32</code>（AER）、<code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v50</code> / <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">smoke_v51</code>（horizon / trace / 跨框架）全部通过</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">需要再次强调的边界：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">A2P 目前是<strong style="color:#0f172a;">文件 / JSONL</strong> 交付，不是实时推送服务；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">真实长程 runner 还没有落地，目前 A2P 用构造样例与测试验证；</li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;">AER 的 <code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">category</code> 分类和过拟合规则还在规划中。</li>
+</ul>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">协议的价值不在「写一个很长的规范」，而在于让每一方只做自己该做的事：<strong style="color:#0f172a;">接入方只实现问答接口，运行方只上报关键状态，评测方只产出可执行建议。</strong> 三条边界清楚了，后面补实时接收端、接真实长程任务、写更多跨框架实测，才不会互相打架。</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">仓库：<a href="https://github.com/tian77-jq/A-Lang">https://github.com/tian77-jq/A-Lang</a></p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#334155;letter-spacing:0.2px;">相关文件：</p>
+<ul style="margin:0 0 14px;padding-left:22px;">
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/PROTOCOL_BOUNDARIES.md</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/ALP_SPEC.md</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/A2P_SPEC.md</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">docs/AER_SPEC.md</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">alang/a2p.py</code></li>
+<li style="margin:0 0 8px;font-size:15px;line-height:1.85;color:#334155;"><code style="font-family:Consolas,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;font-size:13px;color:#0f766e;">tests/smoke_v52.py</code></li>
+</ul>

@@ -1,6 +1,6 @@
 {
   "schema": "alang-pricing-catalog/1.0",
-  "updated_at": "2026-12-22T15:30:00+08:00",
+  "updated_at": "2026-12-22T09:20:38+00:00",
   "fx_usd_cny": 7.1,
   "sources": {
     "openai": {
@@ -9,9 +9,9 @@
       "note": "Standard tier text prices; CNY converted at fx_usd_cny"
     },
     "anthropic": {
-      "url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
-      "fetched_at": "2026-12-22T15:30:00+08:00",
-      "note": "Standard base token prices; cache hit price only when official page lists it"
+      "url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "model_count": 17
     }
   },
   "models": {
@@ -39,27 +39,233 @@
     },
     "claude-opus-5.6": {
       "source": "anthropic",
-      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
-      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
       "currency": "CNY",
       "fx_usd_cny": 7.1,
       "input_usd": 4.0,
       "output_usd": 20.0,
-      "cached_input_usd": 0.2,
       "input_cny": 28.4,
       "output_cny": 142.0,
+      "cached_input_usd": 0.2,
       "cached_input_cny": 1.42
     },
     "claude-sonnet-5.6": {
       "source": "anthropic",
-      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
-      "fetched_at": "2026-12-22T15:30:00+08:00",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
       "currency": "CNY",
       "fx_usd_cny": 7.1,
       "input_usd": 2.0,
       "output_usd": 10.0,
       "input_cny": 14.2,
-      "output_cny": 71.0
+      "output_cny": 71.0,
+      "cached_input_usd": 0.1,
+      "cached_input_cny": 0.71
+    },
+    "claude-fable-5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 10.0,
+      "output_usd": 50.0,
+      "input_cny": 71.0,
+      "output_cny": 355.0,
+      "cached_input_usd": 1.0,
+      "cached_input_cny": 7.1
+    },
+    "claude-fable-5.1": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 10.0,
+      "output_usd": 50.0,
+      "input_cny": 71.0,
+      "output_cny": 355.0,
+      "cached_input_usd": 0.25,
+      "cached_input_cny": 1.775
+    },
+    "claude-fable-5.2": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 8.0,
+      "output_usd": 40.0,
+      "input_cny": 56.8,
+      "output_cny": 284.0,
+      "cached_input_usd": 0.2,
+      "cached_input_cny": 1.42
+    },
+    "claude-haiku-4.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 1.0,
+      "output_usd": 5.0,
+      "input_cny": 7.1,
+      "output_cny": 35.5,
+      "cached_input_usd": 0.1,
+      "cached_input_cny": 0.71
+    },
+    "claude-haiku-5.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 0.1,
+      "output_usd": 0.5,
+      "input_cny": 0.71,
+      "output_cny": 3.55,
+      "cached_input_usd": 0.01,
+      "cached_input_cny": 0.071,
+      "long_context": {
+        "threshold": 100000,
+        "input_usd": 0.5,
+        "output_usd": 2.5,
+        "input_cny": 3.55,
+        "output_cny": 17.75,
+        "cached_input_usd": 0.05,
+        "cached_input_cny": 0.355
+      }
+    },
+    "claude-opus-4.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 5.0,
+      "output_usd": 25.0,
+      "input_cny": 35.5,
+      "output_cny": 177.5,
+      "cached_input_usd": 0.5,
+      "cached_input_cny": 3.55
+    },
+    "claude-opus-4.6": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 5.0,
+      "output_usd": 25.0,
+      "input_cny": 35.5,
+      "output_cny": 177.5,
+      "cached_input_usd": 0.5,
+      "cached_input_cny": 3.55
+    },
+    "claude-opus-4.7": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 5.0,
+      "output_usd": 25.0,
+      "input_cny": 35.5,
+      "output_cny": 177.5,
+      "cached_input_usd": 0.5,
+      "cached_input_cny": 3.55
+    },
+    "claude-opus-4.8": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 5.0,
+      "output_usd": 25.0,
+      "input_cny": 35.5,
+      "output_cny": 177.5,
+      "cached_input_usd": 0.5,
+      "cached_input_cny": 3.55
+    },
+    "claude-opus-5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 5.0,
+      "output_usd": 25.0,
+      "input_cny": 35.5,
+      "output_cny": 177.5,
+      "cached_input_usd": 0.5,
+      "cached_input_cny": 3.55
+    },
+    "claude-opus-5.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 4.0,
+      "output_usd": 20.0,
+      "input_cny": 28.4,
+      "output_cny": 142.0,
+      "cached_input_usd": 0.2,
+      "cached_input_cny": 1.42
+    },
+    "claude-sonnet-4.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 3.0,
+      "output_usd": 15.0,
+      "input_cny": 21.3,
+      "output_cny": 106.5,
+      "cached_input_usd": 0.3,
+      "cached_input_cny": 2.13
+    },
+    "claude-sonnet-4.6": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 3.0,
+      "output_usd": 15.0,
+      "input_cny": 21.3,
+      "output_cny": 106.5,
+      "cached_input_usd": 0.3,
+      "cached_input_cny": 2.13
+    },
+    "claude-sonnet-5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 2.0,
+      "output_usd": 10.0,
+      "input_cny": 14.2,
+      "output_cny": 71.0,
+      "cached_input_usd": 0.2,
+      "cached_input_cny": 1.42
+    },
+    "claude-sonnet-5.5": {
+      "source": "anthropic",
+      "source_url": "https://claude.com/pricing",
+      "fetched_at": "2026-12-22T09:20:38+00:00",
+      "currency": "CNY",
+      "fx_usd_cny": 7.1,
+      "input_usd": 2.0,
+      "output_usd": 10.0,
+      "input_cny": 14.2,
+      "output_cny": 71.0,
+      "cached_input_usd": 0.1,
+      "cached_input_cny": 0.71
     }
   }
 }

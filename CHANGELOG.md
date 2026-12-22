@@ -21,6 +21,13 @@
 
 ---
 
+## Unreleased (main) — 2026-12-22 — 价格在线抓取与真实 trace 接入验证
+
+- **价格抓取**：`scripts/update_pricing.py` 新增 `claude.com/pricing` 卡片式解析（17 个 Claude 模型，含 Haiku 5.5 ≤100K/>100K 分档）；URL 回退改为「抓取成功后必须解析出模型才停下」；新增 `--allow-partial`，定时任务 `scripts/run_pricing_update.cmd` 在一个来源 403/改版时仍保留其他来源更新并写日志。`alang/pricing_catalog.json` 已在线更新 Anthropic 17 个模型（含 `claude-sonnet-5.6` 缓存命中价 0.71 元）。OpenAI 官方价页在当前出口网络 403，已用可访问的官方页面文本验证解析器（gpt-6.3-astra / 6.2-sol / 6.1-terra / 6-luna）；失败不覆盖原目录。
+- **真实 trace 接入**：新增 `scripts/verify_real_trace.py` 及两个 worker；真实运行 OpenAI Agents SDK 0.29.0（TracingProcessor 导出 7 span）与 LangGraph 1.3.5（callbacks 导出 9 span），`alang observe --trace-format auto` 均自动识别并生成 96.0 / A 报告，22 项检查全过。证据在 `reports/trace_verify_2026-12-22/`，边界见 `docs/VERIFICATION_2026-12-22.md`（Pydantic AI/OTel 仍为适配器单测；qwen-plus 未入价格目录故成本为 0）。
+
+---
+
 ## Unreleased (main) — 2026-12-22 — A2P 长程运行状态上报协议（`a2p/1`）
 
 **主题：把「长程 Agent 跑得怎么样」做成独立协议，而不是 horizon 的私有输入格式。** ALP 管「怎么问、怎么答」，A2P 管「中断、恢复、步数预算、跨轮状态检查」；第三方智能体/runner 只需按规范写 JSON 状态报告，无需交全量日志，A-Lang 也不控制其内部流程。

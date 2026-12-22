@@ -261,6 +261,47 @@ def t_pricing_catalog() -> None:
           and abs(an["claude-opus-5.6"]["output_usd"] - 20.0) < 1e-9
           and abs(an["claude-opus-5.6"]["cached_input_usd"] - 0.2) < 1e-9,
           str(an.get("claude-opus-5.6")))
+    cards_text = """Opus 5.6
+Daily driver
+Prompt caching
+Read
+$0.20 / MTok
+Write
+$5 / MTok
+Input
+$4 / MTok
+Output
+$20 / MTok
+Haiku 5.5
+Fastest
+Prompt caching
+Prompts ≤ 100K tokens
+Read
+$0.01 / MTok
+Write
+$0.125 / MTok
+Prompts > 100K tokens
+Read
+$0.05 / MTok
+Write
+$0.625 / MTok
+Input
+Prompts ≤ 100K tokens
+$0.10 / MTok
+Prompts > 100K tokens
+$0.50 / MTok
+Output
+Prompts ≤ 100K tokens
+$0.50 / MTok
+Prompts > 100K tokens
+$2.50 / MTok
+"""
+    cards = update_pricing.parse_anthropic(cards_text)
+    check("parse_anthropic 解析 claude.com 卡片布局与 Haiku 分档",
+          cards["claude-opus-5.6"]["cached_input_usd"] == 0.2
+          and cards["claude-haiku-5.5"]["long_context_usd"]
+          == {"threshold": 100000, "input": 0.5, "output": 2.5, "cached_input": 0.05},
+          str(cards))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_cat = Path(tmp) / "catalog.json"

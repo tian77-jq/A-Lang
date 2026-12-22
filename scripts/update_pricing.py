@@ -4,7 +4,8 @@
 固定来源（只抓官方页面，不抓聚合站/二手博客）：
 
 - OpenAI: https://developers.openai.com/zh-Hans/api/docs/pricing?latest-pricing=flex
-- Anthropic: https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US
+- Anthropic: https://claude.com/pricing（公开定价页，页面有 Fable/Opus/Sonnet/Haiku 四档）
+  备用：https://platform.claude.com/docs/en/about-claude/pricing
 
 用法（在仓库根目录）::
 
@@ -48,6 +49,7 @@ SOURCES = {
     },
     "anthropic": {
         "urls": [
+            "https://claude.com/pricing",
             "https://platform.claude.com/docs/en/about-claude/pricing?lang=en-US",
             "https://platform.claude.com/docs/en/about-claude/pricing",
         ],
@@ -196,12 +198,87 @@ def _claude_slug(family: str, version: str) -> str:
     return "claude-%s-%s" % (family.lower(), version)
 
 
+def _parse_claude_pricing_cards(text: str) -> dict[str, dict]:
+    """解析 https://claude.com/pricing 的卡片式模型价格表。
+
+    片段结构（每个模型一块）::
+
+        Opus 5.6
+        Daily driver for complex coding and enterprise work
+        Prompt caching
+        Read
+        $0.20 / MTok
+        Write
+        $5 / MTok
+        Input
+        $4 / MTok
+        Output
+        $20 / MTok
+
+    Haiku 5.5 在同一个字段里会给出 ≤100K / >100K 两档；前者作为基础价，
+    后者写入 long_context_usd（threshold=100000）。
+    """
+    lines = _html_to_lines(text)
+    header = re.compile(r"^(Fable|Opus|Sonnet|Haiku)\s+([0-9]+(?:\.[0-9]+)?)$")
+    starts = [(i, m.group(1), m.group(2)) for i, ln in enumerate(lines)
+              for m in [header.match(ln)] if m]
+    out: dict[str, dict] = {}
+    for idx, (start, family, version) in enumerate(starts):
+        end = starts[idx + 1][0] if idx + 1 < len(starts) else min(len(lines), start + 80)
+        block = lines[start:end]
+        key_pos: dict[str, list[int]] = {}
+        for j, ln in enumerate(block):
+            if ln in ("Read", "Write", "Input", "Output"):
+                key_pos.setdefault(ln, []).append(j)
+        if "Input" not in key_pos or "Output" not in key_pos:
+            continue
+
+        def amounts_after(key: str) -> list[float]:
+            # 一个字段可能在 ≤100K / >100K 两个档位里各出现一次（例如 Haiku 的
+            # Read：第一段后面紧跟 Write，第二段才是 >100K 的缓存命中价）。
+            vals: list[float] = []
+            for start in key_pos.get(key, []):
+                j = start + 1
+                while j < len(block):
+                    ln = block[j]
+                    if ln in ("Read", "Write", "Input", "Output", "Prompt caching"):
+                        break
+                    vals.extend(_dollar_amounts(ln))
+                    j += 1
+            return vals
+
+        ins = amounts_after("Input")
+        outs = amounts_after("Output")
+        if not ins or not outs:
+            continue
+        rec: dict = {"input_usd": ins[0], "output_usd": outs[0]}
+        if "Read" in key_pos:
+            reads = amounts_after("Read")
+            if reads:
+                rec["cached_input_usd"] = reads[0]
+        else:
+            reads = []
+        if len(ins) >= 2 and len(outs) >= 2 and len(reads) >= 2:
+            rec["long_context_usd"] = {
+                "threshold": 100_000,
+                "input": ins[1],
+                "output": outs[1],
+                "cached_input": reads[1],
+            }
+        out[_claude_slug(family, version)] = rec
+    return out
+
+
 def parse_anthropic(text: str, url: str = "") -> dict[str, dict]:
     """从 Claude 定价页解析标准输入/输出/缓存命中价（USD / MTok）。
 
-    页面结构（Markdown/表格）：模型名 + 描述，随后一行是
-    `$输入 / MTok | $输出 / MTok | $5m writes | $1h writes | $hits`。
+    兼容两种官方页面：
+    1. platform.claude.com/docs 的 Markdown/表格；
+    2. claude.com/pricing 的卡片式布局（Haiku 的 ≤100K/>100K 分档）。
     """
+    cards = _parse_claude_pricing_cards(text)
+    if cards:
+        return cards
     s = "\n".join(_html_to_lines(text))
     matches = list(_CLAUDE_MODEL_RE.finditer(s))
     out: dict[str, dict] = {}
@@ -330,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fx", type=float, default=None, help="USD→CNY 汇率（默认读目录或 7.1）")
     ap.add_argument("--timeout", type=float, default=20.0)
     ap.add_argument("--dry-run", action="store_true", help="只打印变更，不写文件")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="多个来源时，只要有一个来源成功就返回 0（用于定时任务）")
     ap.add_argument("--json", action="store_true", help="输出 JSON 摘要")
     args = ap.parse_args(argv)
 
@@ -371,34 +450,49 @@ def main(argv: list[str] | None = None) -> int:
         urls = [args.url] if args.url else list(cfg["urls"])
         text = inputs.get(source)
         used_url = urls[0] if urls else ""
+        parsed: dict[str, dict] = {}
         if text is None:
-            last_err: str | None = None
+            errs: list[str] = []
             for url in urls:
                 try:
-                    text = fetch_text(url, timeout=args.timeout)
-                    used_url = url
-                    break
+                    candidate = fetch_text(url, timeout=args.timeout)
                 except Exception as exc:  # noqa: BLE001 - 网络异常统一降级并报告
-                    last_err = "%s: %s" % (url, exc)
-            if text is None:
+                    errs.append("%s: %s" % (url, exc))
+                    continue
+                try:
+                    parsed_candidate = parse_source(source, candidate, url)
+                except Exception as exc:  # noqa: BLE001
+                    errs.append("%s: parse: %s" % (url, exc))
+                    continue
+                if parsed_candidate:
+                    text = candidate
+                    used_url = url
+                    parsed = parsed_candidate
+                    break
+                errs.append("%s: 页面可读但没有解析出模型价格（可能改版、返回验证页或地区受限）" % url)
+            if not parsed:
                 failures += 1
-                summary["errors"].append({"source": source, "error": last_err or "fetch failed"})
+                summary["errors"].append({
+                    "source": source,
+                    "error": "；".join(errs) if errs else "fetch failed",
+                })
                 continue
-        elif args.url:
-            used_url = args.url
-        try:
-            parsed = parse_source(source, text, used_url)
-        except Exception as exc:  # noqa: BLE001
-            failures += 1
-            summary["errors"].append({"source": source, "error": "parse: %s" % exc})
-            continue
-        if not parsed:
-            failures += 1
-            summary["errors"].append({
-                "source": source,
-                "error": "页面可读但没有解析出模型价格（可能改版或返回了验证页）",
-            })
-            continue
+        else:
+            if args.url:
+                used_url = args.url
+            try:
+                parsed = parse_source(source, text, used_url)
+            except Exception as exc:  # noqa: BLE001
+                failures += 1
+                summary["errors"].append({"source": source, "error": "parse: %s" % exc})
+                continue
+            if not parsed:
+                failures += 1
+                summary["errors"].append({
+                    "source": source,
+                    "error": "页面可读但没有解析出模型价格（可能改版或返回了验证页）",
+                })
+                continue
         catalog, added, updated, unchanged = merge_models(
             catalog, source, parsed, url=used_url, fx=fx, now=now)
         summary["sources"][source] = {
@@ -423,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
                          info["updated"] or "—", info["unchanged"] or "—"))
             for err in summary["errors"]:
                 print("  [失败] %s: %s" % (err["source"], err["error"]))
-        return 0 if failures == 0 else 1
+        return 0 if (failures == 0 or (args.allow_partial and summary["sources"])) else 1
 
     try:
         save_catalog(catalog, args.catalog)
@@ -440,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                      info["updated"] or "—", info["unchanged"] or "—"))
         for err in summary["errors"]:
             print("  [失败] %s: %s" % (err["source"], err["error"]))
-    return 0 if failures == 0 else 1
+    return 0 if (failures == 0 or (args.allow_partial and summary["sources"])) else 1
 
 
 if __name__ == "__main__":
