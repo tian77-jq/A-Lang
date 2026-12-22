@@ -236,10 +236,17 @@ def _normalize_case(raw: dict[str, Any], index: int) -> dict[str, Any]:
 
 
 def _load_cases(cases: Any) -> list[dict[str, Any]]:
+    # 自动识别 A2P（a2p/1）状态报告：单条 / reports 容器 / JSONL，
+    # 让外部 runner「写标准状态 JSON」即可直接评估，不要求先手工改写成 horizon 格式。
+    from . import a2p
+
     if isinstance(cases, (str, Path)):
-        data = json.loads(Path(cases).read_text(encoding="utf-8"))
+        text = Path(cases).read_text(encoding="utf-8")
+        converted = a2p.try_cases_from_text(text)
+        data = converted if converted is not None else json.loads(text)
     else:
-        data = cases
+        converted = a2p.try_cases_from_obj(cases)
+        data = converted if converted is not None else cases
     if isinstance(data, dict):
         if isinstance(data.get("cases"), list):
             data = data["cases"]

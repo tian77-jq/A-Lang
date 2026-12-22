@@ -441,6 +441,7 @@ Per-version detail: [`CHANGELOG.md`](CHANGELOG.md) · `docs/RELEASE_NOTES_v0.19.
 | **Full-chain pipeline** | `alang pipeline`, `run_pipeline()` | six stages, one report, one score, per-stage suggestions |
 | **ALP v1 spec (frozen)** | [`docs/ALP_SPEC.md`](docs/ALP_SPEC.md), `alang alp spec` | third parties can implement the protocol without installing this package |
 | **ALP conformance** | `alang alp verify --endpoint URL` | 12 checks; proves an implementation is `alp/1` compliant |
+| **A2P state report protocol (`a2p/1`)** | [`docs/A2P_SPEC.md`](docs/A2P_SPEC.md), [`docs/A2P_STATE.schema.json`](docs/A2P_STATE.schema.json), `alang a2p spec / validate` | long-horizon runs report standardized JSON state evidence (interrupt/recovery/state checks); `alang horizon --input runs.a2p.jsonl --gate` consumes it directly — no full trace upload, no control over the agent's internals |
 | **Algorithm catalog** | `alang algos`, `alang algos --bench` | 23 algorithms across slicing / retrieval / tool-selection / comms / optimisation / fine-tuning, each tagged with the stage it belongs to |
 | **Algorithm comparison** | `compare_retrieval()` | BM25 vs bigram vs vector vs RRF on the same corpus, recall@1 + MRR + context cost |
 | **Code quality self-check** | `alang quality --md q.md` | AST audit (unused imports, silent excepts, long functions, heavy imports) with correctness / maintainability split |
@@ -588,6 +589,14 @@ The evaluation layer is identical for all four, which is what makes cross-backen
   👉 **5-minute onboarding guide: [`docs/ALP_QUICKSTART.md`](docs/ALP_QUICKSTART.md)**;
   runnable demos: [`examples/alp_third_party.py`](examples/alp_third_party.py) (zero-dep) and
   [`examples/alp_quickstart.py`](examples/alp_quickstart.py) (via `alp_serve`).
+- **A2P state report protocol (`a2p/1`)** — ALP normalizes "how to ask / how to answer"; A2P
+  normalizes "how a long-horizon run actually went". An external runner writes one JSON report per
+  run (`interrupted` / `recovered` / `recovery_attempts` / `step_budget_exceeded` / `state_checks`),
+  either as a single object, a `{"reports": [...]}` container or JSONL. `alang horizon` recognizes
+  `protocol: "a2p/1"` automatically, so no full trace or prompt upload is needed and A-Lang never
+  controls the agent's internal flow. Protocol ≠ SDK: any language can emit the JSON.
+  👉 Spec: [`docs/A2P_SPEC.md`](docs/A2P_SPEC.md) · Schema: [`docs/A2P_STATE.schema.json`](docs/A2P_STATE.schema.json) ·
+  CLI: `alang a2p spec / schema / validate --input runs.a2p.jsonl / demo`.
 - **HTML report export (report)** — `report_html()` / `write_html()` turn any result object
   (`PressReport` / `CompareReport` / `IntentEvalReport` / `trust_report` / `ExecReport`) into a
   single self-contained HTML page: metric cards, tables, pure-CSS bars, print-friendly, no CDN and
@@ -831,7 +840,8 @@ with virtual_env(agent, "prod-like") as env:
 
 CLI: `python -m alang configure --from-env` · `diagnose-config` · `list suites|agents` · `serve`
 · `eval [--junit|--diff]` · `diff` · `pipeline [--junit]` · `leaderboard [--junit]` ·
-`alp serve|verify|spec` · `algos [--bench]` · `evalcard` · `assertions` · `quality`
+`alp serve|verify|spec` · `a2p spec|schema|validate|demo` · `horizon --input ... [--gate]` ·
+`algos [--bench]` · `evalcard` · `assertions` · `quality`
 
 ---
 

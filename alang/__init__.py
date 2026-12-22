@@ -64,6 +64,10 @@ from .diff import DiffReport, diff_runs, load_result
 from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
                        build_manifest, conformance, conformance_markdown,
                        load_agent)
+from .a2p import (A2P_VERSION, A2PRecorder, a2p_demo, build_state_report, load_reports,
+                  reports_to_horizon_input, report_to_horizon_input,
+                  state_report_schema, to_horizon_case, validate_reports,
+                  validate_state_report)
 from .report import (compare_html, eval_html, exec_html, intent_html, junit_leaderboard,
                      junit_pipeline, junit_xml, press_html, report_html, trust_html,
                      write_html)
@@ -165,6 +169,10 @@ __all__ = [
     "answer_to_dict", "conformance", "conformance_markdown",
     "AER_VERSION", "EvalRecord", "build_improvements", "check_contract",
     "eval_record_from_board", "load_eval_record",
+    # 智能体运行状态上报协议（A2P：长程中断恢复 / 状态检查 / JSON 证据）
+    "A2P_VERSION", "A2PRecorder", "a2p_demo", "build_state_report", "validate_state_report",
+    "validate_reports", "state_report_schema", "load_reports",
+    "to_horizon_case", "report_to_horizon_input", "reports_to_horizon_input",
     # 一体化评测引擎（原生套件）
     "Case", "CheckSpec", "Suite", "RunResult", "load_suite", "save_suite",
     "run_suite", "judge", "resolve_path", "render_run_md", "ANSWER_CHECKS",

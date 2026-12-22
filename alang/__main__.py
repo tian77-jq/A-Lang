@@ -833,6 +833,59 @@ def _cmd_pipeline(args: argparse.Namespace) -> int:
     return 0 if rep.overall_score >= 0.6 else 1
 
 
+def _cmd_a2p(args: argparse.Namespace) -> int:
+    """A2P 协议（a2p/1）：长程运行状态上报的规范、Schema、校验与演示。"""
+    import json
+    from pathlib import Path
+    from . import a2p
+
+    action = args.action
+    if action == "spec":
+        print(_spec_text("A2P_SPEC.md"))
+        return 0 if _spec_path("A2P_SPEC.md") is not None else 1
+    if action == "schema":
+        text = json.dumps(a2p.state_report_schema(), ensure_ascii=False, indent=2) + "\n"
+        if getattr(args, "out", None):
+            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+            print("A2P JSON Schema 已写入：%s" % args.out)
+        else:
+            print(text, end="")
+        return 0
+    if action == "demo":
+        text = json.dumps(a2p.a2p_demo(), ensure_ascii=False, indent=2) + "\n"
+        if getattr(args, "out", None):
+            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+            print("A2P 示例报告已写入：%s（可再用 alang a2p validate --input 该文件）" % args.out)
+        else:
+            print(text, end="")
+        return 0
+    # validate
+    if not getattr(args, "input", None):
+        print("a2p validate 需要 --input runs.a2p.json 或 .jsonl")
+        return 2
+    try:
+        reports = a2p.load_reports(args.input, validate=False, strict=False)
+    except (OSError, ValueError) as exc:
+        print("读取 A2P 输入失败：%s" % exc)
+        return 2
+    rep = a2p.validate_reports(reports)
+    print("A2P 状态报告校验：%s（%s）" % (a2p.A2P_VERSION, "通过" if rep["ok"] else "未通过"))
+    print("报告数：%d；合规：%d；错误：%d；警告：%d"
+          % (rep["total"], rep["valid"], len(rep["errors"]), len(rep["warnings"])))
+    for e in rep["errors"]:
+        print("  [错误] " + e)
+    for w in rep["warnings"]:
+        print("  [警告] " + w)
+    if getattr(args, "json", None):
+        Path(args.json).write_text(json.dumps(rep, ensure_ascii=False, indent=2) + "\n",
+                                   encoding="utf-8", newline="\n")
+        print("校验明细已写入：%s" % args.json)
+    if rep["ok"]:
+        print("下一步：alang horizon --input %s --gate" % args.input)
+        return 0
+    return 1
+
+
 def _cmd_alp(args: argparse.Namespace) -> int:
     from .agent import mock_agent
     from .protocol import load_agent
@@ -1429,6 +1482,13 @@ def _add_eval_cmds(sub: Any) -> None:
     alp.add_argument("--endpoint", default=None, help="verify 的目标端点")
     alp.set_defaults(func=_cmd_alp)
 
+    a2p = sub.add_parser("a2p", help="A2P 协议：长程运行状态上报（规范 / Schema / 校验 / 示例）")
+    a2p.add_argument("action", choices=["spec", "schema", "validate", "demo"])
+    a2p.add_argument("--input", default=None, help="validate 的输入：A2P JSON 或 JSONL")
+    a2p.add_argument("--out", default=None, help="schema / demo 的输出文件")
+    a2p.add_argument("--json", default=None, help="validate 的校验明细 JSON 输出路径")
+    a2p.set_defaults(func=_cmd_a2p)
+
     ec = sub.add_parser("evalcard", help="AER 评测单：make 生成 / read 摘要 / spec 规范")
     ec.add_argument("action", choices=["make", "read", "spec"])
     ec.add_argument("--input", default=None, help="榜单 JSON（make / read 用）")
@@ -1711,7 +1771,8 @@ def _add_observe_cmd(sub: Any) -> None:
 def _add_horizon_cmd(sub: Any) -> None:
     """长程 Agent 可靠性体检（中断恢复/状态保持/恢复尝试次数/卡死率）。"""
     hz = sub.add_parser("horizon", help="长程 Agent 可靠性体检：中断恢复、跨轮状态保持、恢复尝试次数")
-    hz.add_argument("--input", default=None, help="长程运行结果 JSON（cases/runs/results 数组）")
+    hz.add_argument("--input", default=None,
+                    help="长程运行结果 JSON / JSONL（支持 A2P a2p/1 状态报告自动识别，也支持 cases/runs/results 数组）")
     hz.add_argument("--demo", action="store_true", help="用内置演示数据直接看报告")
     hz.add_argument("--min-pass-rate", type=float, default=0.90, help="最低任务完成率（默认 0.90）")
     hz.add_argument("--min-interrupt-recovery", type=float, default=0.80,

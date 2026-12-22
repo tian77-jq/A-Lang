@@ -21,6 +21,26 @@
 
 ---
 
+## Unreleased (main) — 2026-12-22 — A2P 长程运行状态上报协议（`a2p/1`）
+
+**主题：把「长程 Agent 跑得怎么样」做成独立协议，而不是 horizon 的私有输入格式。** ALP 管「怎么问、怎么答」，A2P 管「中断、恢复、步数预算、跨轮状态检查」；第三方智能体/runner 只需按规范写 JSON 状态报告，无需交全量日志，A-Lang 也不控制其内部流程。
+
+### 新增
+
+- `alang/a2p.py`：`A2P_VERSION="a2p/1"`；`build_state_report`、`A2PRecorder`（可选运行状态记录器：步数/中断/恢复尝试/状态检查/收尾推断）、`validate_state_report`、`validate_reports`、`state_report_schema()`、`load_reports`、`to_horizon_case`、`reports_to_horizon_input`、`a2p_demo`；纯标准库。
+- 输入支持：单条 JSON 对象、`{"protocol":"a2p/1","reports":[...]}` 容器（子报告可省略 `protocol`，读取时补齐）、JSONL（每行一条）。
+- `alang horizon --input ...` 自动识别 A2P 输入并映射为长程指标：完成率、中断后恢复率、跨轮状态保持率、恢复尝试次数（缺失时可从 `events` 的 `recovery.attempt`/`run.resumed` 推导）、卡死率；缺失证据保持 `null`，不猜分；非法 A2P 明确报错（CLI 退出 2），不会静默当作旧格式。
+- CLI：`alang a2p spec | schema [--out] | demo [--out] | validate --input ... [--json ...]`；退出码 0 合规 / 1 有错误 / 2 读取或格式失败。
+- 文档与契约：`docs/A2P_SPEC.md`、`docs/A2P_STATE.schema.json`，并同步包内副本 `alang/specs/A2P_SPEC.md`、`alang/specs/A2P_STATE.schema.json`（`package-data` 增加 `specs/*.json`）。
+- 测试：`tests/smoke_v52.py`（48 项）；回归通过 `smoke_v17` / `smoke_v19` / `smoke_v50` / `smoke_v51`。
+
+### 边界
+
+- A2P 是上报协议不是 SDK、不是运行器：它不运行真实 Agent、不控制浏览器/桌面流程，也不替代判分；`outcome.passed` 由外部 runner 或独立校验器写入。当前参考实现只支持文件/JSONL 输入，未提供 HTTP 状态接收端点。
+- `horizon` 仍只评估已采集结果；A2P 解决的是「标准地交什么」，不解决「谁来跑」。真实长程 runner 尚未落地。
+
+---
+
 ## Unreleased (main) — 2026-12-22 — 跨框架真实 Agent 横向实测
 
 **主题：同一模型、同一套 13 道工具题，横向实测三个 GitHub 开源 Agent 框架。**
