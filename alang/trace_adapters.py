@@ -404,7 +404,12 @@ def adapt_langgraph(data: Any) -> list[dict[str, Any]]:
         return adapt_otlp(data)
     runs: list[Any] = []
     if isinstance(data, dict):
-        runs = list(data.get("runs") or data.get("traces") or data.get("spans") or [data])
+        if any(k in data for k in ("runs", "traces", "spans")):
+            runs = list(data.get("runs") or data.get("traces") or data.get("spans") or [])
+        elif any(k in data for k in ("run_type", "start_time", "parent_run_id")):
+            runs = [data]
+        elif "id" in data and ("name" in data or "trace_id" in data):
+            runs = [data]
     elif isinstance(data, (list, tuple)):
         runs = list(data)
     out: list[dict[str, Any]] = []

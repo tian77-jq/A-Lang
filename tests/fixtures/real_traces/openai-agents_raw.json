@@ -1,0 +1,376 @@
+{
+  "schema": "alang-raw-trace-capture/1.0",
+  "framework": "openai-agents-sdk",
+  "framework_version": "0.29.0",
+  "github": "https://github.com/openai/openai-agents-python",
+  "model": "qwen-plus",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "case_id": "L01_kb_price",
+  "task": "西夏陵学生票多少钱？请调用 kb_search（mode 必须是 exact，query 只填核心词“学生票”）查资料；回答必须含金额，并附上形如 doc#ticket-price 的引用。",
+  "generated_at": "2026-12-22T17:19:48+08:00",
+  "latency_ms": 1540.804,
+  "final_output": "学生票34元，见doc#ticket-price。",
+  "error": null,
+  "tool_calls": [
+    {
+      "name": "kb_search",
+      "arguments": {
+        "query": "学生票",
+        "mode": "exact"
+      }
+    }
+  ],
+  "trace_count": 1,
+  "span_count": 7,
+  "traces": [
+    {
+      "object": "trace",
+      "id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "workflow_name": "Agent workflow",
+      "group_id": null,
+      "metadata": null
+    }
+  ],
+  "spans": [
+    {
+      "object": "trace.span",
+      "id": "span_633bc5fab17f47a789ebe506",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_e7a4d99deae24381a6c1acb5",
+      "started_at": "2026-12-22T09:19:46.760649+00:00",
+      "ended_at": "2026-12-22T09:19:47.788975+00:00",
+      "span_data": {
+        "type": "generation",
+        "input": [
+          {
+            "content": "你是严谨的工具调用助手。必须严格按要求调用工具；回答简洁，只给题目要求的最终内容。",
+            "role": "system"
+          },
+          {
+            "role": "user",
+            "content": "西夏陵学生票多少钱？请调用 kb_search（mode 必须是 exact，query 只填核心词“学生票”）查资料；回答必须含金额，并附上形如 doc#ticket-price 的引用。"
+          }
+        ],
+        "output": [
+          {
+            "content": "",
+            "refusal": null,
+            "role": "assistant",
+            "annotations": null,
+            "audio": null,
+            "function_call": null,
+            "tool_calls": [
+              {
+                "id": "call_29a56def2e524f94996638",
+                "function": {
+                  "arguments": "{\"query\": \"学生票\", \"mode\": \"exact\"}",
+                  "name": "kb_search"
+                },
+                "type": "function",
+                "index": 0
+              }
+            ]
+          }
+        ],
+        "model": "qwen-plus",
+        "model_config": {
+          "temperature": 0.0,
+          "top_p": null,
+          "frequency_penalty": null,
+          "presence_penalty": null,
+          "tool_choice": null,
+          "parallel_tool_calls": null,
+          "truncation": null,
+          "max_tokens": 300,
+          "reasoning": null,
+          "verbosity": null,
+          "metadata": null,
+          "store": null,
+          "prompt_cache_retention": null,
+          "include_usage": null,
+          "response_include": null,
+          "top_logprobs": null,
+          "retry": null,
+          "context_management": null,
+          "prompt_cache_options": null,
+          "timeout": null,
+          "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1/"
+        },
+        "usage": {
+          "requests": 1,
+          "input_tokens": 322,
+          "output_tokens": 26,
+          "total_tokens": 348,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "cache_write_tokens_details": null
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "kb_search",
+              "description": "在景区内部知识库检索资料。",
+              "parameters": {
+                "properties": {
+                  "query": {
+                    "description": "只填一个核心关键词，例如“学生票”“停止入场”“退票”“直通车”，不要写整句。",
+                    "title": "Query",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "必须是 exact 或 fuzzy；exact 表示关键词精确命中，fuzzy 允许宽松匹配。",
+                    "title": "Mode",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query",
+                  "mode"
+                ],
+                "title": "kb_search_args",
+                "type": "object",
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_c6f8a336908f498491b8eeeb",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_e7a4d99deae24381a6c1acb5",
+      "started_at": "2026-12-22T09:19:47.789883+00:00",
+      "ended_at": "2026-12-22T09:19:47.790995+00:00",
+      "span_data": {
+        "type": "function",
+        "name": "kb_search",
+        "input": "{\"query\": \"学生票\", \"mode\": \"exact\"}",
+        "output": "《西夏陵门票价格》（doc#ticket-price）：西夏陵门票价格：成人票 68 元，学生票 34 元，6 周岁以下儿童免票。",
+        "mcp_data": null
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_e7a4d99deae24381a6c1acb5",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_36ea790cb3044aa7b6d7c766",
+      "started_at": "2026-12-22T09:19:46.759739+00:00",
+      "ended_at": "2026-12-22T09:19:47.791181+00:00",
+      "span_data": {
+        "type": "custom",
+        "name": "turn",
+        "data": {
+          "sdk_span_type": "turn",
+          "turn": 1,
+          "agent_name": "trace_verify_openai_agents",
+          "usage": {
+            "input_tokens": 322,
+            "output_tokens": 26,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0
+          }
+        }
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_a83bbb39258a49e79086c105",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_616bd5e4c86f437da115b903",
+      "started_at": "2026-12-22T09:19:47.791903+00:00",
+      "ended_at": "2026-12-22T09:19:48.299088+00:00",
+      "span_data": {
+        "type": "generation",
+        "input": [
+          {
+            "content": "你是严谨的工具调用助手。必须严格按要求调用工具；回答简洁，只给题目要求的最终内容。",
+            "role": "system"
+          },
+          {
+            "role": "user",
+            "content": "西夏陵学生票多少钱？请调用 kb_search（mode 必须是 exact，query 只填核心词“学生票”）查资料；回答必须含金额，并附上形如 doc#ticket-price 的引用。"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_29a56def2e524f94996638",
+                "type": "function",
+                "function": {
+                  "name": "kb_search",
+                  "arguments": "{\"query\": \"学生票\", \"mode\": \"exact\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_29a56def2e524f94996638",
+            "content": "《西夏陵门票价格》（doc#ticket-price）：西夏陵门票价格：成人票 68 元，学生票 34 元，6 周岁以下儿童免票。"
+          }
+        ],
+        "output": [
+          {
+            "content": "学生票34元，见doc#ticket-price。",
+            "refusal": null,
+            "role": "assistant",
+            "annotations": null,
+            "audio": null,
+            "function_call": null,
+            "tool_calls": null
+          }
+        ],
+        "model": "qwen-plus",
+        "model_config": {
+          "temperature": 0.0,
+          "top_p": null,
+          "frequency_penalty": null,
+          "presence_penalty": null,
+          "tool_choice": null,
+          "parallel_tool_calls": null,
+          "truncation": null,
+          "max_tokens": 300,
+          "reasoning": null,
+          "verbosity": null,
+          "metadata": null,
+          "store": null,
+          "prompt_cache_retention": null,
+          "include_usage": null,
+          "response_include": null,
+          "top_logprobs": null,
+          "retry": null,
+          "context_management": null,
+          "prompt_cache_options": null,
+          "timeout": null,
+          "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1/"
+        },
+        "usage": {
+          "requests": 1,
+          "input_tokens": 406,
+          "output_tokens": 12,
+          "total_tokens": 418,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 256,
+            "cache_write_tokens_details": null
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "kb_search",
+              "description": "在景区内部知识库检索资料。",
+              "parameters": {
+                "properties": {
+                  "query": {
+                    "description": "只填一个核心关键词，例如“学生票”“停止入场”“退票”“直通车”，不要写整句。",
+                    "title": "Query",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "必须是 exact 或 fuzzy；exact 表示关键词精确命中，fuzzy 允许宽松匹配。",
+                    "title": "Mode",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query",
+                  "mode"
+                ],
+                "title": "kb_search_args",
+                "type": "object",
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_616bd5e4c86f437da115b903",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_36ea790cb3044aa7b6d7c766",
+      "started_at": "2026-12-22T09:19:47.791322+00:00",
+      "ended_at": "2026-12-22T09:19:48.299640+00:00",
+      "span_data": {
+        "type": "custom",
+        "name": "turn",
+        "data": {
+          "sdk_span_type": "turn",
+          "turn": 2,
+          "agent_name": "trace_verify_openai_agents",
+          "usage": {
+            "input_tokens": 406,
+            "output_tokens": 12,
+            "cached_input_tokens": 256,
+            "cache_write_input_tokens": 0
+          }
+        }
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_36ea790cb3044aa7b6d7c766",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": "span_115e9ff284ab4ecaaa6e3958",
+      "started_at": "2026-12-22T09:19:46.759698+00:00",
+      "ended_at": "2026-12-22T09:19:48.299726+00:00",
+      "span_data": {
+        "type": "agent",
+        "name": "trace_verify_openai_agents",
+        "handoffs": [],
+        "tools": [
+          "kb_search"
+        ],
+        "output_type": "str"
+      },
+      "error": null
+    },
+    {
+      "object": "trace.span",
+      "id": "span_115e9ff284ab4ecaaa6e3958",
+      "trace_id": "trace_52dc99f3fad54a25a501c6524026a87b",
+      "parent_id": null,
+      "started_at": "2026-12-22T09:19:46.759601+00:00",
+      "ended_at": "2026-12-22T09:19:48.299748+00:00",
+      "span_data": {
+        "type": "custom",
+        "name": "task",
+        "data": {
+          "sdk_span_type": "task",
+          "name": "Agent workflow",
+          "usage": {
+            "input_tokens": 728,
+            "output_tokens": 38,
+            "cached_input_tokens": 256,
+            "cache_write_input_tokens": 0,
+            "requests": 2,
+            "total_tokens": 766
+          }
+        }
+      },
+      "error": null
+    }
+  ]
+}

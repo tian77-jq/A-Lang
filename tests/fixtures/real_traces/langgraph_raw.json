@@ -1,0 +1,318 @@
+{
+  "schema": "alang-raw-trace-capture/1.0",
+  "framework": "langgraph",
+  "framework_version": "1.3.5",
+  "github": "https://github.com/langchain-ai/langgraph",
+  "model": "qwen-plus",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "case_id": "L01_kb_price",
+  "task": "西夏陵学生票多少钱？请调用 kb_search（mode 必须是 exact，query 只填核心词“学生票”）查资料；回答必须含金额，并附上形如 doc#ticket-price 的引用。",
+  "generated_at": "2026-12-22T17:19:54+08:00",
+  "latency_ms": 1698.601,
+  "final_output": "学生票34元，引用 doc#ticket-price。",
+  "error": null,
+  "tool_calls": [
+    {
+      "name": "kb_search",
+      "arguments": {
+        "query": "学生票",
+        "mode": "exact"
+      }
+    }
+  ],
+  "run_count": 9,
+  "runs": [
+    {
+      "id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": null,
+      "name": "LangGraph",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:52.740162+00:00",
+      "end_time": "2026-12-22T09:19:54.433466+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph"
+        }
+      }
+    },
+    {
+      "id": "01a29d0c-d1a5-7747-a8ee-08a0a53075ae",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "name": "agent",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:52.741328+00:00",
+      "end_time": "2026-12-22T09:19:53.950551+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph",
+          "langgraph_step": 1,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aac0b123-0a83-7b14-0f54-baed865c8b5c"
+        }
+      }
+    },
+    {
+      "id": "01a29d0c-d1a5-7747-a8ee-08a1f965c2a3",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d1a5-7747-a8ee-08a0a53075ae",
+      "name": "qwen-plus",
+      "run_type": "llm",
+      "start_time": "2026-12-22T09:19:52.741864+00:00",
+      "end_time": "2026-12-22T09:19:53.950291+00:00",
+      "error": null,
+      "model": "qwen-plus",
+      "extra": {
+        "metadata": {
+          "ls_integration": "langchain_chat_model",
+          "langgraph_step": 1,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aac0b123-0a83-7b14-0f54-baed865c8b5c",
+          "checkpoint_ns": "agent:aac0b123-0a83-7b14-0f54-baed865c8b5c",
+          "ls_provider": "openai",
+          "ls_model_name": "qwen-plus",
+          "ls_model_type": "chat",
+          "ls_temperature": 0.0,
+          "ls_max_tokens": 300,
+          "lc_versions": {
+            "langchain-core": "1.9.6",
+            "langchain-openai": "1.8.11"
+          },
+          "model": "qwen-plus",
+          "model_name": "qwen-plus",
+          "stream": false,
+          "temperature": 0.0,
+          "max_completion_tokens": 300,
+          "_type": "openai-chat",
+          "stop": null,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "kb_search",
+                "description": "在景区内部知识库检索资料。\n\nArgs:\n    query: 只填一个核心关键词，例如“学生票”“停止入场”“退票”“直通车”，不要写整句。\n    mode: 必须是 exact 或 fuzzy；exact 表示关键词精确命中，fuzzy 允许宽松匹配。",
+                "parameters": {
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "query",
+                    "mode"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response_model": "qwen-plus",
+      "prompt_tokens": 301,
+      "completion_tokens": 26,
+      "total_tokens": 327
+    },
+    {
+      "id": "01a29d0c-d65e-7251-92e4-c9c484bc3d2e",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d1a5-7747-a8ee-08a0a53075ae",
+      "name": "tools_condition",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:53.950490+00:00",
+      "end_time": "2026-12-22T09:19:53.950526+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph",
+          "langgraph_step": 1,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aac0b123-0a83-7b14-0f54-baed865c8b5c"
+        }
+      }
+    },
+    {
+      "id": "01a29d0c-d65f-76b3-81e5-55430ddf7209",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "name": "tools",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:53.951149+00:00",
+      "end_time": "2026-12-22T09:19:53.952711+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph",
+          "langgraph_step": 2,
+          "langgraph_node": "tools",
+          "langgraph_triggers": [
+            "branch:to:tools"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "tools"
+          ],
+          "langgraph_checkpoint_ns": "tools:5383cedd-e91f-04de-4595-12aca42562eb"
+        }
+      }
+    },
+    {
+      "id": "01a29d0c-d65f-76b3-81e5-5544e37496d3",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d65f-76b3-81e5-55430ddf7209",
+      "name": "kb_search",
+      "run_type": "tool",
+      "start_time": "2026-12-22T09:19:53.951945+00:00",
+      "end_time": "2026-12-22T09:19:53.952305+00:00",
+      "error": null
+    },
+    {
+      "id": "01a29d0c-d661-7113-a0e9-4f9d183af259",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "name": "agent",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:53.953102+00:00",
+      "end_time": "2026-12-22T09:19:54.433304+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph",
+          "langgraph_step": 3,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aa685f39-15b9-e685-0595-7cbeb8b2ffcb"
+        }
+      }
+    },
+    {
+      "id": "01a29d0c-d661-7113-a0e9-4f9e1845879c",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d661-7113-a0e9-4f9d183af259",
+      "name": "qwen-plus",
+      "run_type": "llm",
+      "start_time": "2026-12-22T09:19:53.953398+00:00",
+      "end_time": "2026-12-22T09:19:54.433112+00:00",
+      "error": null,
+      "model": "qwen-plus",
+      "extra": {
+        "metadata": {
+          "ls_integration": "langchain_chat_model",
+          "langgraph_step": 3,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aa685f39-15b9-e685-0595-7cbeb8b2ffcb",
+          "checkpoint_ns": "agent:aa685f39-15b9-e685-0595-7cbeb8b2ffcb",
+          "ls_provider": "openai",
+          "ls_model_name": "qwen-plus",
+          "ls_model_type": "chat",
+          "ls_temperature": 0.0,
+          "ls_max_tokens": 300,
+          "lc_versions": {
+            "langchain-core": "1.9.6",
+            "langchain-openai": "1.8.11"
+          },
+          "model": "qwen-plus",
+          "model_name": "qwen-plus",
+          "stream": false,
+          "temperature": 0.0,
+          "max_completion_tokens": 300,
+          "_type": "openai-chat",
+          "stop": null,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "kb_search",
+                "description": "在景区内部知识库检索资料。\n\nArgs:\n    query: 只填一个核心关键词，例如“学生票”“停止入场”“退票”“直通车”，不要写整句。\n    mode: 必须是 exact 或 fuzzy；exact 表示关键词精确命中，fuzzy 允许宽松匹配。",
+                "parameters": {
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "query",
+                    "mode"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response_model": "qwen-plus",
+      "prompt_tokens": 385,
+      "completion_tokens": 12,
+      "total_tokens": 397
+    },
+    {
+      "id": "01a29d0c-d841-711f-ad3b-1c7121e039b9",
+      "trace_id": "01a29d0c-d1a4-7461-89bb-463f2afd16f3",
+      "parent_run_id": "01a29d0c-d661-7113-a0e9-4f9d183af259",
+      "name": "tools_condition",
+      "run_type": "chain",
+      "start_time": "2026-12-22T09:19:54.433264+00:00",
+      "end_time": "2026-12-22T09:19:54.433290+00:00",
+      "error": null,
+      "extra": {
+        "metadata": {
+          "ls_integration": "langgraph",
+          "langgraph_step": 3,
+          "langgraph_node": "agent",
+          "langgraph_triggers": [
+            "branch:to:agent"
+          ],
+          "langgraph_path": [
+            "__pregel_pull",
+            "agent"
+          ],
+          "langgraph_checkpoint_ns": "agent:aa685f39-15b9-e685-0595-7cbeb8b2ffcb"
+        }
+      }
+    }
+  ]
+}
