@@ -8,6 +8,7 @@
   <a href="https://tian77-jq.github.io/A-Lang/paper/">预印本 / 技术报告</a> ·
   <a href="https://tian77-jq.github.io/A-Lang/bench/">Bench 评测页</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md">5 分钟上手</a> ·
+  <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/LEARN_AGENT_WITH_ALANG_CN.md">学习与就业教程</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/issues">问题反馈</a>
 </p>
 
@@ -62,6 +63,19 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 ```
 
 每条命令都输出 Markdown + JSON（可接 CI），报告结构统一为「先结论、再证据、再建议」。
+
+### 🎓 学 Agent / 写进简历：从 0 到作品集
+
+> **不想只停在“看教程、调通 API、做一个 demo”？** 这里有一条可复现的学习路线：30 分钟跑通 → 1 天做一次真实选型实验 → 4 周做成能写进简历、也能在面试里讲 10 分钟的作品。
+
+- **30 分钟**：`pip install alang-dsl`，用内置 `mock` agent 跑出第一张评测表，不配 API Key。
+- **1 天**：用 `alang fit` 对 3–6 个模型配置做对比，不只看单价，而是算「单次成功成本 = 总成本 ÷ 通过次数」。
+- **选做**：216 次真实调用的技能包消融，理解“为什么满分模型反而不该默认加技能包”。
+- **4 周**：把示例题换成自己的 10–20 道题，留下逐题证据、失败样例和边界说明。
+
+👉 **完整教程（含简历句式、面试 5 问、4 周路线）**：[`docs/LEARN_AGENT_WITH_ALANG_CN.md`](docs/LEARN_AGENT_WITH_ALANG_CN.md)
+
+> **如果你也在找工作或做课程项目**：不用把项目包装成“全能框架”，只要讲清楚「我设了什么门禁、为什么选这个配置、这个实验不能证明什么」，就已经比大多数 demo 更有说服力。
 
 > **如果 A-Lang 帮你省了一次评测返工**：欢迎给仓库一个 [Star](https://github.com/tian77-jq/A-Lang)，或把真实失败案例 / 想接入的框架发到 [Issues](https://github.com/tian77-jq/A-Lang/issues) · [Discussions](https://github.com/tian77-jq/A-Lang/discussions)。被采纳的案例会进入回归集和下一版发布说明。
 
