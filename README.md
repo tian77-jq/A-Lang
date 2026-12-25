@@ -32,6 +32,16 @@
 **English**: A zero-dependency Python-embedded DSL for LLM/agent evaluation, chaos & stress testing,
 observability checkup, architecture review and retrieval tuning — scores plus prioritized, actionable fixes.
 
+### 🎓 想学 Agent、做课程项目、写进简历？先看这一条
+
+> **不要只写“看过教程、调通 API、做过 RAG demo”。** 面试官更想看的是可复核的工程证据：你设了什么评测门禁、为什么选这个模型配置、怎么算单次成功成本、这个实验**不能**证明什么。
+>
+> A-Lang 提供一条可复现的就业/作品集路线：**30 分钟**离线跑出第一张评测表 → **1 天**完成一次多模型选型 → **4 周**把示例题换成自己的 10–20 道题，留下逐题证据、失败样例和边界说明，做成能在面试里讲 10 分钟的作品。
+>
+> 👉 [4 周学习与就业教程（含简历句式、面试 5 问）](docs/LEARN_AGENT_WITH_ALANG_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md) · [Fork 仓库做自己的作品](https://github.com/tian77-jq/A-Lang/fork)
+>
+> **如果这个项目对你有帮助**：欢迎 **Star** 收藏，**Fork** 成你自己的实验作品；也欢迎把真实失败案例或想接入的 Agent 发到 [Issues](https://github.com/tian77-jq/A-Lang/issues)，共同把“能写进简历的 Agent 评测”做得更扎实。
+
 > **安装说明**：当前 **0.19.10 从 GitHub Release 的 wheel 安装**；PyPI 上的 `alang-dsl` 最新为 **0.19.9**（发布流水线待修复，修复后同步）。
 
 **为什么是 A-Lang**
