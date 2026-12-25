@@ -38,7 +38,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 >
 > A-Lang 提供一条可复现的就业/作品集路线：**30 分钟**离线跑出第一张评测表 → **1 天**完成一次多模型选型 → **4 周**把示例题换成自己的 10–20 道题，留下逐题证据、失败样例和边界说明，做成能在面试里讲 10 分钟的作品。
 >
-> **真实上游案例**：用 A-Lang 给 [Inspect AI 的 `math()` 百分比评分器](https://github.com/UKGovernmentBEIS/inspect_ai/pull/7614) 建立离线回归套件并提交修复 PR（审阅中）；给 [agno AgentOS A2A 安全门禁](https://github.com/agno-agi/agno/issues/10052#issuecomment-8067258328) 建立 8 条离线套件并给出复现。相关写法已补进[学习与就业教程](docs/LEARN_AGENT_WITH_ALANG_CN.md)。
+> **真实上游案例**：用 A-Lang 给 [Inspect AI 的 `math()` 百分比评分器](https://github.com/UKGovernmentBEIS/inspect_ai/pull/7614) 建立离线回归套件；首版 9 例修复前后 5/9→9/9，随后根据原报告人反馈扩展到 14 例，覆盖精确有理数口径一致性与病态表达式鲁棒性，并主动将上游 PR 让给原报告人（已关闭）。给 [agno AgentOS A2A 安全门禁](https://github.com/agno-agi/agno/issues/10052#issuecomment-8067258328) 建立 8 条离线套件并给出复现。相关写法已补进[学习与就业教程](docs/LEARN_AGENT_WITH_ALANG_CN.md)。
 >
 > 👉 [4 周学习与就业教程（含简历句式、面试 5 问）](docs/LEARN_AGENT_WITH_ALANG_CN.md) · [5 分钟上手](docs/QUICKSTART_CN.md) · [Fork 仓库做自己的作品](https://github.com/tian77-jq/A-Lang/fork)
 >
