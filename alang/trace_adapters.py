@@ -1,13 +1,15 @@
 """Trace 适配器：把主流 Agent 框架的导出格式转成 A-Lang observe 能读的 span。
 
-支持三类（纯标准库、无第三方依赖）：
+支持四类（纯标准库、无第三方依赖）：
 
-1. **OTLP JSON / gen_ai.***：OpenTelemetry Collector、Pydantic AI、
+1. **OTLP JSON / gen_ai.* **：OpenTelemetry Collector、Pydantic AI、
    OpenAI Agents SDK（OTel exporter）、LangGraph（OTel）等导出的 `resourceSpans`。
 2. **OpenAI Agents SDK tracing export**：`object` 为 `trace` / `trace.span`，
    带 `span_data`、`started_at`、`ended_at` 的 JSON。
 3. **LangGraph / LangSmith runs**：带 `run_type`、`parent_run_id`、`start_time`、
    `end_time` 的运行列表。
+4. **smolagents AgentMemory 快照**：`agent.memory.get_full_steps()` 的 JSON 数组，
+   可一份变成一条 trace，也可 JSONL 每行一份运行记录（一行一个数组）。
 
 统一输出 A-Lang 的扁平 span 字典（trace_id/span_id/parent_id/name/kind/start_ns/
 end_ns/duration_ms/attributes/status），observe() 可直接消费。
@@ -18,7 +20,7 @@ import datetime as _dt
 import json
 from typing import Any
 
-TRACE_FORMATS = ("auto", "alang", "otlp", "openai-agents", "langgraph")
+TRACE_FORMATS = ("auto", "alang", "otlp", "openai-agents", "langgraph", "smolagents")
 
 
 def _otel_value(v: Any) -> Any:
@@ -472,6 +474,269 @@ def adapt_langgraph(data: Any) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# smolagents AgentMemory 快照（get_full_steps / get_succinct_steps）
+# ---------------------------------------------------------------------------
+def _smol_step_kind(step: Any) -> str:
+    """识别 smolagents MemoryStep.dict() 的四种步骤；不是则返回空串。"""
+    if not isinstance(step, dict):
+        return ""
+    if "step_number" in step and any(
+            k in step for k in ("timing", "model_output", "tool_calls", "action_output",
+                                "code_action", "observations", "is_final_answer")):
+        return "action"
+    if "plan" in step and "timing" in step and "model_output_message" in step:
+        return "planning"
+    if "task" in step and set(step).issubset({"task", "task_images"}):
+        return "task"
+    if set(step) == {"output"}:
+        return "final"
+    return ""
+
+
+def _smol_run_like(items: Any) -> bool:
+    if not isinstance(items, (list, tuple)) or not items:
+        return False
+    kinds = [_smol_step_kind(x) for x in items]
+    return any(k in ("action", "planning") for k in kinds)
+
+
+def _is_smolagents_payload(data: Any) -> bool:
+    if isinstance(data, dict):
+        if isinstance(data.get("steps"), list) and _smol_run_like(data["steps"]):
+            return True
+        runs = data.get("runs")
+        if isinstance(runs, list):
+            return any((isinstance(r, (list, tuple)) and _smol_run_like(r))
+                       or (isinstance(r, dict) and isinstance(r.get("steps"), list)
+                           and _smol_run_like(r["steps"])) for r in runs)
+        return False
+    if isinstance(data, (list, tuple)) and data:
+        if _smol_run_like(data):
+            return True
+        return any((isinstance(x, (list, tuple)) and _smol_run_like(x))
+                   or (isinstance(x, dict) and isinstance(x.get("steps"), list)
+                       and _smol_run_like(x["steps"])) for x in data)
+    return False
+
+
+def _smol_timing(step: dict[str, Any]) -> tuple[float | None, float | None, float | None]:
+    timing = step.get("timing")
+    if not isinstance(timing, dict):
+        return None, None, None
+    start = _to_float_seconds(timing.get("start_time"))
+    end = _to_float_seconds(timing.get("end_time"))
+    dur_s = _num(timing.get("duration"))
+    dur_ms = max(0.0, float(dur_s) * 1000.0) if dur_s is not None else None
+    if start is not None and end is None and dur_s is not None:
+        end = start + float(dur_s)
+    if start is None or end is None:
+        return start, end, dur_ms
+    if dur_ms is None:
+        dur_ms = max(0.0, (end - start) * 1000.0)
+    return start, end, dur_ms
+
+
+def _smol_usage(step: dict[str, Any]) -> dict[str, Any]:
+    usage = step.get("token_usage")
+    if not isinstance(usage, dict):
+        msg = step.get("model_output_message")
+        usage = msg.get("token_usage") if isinstance(msg, dict) else None
+    if not isinstance(usage, dict):
+        return {}
+    prompt = _num(usage.get("input_tokens"))
+    if prompt is None:
+        prompt = _num(usage.get("prompt_tokens"))
+    completion = _num(usage.get("output_tokens"))
+    if completion is None:
+        completion = _num(usage.get("completion_tokens"))
+    total = _num(usage.get("total_tokens"))
+    if total is None and (prompt is not None or completion is not None):
+        total = (prompt or 0) + (completion or 0)
+    attrs: dict[str, Any] = {}
+    if prompt is not None:
+        attrs["prompt_tokens"] = prompt
+    if completion is not None:
+        attrs["completion_tokens"] = completion
+    if total is not None:
+        attrs["total_tokens"] = total
+    return attrs
+
+
+def _smol_model(step: dict[str, Any]) -> str:
+    msg = step.get("model_output_message") if isinstance(step.get("model_output_message"), dict) else {}
+    candidates = [step, msg]
+    raw = msg.get("raw") if isinstance(msg.get("raw"), dict) else None
+    if raw:
+        candidates.append(raw)
+        for nested_key in ("response", "model_response", "data"):
+            nested = raw.get(nested_key)
+            if isinstance(nested, dict):
+                candidates.append(nested)
+    for obj in candidates:
+        for key in ("model", "model_name", "model_id"):
+            val = obj.get(key)
+            if val not in (None, ""):
+                return str(val)
+    return ""
+
+
+def _smol_error_text(err: Any) -> str:
+    if isinstance(err, dict):
+        parts: list[str] = []
+        for key in ("type", "error_type", "class"):
+            if err.get(key):
+                parts.append(str(err[key]))
+                break
+        for key in ("message", "msg", "error", "detail"):
+            if err.get(key):
+                parts.append(str(err[key]))
+                break
+        if not parts:
+            try:
+                parts.append(json.dumps(err, ensure_ascii=False))
+            except (TypeError, ValueError):
+                parts.append(str(err))
+        return ": ".join(parts)[:300]
+    return str(err)[:300]
+
+
+def _smol_preview(value: Any, limit: int = 240) -> str:
+    text = " ".join(str(value or "").split())
+    return text[:limit]
+
+
+def _iter_smol_runs(data: Any):
+    """产出 (显式 trace_id, steps)；支持单 run、run 列表、JSONL 多行数组与 steps 包装。"""
+    if isinstance(data, dict):
+        if isinstance(data.get("steps"), list):
+            tid = str(data.get("trace_id") or data.get("run_id") or data.get("id") or "")
+            yield tid, data["steps"]
+        elif isinstance(data.get("runs"), list):
+            for item in data["runs"]:
+                if isinstance(item, (list, tuple)):
+                    yield "", list(item)
+                elif isinstance(item, dict) and isinstance(item.get("steps"), list):
+                    tid = str(item.get("trace_id") or item.get("run_id") or item.get("id") or "")
+                    yield tid, item["steps"]
+        return
+    if not isinstance(data, (list, tuple)):
+        return
+    if _smol_run_like(data):
+        yield "", list(data)
+        return
+    for item in data:
+        if isinstance(item, (list, tuple)) and _smol_run_like(item):
+            yield "", list(item)
+        elif isinstance(item, dict) and isinstance(item.get("steps"), list):
+            tid = str(item.get("trace_id") or item.get("run_id") or item.get("id") or "")
+            yield tid, item["steps"]
+
+
+def _adapt_smol_run(steps: list[Any], run_no: int, trace_id: str = "") -> list[dict[str, Any]]:
+    tid = trace_id or "smolagents-run-%d" % run_no
+    prefix = "smol%d" % run_no
+    out: list[dict[str, Any]] = []
+    for idx, step in enumerate(steps):
+        kind = _smol_step_kind(step)
+        if not kind:
+            continue
+        sid = "%s-s%d" % (prefix, idx)
+        if kind == "task":
+            text = str(step.get("task") or "")
+            attrs = {"smolagents.step_type": "task", "task_preview": _smol_preview(text),
+                     "task_chars": len(text)}
+            out.append(_build_span(
+                trace_id=tid, span_id=sid, parent_id="", name="smolagents.task",
+                kind="TASK", start_s=None, end_s=None, duration_ms=None,
+                attrs=attrs, status={"code": "OK"}, adapter="smolagents"))
+            continue
+        if kind == "final":
+            text = str(step.get("output") or "")
+            attrs = {"smolagents.step_type": "final_answer", "final_answer_chars": len(text)}
+            out.append(_build_span(
+                trace_id=tid, span_id=sid, parent_id="", name="smolagents.final_answer",
+                kind="FINAL_ANSWER", start_s=None, end_s=None, duration_ms=None,
+                attrs=attrs, status={"code": "OK"}, adapter="smolagents"))
+            continue
+
+        start, end, dur_ms = _smol_timing(step)
+        attrs = _smol_usage(step)
+        model = _smol_model(step)
+        if model:
+            attrs["model"] = model
+        attrs["smolagents.step_type"] = kind
+
+        if kind == "planning":
+            plan = str(step.get("plan") or "")
+            attrs["smolagents.plan_chars"] = len(plan)
+            out.append(_build_span(
+                trace_id=tid, span_id=sid, parent_id="",
+                name="smolagents.planning.%d" % (idx + 1),
+                kind="LLM", start_s=start, end_s=end, duration_ms=dur_ms,
+                attrs=attrs, status={"code": "OK"}, adapter="smolagents"))
+            continue
+
+        # ActionStep：模型调用是主 span；tool_calls 作为子 span（无独立计时，不伪造延迟）
+        step_no = _num(step.get("step_number"))
+        if step_no is None:
+            step_no = idx + 1
+        attrs["smolagents.step_number"] = step_no
+        attrs["smolagents.is_final_answer"] = bool(step.get("is_final_answer"))
+        tcs = step.get("tool_calls") if isinstance(step.get("tool_calls"), list) else []
+        attrs["smolagents.tool_call_count"] = len(tcs)
+        names: list[str] = []
+        for tc in tcs:
+            if not isinstance(tc, dict):
+                continue
+            fn = tc.get("function") if isinstance(tc.get("function"), dict) else {}
+            nm = fn.get("name") or tc.get("name")
+            if nm:
+                names.append(str(nm))
+        if names:
+            attrs["smolagents.tool_names"] = names
+        err = step.get("error")
+        has_err = bool(err) if isinstance(err, (dict, list, tuple)) else err not in (None, False, "")
+        status = ({"code": "ERROR", "message": _smol_error_text(err)}
+                  if has_err else {"code": "OK"})
+        out.append(_build_span(
+            trace_id=tid, span_id=sid, parent_id="",
+            name="smolagents.action.%s" % step_no,
+            kind="LLM", start_s=start, end_s=end, duration_ms=dur_ms,
+            attrs=attrs, status=status, adapter="smolagents"))
+        for k, tc in enumerate(tcs):
+            if not isinstance(tc, dict):
+                continue
+            fn = tc.get("function") if isinstance(tc.get("function"), dict) else {}
+            nm = str(fn.get("name") or tc.get("name") or "tool")
+            tattrs: dict[str, Any] = {
+                "tool_name": nm, "smolagents.step_number": step_no,
+                "tool_call_id": str(tc.get("id") or fn.get("id") or ""),
+            }
+            out.append(_build_span(
+                trace_id=tid, span_id="%s-t%d" % (sid, k), parent_id=sid,
+                name=nm, kind="TOOL", start_s=None, end_s=None, duration_ms=None,
+                attrs=tattrs, status={"code": "OK"}, adapter="smolagents"))
+    return out
+
+
+def adapt_smolagents(data: Any) -> list[dict[str, Any]]:
+    """适配 smolagents `agent.memory.get_full_steps()` 快照。
+
+    接受：单份 steps 数组；steps 数组的列表（多 run）；JSONL 每行一个 steps 数组；
+    或 `{"trace_id": ..., "steps": [...]}` 包装。缺计时/Token 的步骤不会伪造字段。
+    """
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except ValueError:
+            return []
+    spans: list[dict[str, Any]] = []
+    for i, (tid, steps) in enumerate(_iter_smol_runs(data), 1):
+        spans.extend(_adapt_smol_run(steps, i, tid))
+    return spans
+
+
+# ---------------------------------------------------------------------------
 # 自动检测 & 统一入口
 # ---------------------------------------------------------------------------
 def detect_format(data: Any) -> str:
@@ -482,6 +747,8 @@ def detect_format(data: Any) -> str:
         except ValueError:
             return "alang"
     if isinstance(data, dict):
+        if _is_smolagents_payload(data):
+            return "smolagents"
         if "resourceSpans" in data or "resource_spans" in data:
             return "otlp"
         if "scopeSpans" in data or "scope_spans" in data:
@@ -498,6 +765,8 @@ def detect_format(data: Any) -> str:
             return detect_format(data["spans"])
         return "alang"
     if isinstance(data, (list, tuple)) and data:
+        if _is_smolagents_payload(data):
+            return "smolagents"
         for item in data:
             if not isinstance(item, dict):
                 continue
@@ -523,4 +792,6 @@ def adapt_trace(data: Any, fmt: str = "auto") -> list[dict[str, Any]]:
         return adapt_openai_agents(data)
     if fmt == "langgraph":
         return adapt_langgraph(data)
+    if fmt == "smolagents":
+        return adapt_smolagents(data)
     raise ValueError("未知 trace 格式 %r；可选：%s" % (fmt, ", ".join(TRACE_FORMATS)))

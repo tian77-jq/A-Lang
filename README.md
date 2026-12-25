@@ -437,7 +437,14 @@ files, or in-memory `Span` objects) and produces a human-first report:
 ```bash
 alang observe --demo --md observe.md --json observe.json
 alang observe --trace spans.jsonl --slo-p95-ms 3000 --slo-error-rate 0.05
+# Import existing exports without rewriting them: OTLP, OpenAI Agents SDK, LangGraph, or smolagents get_full_steps()
+alang observe --trace smolagents_steps.jsonl --trace-format auto
 ```
+
+smolagents users can append `json.dumps(agent.memory.get_full_steps(), ensure_ascii=False)` as one
+JSONL line per run; `observe` maps Action/Planning steps to timed LLM spans, keeps tool calls as
+untimed child spans (never invents per-tool latency), records errors once, and reports missing
+timing/token fields honestly. See [`docs/FRONTIER_AGENT_CN.md`](docs/FRONTIER_AGENT_CN.md) §2.
 
 Python: `observe(source, name=..., slo_p95_ms=..., slo_error_rate=...)` → `ObserveReport`
 (`to_markdown` / `to_dict`) · `demo_trace()` for a deterministic sample ·

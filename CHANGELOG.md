@@ -21,6 +21,16 @@
 
 ---
 
+## Unreleased (main) — 2026-12-25 — smolagents 离线 trace 适配（`observe`）
+
+- **`observe --trace-format auto` 新增 `smolagents`**：读取 `agent.memory.get_full_steps()` 导出的 JSON（单 run steps 数组、多 run 列表、`{"runs":[...]}`、`{"trace_id":...,"steps":[...]}`）以及每行一个 steps 数组的 JSONL；`TRACE_FORMATS` 与 `observe` CLI choices 同步加入 `smolagents`。
+- **适配口径**：TaskStep → `TASK`、FinalAnswerStep → `FINAL_ANSWER`（均只保留预览/长度，不计时）；ActionStep → 以 `step_number` 命名的 `LLM` span（保留 `timing` 秒→毫秒、token_usage、model、`error` 状态）；PlanningStep → `LLM` span；ActionStep 的 `tool_calls` → 子 `TOOL` span（源数据无逐工具计时，不伪造延迟，也不把工具参数带入 span）。
+- **JSONL 解析**：`observe._parse_text` 保留每行数组交给格式适配器识别；仅 smolagents 消费数组行，普通 JSONL 中的非对象数组行仍跳过并 warning，原有 trace 行为不变。
+- **测试与证据**：用真实 smolagents 1.26.2 API 构造并导出 `tests/fixtures/trace_adapters/smolagents_full_steps.json`（含 Task、Action、Planning、FinalAnswer、ToolCall、AgentParsingError，经 `AgentMemory.get_full_steps()` 序列化，未调用模型）；测试时再把其中两个 run 写成「每行一个 steps 数组」的 JSONL（`*.jsonl` 属于仓库忽略的运行数据，不单独入库）；新增 `tests/smoke_v57.py` 41 项检查，`observe(fixture)` 自动/显式均为 9 span、1 错误、348 token、79.3 / B（Task/Final/TOOL 缺失计时如实扣分，不刷满分），回归 `smoke_v50` 40 项通过、`smoke_v54` 27 项通过、`smoke_v32` 接口冻结通过。文档同步 `README.md` 与 `docs/FRONTIER_AGENT_CN.md`。
+- **边界**：这是「记录后的离线体检」适配，不替 smolagents 增加跨进程 save/load 恢复 API，也不声称复现上游 issue；价值在于跑完已有 trace 可直接看耗时、错误与 token，无需重跑 Agent。
+
+---
+
 ## Unreleased (main) — 2026-12-22 — 价格在线抓取与真实 trace 接入验证
 
 - **测试总台账（单一数据源）**：新增 `alang-agent-zoo/data/test_records.json`、人读版 `alang-agent-zoo/TEST-RECORDS.md` 与校验/生成脚本 `alang-agent-zoo/test_records.py`，统一登记 2026-12-20 至 2026-12-22 的 17 条真实测试（model_fit、cascade、lineage、pulse、smoke 56/56、Zoo 36×11、多轮反迎合、ALP 协议修复、公开数据入库、跨框架 Agent、真实 trace、judge-audit、真产品拒答、质量体检、Bench 快照），每条保留复跑命令、指标、结论、边界与仓库内证据路径；`--verify` 已校验 17 条记录的证据全部存在。

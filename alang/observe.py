@@ -171,7 +171,7 @@ def _normalize_span(raw: Any, index: int) -> dict[str, Any] | None:
 
 
 def _foreign_adapt(data: Any, trace_format: str = "auto") -> Any:
-    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph）先适配再体检。"""
+    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph / smolagents）先适配再体检。"""
     from .trace_adapters import adapt_trace, detect_format
     if trace_format == "alang":
         return data
@@ -204,8 +204,9 @@ def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, A
         if skipped:
             warnings.append("JSON 数组里有 %d 个非对象元素，已跳过" % skipped)
         return items, skipped, warnings
-    out: list[dict[str, Any]] = []
+    parsed: list[Any] = []
     bad = 0
+    skipped_lists = 0
     for lineno, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         if not line:
@@ -218,19 +219,29 @@ def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, A
                 warnings.append("第 %d 行不是合法 JSON，已跳过" % lineno)
             continue
         if isinstance(obj, dict):
-            out.append(obj)
+            parsed.append(obj)
+        elif isinstance(obj, list):
+            # smolagents get_full_steps 的 JSONL 是「每行一个步骤数组」；
+            # 先把数组留给格式适配器识别，非 smolagents 输入再按非法对象跳过。
+            parsed.append(obj)
+            skipped_lists += 1
         else:
             bad += 1
             if len(warnings) < 3:
                 warnings.append("第 %d 行不是 JSON 对象，已跳过" % lineno)
-    if bad > 3:
-        warnings.append("共跳过 %d 行无效数据" % bad)
-    if out:
-        adapted = _foreign_adapt(out, trace_format)
-        if adapted is not out:
+    if parsed:
+        adapted = _foreign_adapt(parsed, trace_format)
+        if adapted is not parsed:
             items = [x for x in adapted if isinstance(x, dict)]
             return items, bad + len(adapted) - len(items), warnings
-    return out, bad, warnings
+        if skipped_lists:
+            parsed = [x for x in parsed if isinstance(x, dict)]
+            bad += skipped_lists
+            if len(warnings) < 3:
+                warnings.append("有 %d 行不是 JSON 对象，已跳过" % skipped_lists)
+    if bad > 3:
+        warnings.append("共跳过 %d 行无效数据" % bad)
+    return parsed, bad, warnings
 
 
 def _load_source(source: Any, trace_format: str = "auto") -> tuple[list[Any], int, list[str]]:
@@ -943,8 +954,9 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
     """对一份 trace 数据做可观测性体检，返回 ObserveReport。
 
     source: JSONL/JSON 文件路径，或 list[dict]（也接受 Span 对象，经 to_dict）。
-    也支持 OTLP JSON、OpenAI Agents SDK tracing export、LangGraph/LangSmith runs，
-    通过 trace_format="auto" 自动识别（或显式指定 otlp/openai-agents/langgraph）。
+    也支持 OTLP JSON、OpenAI Agents SDK tracing export、LangGraph/LangSmith runs、
+    smolagents `AgentMemory.get_full_steps()` 快照，
+    通过 trace_format="auto" 自动识别（或显式指定 otlp/openai-agents/langgraph/smolagents）。
     slo_p95_ms / slo_error_rate 传 0 表示不设该项 SLO。
     """
     raw_items, bad_lines, warnings = _load_source(source, trace_format)

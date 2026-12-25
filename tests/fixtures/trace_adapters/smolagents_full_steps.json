@@ -1,0 +1,172 @@
+{
+  "smolagents_version": "1.26.2",
+  "source": "AgentMemory.get_full_steps() from real smolagents API (steps constructed locally, no model call)",
+  "runs": [
+    [
+      {
+        "task": "查一下银川今天适不适合户外跑步？",
+        "task_images": null
+      },
+      {
+        "step_number": 1,
+        "timing": {
+          "start_time": 1766630000.0,
+          "end_time": 1766630002.5,
+          "duration": 2.5
+        },
+        "model_input_messages": [
+          {
+            "role": "user",
+            "content": "查一下银川今天适不适合户外跑步？",
+            "tool_calls": null,
+            "raw": null,
+            "token_usage": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "call_weather_01",
+            "type": "function",
+            "function": {
+              "name": "web_search",
+              "arguments": {
+                "query": "银川 今天 天气 空气质量"
+              }
+            }
+          }
+        ],
+        "error": null,
+        "model_output_message": {
+          "role": "assistant",
+          "content": "我先查一下银川的天气。",
+          "tool_calls": null,
+          "raw": {
+            "model": "Qwen/Qwen3-8B"
+          },
+          "token_usage": null
+        },
+        "model_output": "我先查一下银川的天气。",
+        "code_action": null,
+        "observations": "银川：晴，8°C，西北风 3 级，空气质量良。",
+        "observations_images": null,
+        "action_output": null,
+        "token_usage": {
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "total_tokens": 120
+        },
+        "is_final_answer": false
+      },
+      {
+        "step_number": 2,
+        "timing": {
+          "start_time": 1766630002.5,
+          "end_time": 1766630004.0,
+          "duration": 1.5
+        },
+        "model_input_messages": [
+          {
+            "role": "user",
+            "content": "继续",
+            "tool_calls": null,
+            "raw": null,
+            "token_usage": null
+          }
+        ],
+        "tool_calls": [],
+        "error": {
+          "type": "AgentParsingError",
+          "message": "Could not parse model output as a tool call or final answer"
+        },
+        "model_output_message": {
+          "role": "assistant",
+          "content": "我直接回答",
+          "tool_calls": null,
+          "raw": null,
+          "token_usage": null
+        },
+        "model_output": "我直接回答",
+        "code_action": null,
+        "observations": null,
+        "observations_images": null,
+        "action_output": null,
+        "token_usage": {
+          "input_tokens": 80,
+          "output_tokens": 10,
+          "total_tokens": 90
+        },
+        "is_final_answer": false
+      },
+      {
+        "output": "适合，银川今天晴，8°C，风不大；建议下午出门。"
+      }
+    ],
+    [
+      {
+        "task": "用一句话解释什么是可观测性。",
+        "task_images": null
+      },
+      {
+        "model_input_messages": [
+          {
+            "role": "user",
+            "content": "用一句话解释什么是可观测性。",
+            "tool_calls": null,
+            "raw": null,
+            "token_usage": null
+          }
+        ],
+        "model_output_message": {
+          "role": "assistant",
+          "content": "先给一句定义，再补一个例子。",
+          "tool_calls": null,
+          "raw": null,
+          "token_usage": null
+        },
+        "plan": "1. 用一句话给定义\n2. 补充一个日志/指标/trace 的例子",
+        "timing": {
+          "start_time": 1766630100.0,
+          "end_time": 1766630101.0,
+          "duration": 1.0
+        },
+        "token_usage": {
+          "input_tokens": 40,
+          "output_tokens": 18,
+          "total_tokens": 58
+        }
+      },
+      {
+        "step_number": 1,
+        "timing": {
+          "start_time": 1766630101.0,
+          "end_time": 1766630102.0,
+          "duration": 1.0
+        },
+        "model_input_messages": null,
+        "tool_calls": [],
+        "error": null,
+        "model_output_message": {
+          "role": "assistant",
+          "content": "可观测性是通过日志、指标和链路追踪看清系统内部发生了什么。",
+          "tool_calls": null,
+          "raw": null,
+          "token_usage": null
+        },
+        "model_output": "可观测性是通过日志、指标和链路追踪看清系统内部发生了什么。",
+        "code_action": null,
+        "observations": null,
+        "observations_images": null,
+        "action_output": null,
+        "token_usage": {
+          "input_tokens": 55,
+          "output_tokens": 25,
+          "total_tokens": 80
+        },
+        "is_final_answer": true
+      },
+      {
+        "output": "可观测性是通过日志、指标和链路追踪看清系统内部发生了什么。"
+      }
+    ]
+  ]
+}

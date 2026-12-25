@@ -47,13 +47,14 @@ alang horizon --demo
 
 ## 2. 统一 Trace 导入：`alang observe --trace-format auto`
 
-`observe` 现在可直接读三类主流导出，不用手工改写成 A-Lang JSONL：
+`observe` 现在可直接读四类主流导出，不用手工改写成 A-Lang JSONL：
 
 | 格式 | 识别特征 | 适配内容 |
 |---|---|---|
 | `otlp` | `resourceSpans` / `scopeSpans` / `gen_ai.*` | OTLP AnyValue、父子 span、状态码、token、缓存命中、模型 |
 | `openai-agents` | `object: trace` / `trace.span` / `span_data` | trace/span 层级、`started_at`/`ended_at`、usage、error |
 | `langgraph` | `run_type` / `parent_run_id` / `start_time` | LangSmith runs（chain/llm/tool）、模型、token、error |
+| `smolagents` | `step_number` + `timing`，或 `plan` + `model_output_message` | `AgentMemory.get_full_steps()` 的 Task / Action / Planning / FinalAnswer 步骤；Action 的模型调用记为 LLM span，`tool_calls` 记为子 TOOL span，保留耗时、token、模型与错误 |
 
 示例：
 
@@ -61,7 +62,21 @@ alang horizon --demo
 alang observe --trace otel_export.json --trace-format auto
 alang observe --trace openai_agents_export.json
 alang observe --trace langsmith_runs.json
+alang observe --trace smolagents_steps.jsonl --trace-format auto
 ```
+
+smolagents 导出示例（每次运行把 `agent.memory.get_full_steps()` 存为一行 JSON 数组）：
+
+```python
+import json
+steps = agent.memory.get_full_steps()
+with open("smolagents_steps.jsonl", "a", encoding="utf-8") as f:
+    f.write(json.dumps(steps, ensure_ascii=False) + "\n")
+```
+
+适配边界：smolagents 只记录 Action/Planning 步骤的整体耗时，不单独记录每个工具调用的起止时间，
+因此适配出的 TOOL 子 span 不带伪造延迟；Task/FinalAnswer 是内容标记，也不计入耗时或错误数。
+工具型多步任务中，ActionStep 的 token 是模型调用口径，不会把工具观测文本重复计费。
 
 适配后统一进入原有体检：慢在哪、错在哪、根因候选、重复调用、Token/成本去向、
 缓存命中率与可观测性成熟度评分。

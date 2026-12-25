@@ -1748,7 +1748,7 @@ def _cmd_observe(args: argparse.Namespace) -> int:
                       slo_error_rate=args.slo_error_rate or 0.0,
                       top=args.top, loop_threshold=args.loop_threshold)
     elif not args.trace:
-        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph），"
+        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph / smolagents），"
               "或加 --demo 直接看演示样例。")
         return 2
     else:
@@ -1778,11 +1778,14 @@ def _cmd_observe(args: argparse.Namespace) -> int:
 
 def _add_observe_cmd(sub: Any) -> None:
     """可观测性体检子命令（单独成函数，控制 _add_eval_cmds 长度）。"""
+    from .trace_adapters import TRACE_FORMATS as _TRACE_FORMATS
     ob = sub.add_parser("observe",
                         help="可观测性体检：trace → 慢在哪/错在哪/成本去向/成熟度评分")
-    ob.add_argument("--trace", default=None, help="trace 文件：JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph")
+    ob.add_argument("--trace", default=None,
+                    help="trace 文件：JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / "
+                         "LangGraph / smolagents")
     ob.add_argument("--trace-format", default="auto",
-                    choices=["auto", "alang", "otlp", "openai-agents", "langgraph"],
+                    choices=list(_TRACE_FORMATS),
                     help="trace 格式（默认 auto 自动识别）")
     ob.add_argument("--demo", action="store_true", help="用内置演示 trace 直接看报告")
     ob.add_argument("--name", default=None, help="报告标题 / 批次名")
