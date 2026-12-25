@@ -166,10 +166,10 @@ alang fit \
 
 **再加一项“真实上游贡献”证据：用 A-Lang 给开源项目的评分器/门禁做一次可复核的验证。**
 
-- Inspect AI（UK AISI 的评测框架）`math()` 百分比误判：用 A-Lang 建 9 条离线套件，修复前 5/9（55.6%，门禁失败），修复后 9/9（100%，门禁通过）；另跑 999 个一位小数百分比扫描，正确数从 639/999 提升到 999/999。上游修复 PR：[UKGovernmentBEIS/inspect_ai#7614](https://github.com/UKGovernmentBEIS/inspect_ai/pull/7614)（审阅中）。
+- Inspect AI（UK AISI 的评测框架）`math()` 百分比误判：用 A-Lang 建离线回归套件，首版 9 例修复前后 5/9（55.6%）→9/9（100%）；后根据原报告人反馈扩到 14 例，新增精确有理数口径一致性与病态表达式鲁棒性，抓出首版补丁 4 个边界问题（1 例误判、3 例异常），本地加固后 14/14。另跑 999 个一位小数百分比扫描，正确数从 639/999 提升到 999/999。上游修复 PR：[UKGovernmentBEIS/inspect_ai#7614](https://github.com/UKGovernmentBEIS/inspect_ai/pull/7614) 已主动让给原报告人并关闭。
 - agno AgentOS A2A 默认无认证：用 A-Lang 建 8 条离线安全套件，默认无凭据 0/3、显式认证 5/5，整套 5/8 未过门禁；复现和方案见 [agno-agi/agno#10052](https://github.com/agno-agi/agno/issues/10052#issuecomment-8067258328)。
 
-面试时可以说：“我用 A-Lang 给 Inspect AI 的百分比评分器做了离线回归套件，定位到一个 SymPy 数值比较边界，修复前后通过率 55.6%→100%，并提交了上游 PR；整个过程不调用模型 API。”
+面试时可以说：“我用 A-Lang 给 Inspect AI 的百分比评分器做了离线回归套件，先定位百分比误判，又根据上游原报告人的反馈把套件扩到 14 条，抓出自己首版补丁的精确有理数不一致和两处异常崩溃，加固后 14/14；最后主动让出上游 PR。整个过程不调用模型 API。”
 ——前提是你自己复跑过，并能解释每一条断言为什么应该通过、为什么不能过度断言。
 
 ---
