@@ -157,6 +157,13 @@ alang fit \
 - 一个可复现命令；
 - 一段“我知道它不能证明什么”。
 
+**加一项不花 API 费的证据：接入一个真实开源 Agent 的 trace。** 例如用 smolagents 的
+`agent.memory.get_full_steps()` 导出一行 JSON，直接跑 `alang observe --trace ... --trace-format auto`，
+不需要重跑模型就能看到步骤耗时、错误、token 与可观测性成熟度。任务里可如实写：
+“为 smolagents 记忆快照实现离线 trace 适配，覆盖 Task/Action/Planning/FinalAnswer、工具调用与解析错误，
+41 项回归通过；对未单独记录的逐工具耗时保持缺失，不伪造延迟。”
+这比“熟悉 Agent 框架”更能让面试官追问你的边界意识。
+
 ---
 
 ## 5. 简历怎么写（只写你真跑过的）
