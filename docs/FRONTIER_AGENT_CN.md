@@ -47,7 +47,7 @@ alang horizon --demo
 
 ## 2. 统一 Trace 导入：`alang observe --trace-format auto`
 
-`observe` 现在可直接读四类主流导出，不用手工改写成 A-Lang JSONL：
+`observe` 现在可直接读五类主流导出，不用手工改写成 A-Lang JSONL：
 
 | 格式 | 识别特征 | 适配内容 |
 |---|---|---|
@@ -55,6 +55,7 @@ alang horizon --demo
 | `openai-agents` | `object: trace` / `trace.span` / `span_data` | trace/span 层级、`started_at`/`ended_at`、usage、error |
 | `langgraph` | `run_type` / `parent_run_id` / `start_time` | LangSmith runs（chain/llm/tool）、模型、token、error |
 | `smolagents` | `step_number` + `timing`，或 `plan` + `model_output_message` | `AgentMemory.get_full_steps()` 的 Task / Action / Planning / FinalAnswer 步骤；Action 的模型调用记为 LLM span，`tool_calls` 记为子 TOOL span，保留耗时、token、模型与错误 |
+| `google-adk` | `events[].content.parts` / `author` / `function_call` | Google ADK Event / Session：遍历全部 `parts`，每个 `function_call` 建独立 TOOL 子 span；thought 与可见 text 分开计量，纯 thought 不作最终答案 |
 
 示例：
 
@@ -63,6 +64,7 @@ alang observe --trace otel_export.json --trace-format auto
 alang observe --trace openai_agents_export.json
 alang observe --trace langsmith_runs.json
 alang observe --trace smolagents_steps.jsonl --trace-format auto
+alang observe --trace google_adk_events.json --trace-format google-adk
 ```
 
 smolagents 导出示例（每次运行把 `agent.memory.get_full_steps()` 存为一行 JSON 数组）：
@@ -77,6 +79,15 @@ with open("smolagents_steps.jsonl", "a", encoding="utf-8") as f:
 适配边界：smolagents 只记录 Action/Planning 步骤的整体耗时，不单独记录每个工具调用的起止时间，
 因此适配出的 TOOL 子 span 不带伪造延迟；Task/FinalAnswer 是内容标记，也不计入耗时或错误数。
 工具型多步任务中，ActionStep 的 token 是模型调用口径，不会把工具观测文本重复计费。
+
+Google ADK 适配口径（吸收 `google/adk-python#8923` / `#8924` 的教训）：`generate_responses_from_session`
+只读事件 `parts[0]` 会丢掉并行工具调用，并把 thought 文本当最终 response；A-Lang 的 `google-adk`
+适配器遍历全部 `parts`，为每个 `function_call` 建独立 TOOL 子 span，把 `function_response` 回填到
+对应调用，并分别记录 `adk.thought_chars` / `adk.visible_text_chars`。只有「可见 text + 无工具调用/返回」
+的事件才会成为 `FINAL_ANSWER`，纯 thought 事件不会覆盖它；同时写入 `adk.pre_tool_thought`、
+`adk.thought_before_text`、`adk.parallel_tool_calls`、`adk.unparsed_parts` 审计字段。
+ADK 事件只带 timestamp、不带起止耗时，因此不伪造 `duration_ms`；测试夹具是按 Event JSON 形状构造的
+单元夹具（`tests/fixtures/trace_adapters/google_adk_events.json`），不是实机抓取的运行记录。
 
 适配后统一进入原有体检：慢在哪、错在哪、根因候选、重复调用、Token/成本去向、
 缓存命中率与可观测性成熟度评分。

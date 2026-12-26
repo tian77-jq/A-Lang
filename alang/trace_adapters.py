@@ -10,6 +10,9 @@
    `end_time` 的运行列表。
 4. **smolagents AgentMemory 快照**：`agent.memory.get_full_steps()` 的 JSON 数组，
    可一份变成一条 trace，也可 JSONL 每行一份运行记录（一行一个数组）。
+5. **Google ADK Event / Session JSON**：`events[].content.parts[]` 中的
+   thought、text、function_call、function_response 全量解析，并行工具调用不丢，
+   thought 不充当最终答案。
 
 统一输出 A-Lang 的扁平 span 字典（trace_id/span_id/parent_id/name/kind/start_ns/
 end_ns/duration_ms/attributes/status），observe() 可直接消费。
@@ -20,7 +23,7 @@ import datetime as _dt
 import json
 from typing import Any
 
-TRACE_FORMATS = ("auto", "alang", "otlp", "openai-agents", "langgraph", "smolagents")
+TRACE_FORMATS = ("auto", "alang", "otlp", "openai-agents", "langgraph", "smolagents", "google-adk")
 
 
 def _otel_value(v: Any) -> Any:
@@ -737,6 +740,416 @@ def adapt_smolagents(data: Any) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# Google ADK sessions / events（google/adk-python Event JSON）
+# ---------------------------------------------------------------------------
+# 背景：google/adk-python#8923 的 Eval 会话重播只读 parts[0]，会丢掉并行
+# 工具调用并把 thought 文本当成最终回答；#8924 补了「思考在工具调用之前」
+# 的回归测试但该分支仍失败。这里按「遍历全部 parts、thought 与可见文本分开、
+# 每个 function_call 都建 TOOL span」实现，避免 A-Lang 复刻同类截断。
+def _adk_is_thought(part: dict[str, Any]) -> bool:
+    v = part.get("thought")
+    if v is True:
+        return True
+    if isinstance(v, str) and v.strip().lower() in ("true", "1", "yes"):
+        return True
+    return str(part.get("type") or "").lower() == "thought"
+
+
+def _adk_parts(event: dict[str, Any]) -> list[dict[str, Any]]:
+    content = event.get("content")
+    if isinstance(content, dict):
+        parts = content.get("parts")
+        if isinstance(parts, list):
+            return [p for p in parts if isinstance(p, dict)]
+    if isinstance(event.get("parts"), list):
+        return [p for p in event["parts"] if isinstance(p, dict)]
+    return []
+
+
+def _adk_is_event(x: Any) -> bool:
+    if not isinstance(x, dict):
+        return False
+    content = x.get("content")
+    has_parts = isinstance(content, dict) and isinstance(content.get("parts"), list)
+    if not has_parts and isinstance(x.get("parts"), list) and ("role" in x or "author" in x):
+        has_parts = True
+    if not has_parts:
+        return False
+    if any(k in x for k in ("author", "invocation_id", "timestamp", "partial",
+                            "turn_complete", "actions")):
+        return True
+    role = str((content.get("role") if isinstance(content, dict) else x.get("role")) or "").lower()
+    return role in ("user", "model", "assistant", "tool")
+
+
+def _adk_session_events(x: Any) -> list[dict[str, Any]] | None:
+    if isinstance(x, dict) and isinstance(x.get("events"), list):
+        return [e for e in x["events"] if isinstance(e, dict)]
+    return None
+
+
+def _is_google_adk_payload(data: Any) -> bool:
+    if isinstance(data, dict):
+        if isinstance(data.get("sessions"), list):
+            return any(any(_adk_is_event(e) for e in (_adk_session_events(s) or []))
+                       for s in data["sessions"])
+        if isinstance(data.get("events"), list):
+            return any(_adk_is_event(e) for e in data["events"])
+        return _adk_is_event(data)
+    if isinstance(data, (list, tuple)) and data:
+        for x in data:
+            evs = _adk_session_events(x)
+            if evs is not None and any(_adk_is_event(e) for e in evs):
+                return True
+            if _adk_is_event(x):
+                return True
+    return False
+
+
+def _iter_adk_sessions(data: Any):
+    if isinstance(data, dict):
+        if isinstance(data.get("sessions"), list):
+            for j, s in enumerate(data["sessions"], 1):
+                evs = _adk_session_events(s)
+                if evs is None:
+                    continue
+                tid = str(s.get("session_id") or s.get("id") or ("adk-session-%d" % j))
+                yield tid, evs
+            return
+        if isinstance(data.get("events"), list):
+            tid = str(data.get("session_id") or data.get("trace_id")
+                      or data.get("id") or "adk-session-1")
+            yield tid, [e for e in data["events"] if isinstance(e, dict)]
+            return
+        if _adk_is_event(data):
+            yield "adk-session-1", [data]
+        return
+    if isinstance(data, (list, tuple)):
+        if any(isinstance(x, dict) and isinstance(x.get("events"), list) for x in data):
+            j = 0
+            for x in data:
+                evs = _adk_session_events(x)
+                if evs is None:
+                    continue
+                j += 1
+                tid = str(x.get("session_id") or x.get("id") or ("adk-session-%d" % j))
+                yield tid, evs
+            return
+        evs = [x for x in data if isinstance(x, dict)]
+        if any(_adk_is_event(e) for e in evs):
+            yield "adk-session-1", evs
+
+
+def _adk_json_chars(v: Any) -> int:
+    if v is None:
+        return 0
+    if isinstance(v, str):
+        return len(v)
+    try:
+        return len(json.dumps(v, ensure_ascii=False, default=str))
+    except (TypeError, ValueError):
+        return len(str(v))
+
+
+def _adk_usage(event: dict[str, Any]) -> dict[str, Any]:
+    u = (event.get("usage_metadata") or event.get("usageMetadata")
+         or event.get("usage") or event.get("token_usage"))
+    if not isinstance(u, dict):
+        return {}
+    out: dict[str, Any] = {}
+
+    def pick(*keys: str) -> int | float | None:
+        for k in keys:
+            if k in u and u[k] is not None:
+                val = _num(u[k])
+                if val is not None:
+                    return val
+        return None
+
+    mapping = (
+        ("prompt_tokens", ("prompt_token_count", "promptTokenCount", "input_tokens")),
+        ("completion_tokens", ("candidates_token_count", "candidatesTokenCount", "output_tokens")),
+        ("total_tokens", ("total_token_count", "totalTokenCount", "total_tokens")),
+    )
+    for dst, keys in mapping:
+        val = pick(*keys)
+        if val is not None:
+            out[dst] = val
+    cached = pick("cached_content_token_count", "cachedContentTokenCount", "cached_input_tokens")
+    if cached is not None:
+        out["cached_input_tokens"] = cached
+    return out
+
+
+def _adk_error(event: dict[str, Any]) -> str:
+    err = event.get("error") or event.get("error_message") or event.get("errorMessage")
+    code = event.get("error_code") or event.get("errorCode")
+    if err in (None, "", False) and code in (None, "", 0):
+        return ""
+    if isinstance(err, dict):
+        msg = str(err.get("message") or err.get("type") or err)
+    elif err not in (None, "", False):
+        msg = str(err)
+    else:
+        msg = "error_code=%s" % code
+    return msg[:200]
+
+
+def _adk_attach_response(fr: dict[str, Any], call_by_id: dict[str, dict[str, Any]],
+                         call_by_name: dict[str, list[dict[str, Any]]]) -> None:
+    rid = str(fr.get("id") or fr.get("call_id") or "")
+    nm = str(fr.get("name") or "")
+    target = call_by_id.get(rid) if rid else None
+    if target is None and nm:
+        cands = call_by_name.get(nm) or []
+        target = cands[-1] if cands else None
+    if target is None:
+        return
+    resp = fr.get("response")
+    target["attributes"]["adk.tool_response_chars"] = _adk_json_chars(resp)
+    if isinstance(resp, dict) and (resp.get("error") or resp.get("isError")):
+        target["status"] = {"code": "ERROR",
+                            "message": str(resp.get("error") or resp.get("isError"))[:200]}
+
+
+_ADK_KNOWN_PART_KEYS = (
+    "inline_data", "inlineData", "file_data", "fileData",
+    "executable_code", "executableCode", "code_execution_result",
+    "codeExecutionResult", "video_metadata", "videoMetadata",
+    "thought_signature", "thoughtSignature",
+)
+
+
+def _adk_part_kind(part: dict[str, Any]) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None]:
+    """把一个 ADK part 归类为 call / response / thought / text / other / unparsed。"""
+    fc = part.get("function_call") or part.get("functionCall") or part.get("fc")
+    fr = part.get("function_response") or part.get("functionResponse") or part.get("fr")
+    fc = fc if isinstance(fc, dict) else None
+    fr = fr if isinstance(fr, dict) else None
+    if fc is not None:
+        return "call", fc, fr
+    if fr is not None:
+        return "response", None, fr
+    text = part.get("text")
+    if isinstance(text, str) and text:
+        return ("thought" if _adk_is_thought(part) else "text"), None, None
+    return ("other" if any(k in part for k in _ADK_KNOWN_PART_KEYS) else "unparsed"), None, None
+
+
+def _adk_scan_parts(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """遍历全部 parts（不是 parts[0]），统计调用/返回/thought/可见文本。"""
+    scan: dict[str, Any] = {
+        "calls": [], "responses": [],
+        "thought_parts": 0, "thought_chars": 0,
+        "text_parts": 0, "visible_chars": 0,
+        "other_parts": 0, "unparsed": 0,
+        "first_thought": None, "first_call": None, "first_text": None,
+    }
+    for pi, part in enumerate(parts):
+        kind, fc, fr = _adk_part_kind(part)
+        if kind == "call" and fc is not None:
+            scan["calls"].append((pi, fc))
+            if scan["first_call"] is None:
+                scan["first_call"] = pi
+            if fr is not None:
+                scan["responses"].append((pi, fr))
+        elif kind == "response" and fr is not None:
+            scan["responses"].append((pi, fr))
+        elif kind == "thought":
+            scan["thought_parts"] += 1
+            scan["thought_chars"] += len(part["text"])
+            if scan["first_thought"] is None:
+                scan["first_thought"] = pi
+        elif kind == "text":
+            scan["text_parts"] += 1
+            scan["visible_chars"] += len(part["text"])
+            if scan["first_text"] is None:
+                scan["first_text"] = pi
+        elif kind == "other":
+            scan["other_parts"] += 1
+        else:
+            scan["unparsed"] += 1
+    return scan
+
+
+def _adk_visible_text(parts: list[dict[str, Any]]) -> str:
+    texts = [p.get("text") for p in parts
+             if isinstance(p.get("text"), str) and not _adk_is_thought(p)]
+    return "\n".join(t for t in texts if t)
+
+
+def _adk_llm_attrs(event: dict[str, Any], parts: list[dict[str, Any]],
+                   scan: dict[str, Any]) -> dict[str, Any]:
+    role = str((event.get("content") or {}).get("role") or event.get("role") or "").lower() \
+        if isinstance(event.get("content"), dict) else str(event.get("role") or "").lower()
+    attrs: dict[str, Any] = {
+        "adk.event_id": str(event.get("id") or ""),
+        "adk.author": str(event.get("author") or "") or role,
+        "adk.part_count": len(parts),
+        "adk.thought_parts": scan["thought_parts"],
+        "adk.thought_chars": scan["thought_chars"],
+        "adk.text_parts": scan["text_parts"],
+        "adk.visible_text_chars": scan["visible_chars"],
+        "adk.function_call_count": len(scan["calls"]),
+        "adk.function_response_count": len(scan["responses"]),
+        "adk.other_parts": scan["other_parts"],
+        "adk.unparsed_parts": scan["unparsed"],
+        "adk.parallel_tool_calls": len(scan["calls"]) > 1,
+        "adk.pre_tool_thought": (
+            scan["first_thought"] is not None and scan["first_call"] is not None
+            and scan["first_thought"] < scan["first_call"]),
+        "adk.thought_before_text": (
+            scan["first_thought"] is not None and scan["first_text"] is not None
+            and scan["first_thought"] < scan["first_text"]),
+    }
+    names = [str(fc.get("name") or "tool") for _pi, fc in scan["calls"]]
+    if names:
+        attrs["adk.tool_names"] = names
+    attrs.update(_adk_usage(event))
+    model = (event.get("model") or event.get("model_version")
+             or event.get("modelVersion") or event.get("model_name"))
+    if model:
+        attrs["model"] = str(model)
+    ts = _to_float_seconds(event.get("timestamp"))
+    if ts is not None:
+        attrs["adk.timestamp"] = ts
+    return attrs
+
+
+def _adk_tool_spans(tid: str, sid: str, calls: list[tuple[int, dict[str, Any]]],
+                    call_by_id: dict[str, dict[str, Any]],
+                    call_by_name: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    spans: list[dict[str, Any]] = []
+    for order, (pi, fc) in enumerate(calls):
+        nm = str(fc.get("name") or "tool")
+        cid = str(fc.get("id") or "")
+        tattrs = {
+            "tool_name": nm,
+            "tool_call_id": cid,
+            "adk.call_part_index": pi,
+            "adk.call_order": order,
+            "adk.parallel": len(calls) > 1,
+            "adk.args_chars": _adk_json_chars(fc.get("args")),
+        }
+        tsp = _build_span(
+            trace_id=tid, span_id="%s-t%d" % (sid, order), parent_id=sid,
+            name=nm, kind="TOOL", start_s=None, end_s=None, duration_ms=None,
+            attrs=tattrs, status={"code": "OK"}, adapter="google-adk")
+        spans.append(tsp)
+        if cid:
+            call_by_id[cid] = tsp
+        call_by_name.setdefault(nm, []).append(tsp)
+    return spans
+
+
+def _adk_is_user_event(event: dict[str, Any], parts: list[dict[str, Any]]) -> bool:
+    content = event.get("content") if isinstance(event.get("content"), dict) else {}
+    role = str(content.get("role") or event.get("role") or "").lower()
+    author = str(event.get("author") or "").lower()
+    has_response = any(_adk_part_kind(p)[1] == "response" for p in parts)
+    return (role == "user" or author == "user") and not has_response
+
+
+def _adk_task_span(tid: str, prefix: str, event: dict[str, Any],
+                   author: str, parts: list[dict[str, Any]]) -> dict[str, Any]:
+    full = _adk_visible_text(parts)
+    attrs = {
+        "adk.event_id": str(event.get("id") or ""),
+        "adk.author": author,
+        "task_preview": _smol_preview(full),
+        "task_chars": len(full),
+        "adk.part_count": len(parts),
+    }
+    return _build_span(
+        trace_id=tid, span_id="%s-task" % prefix, parent_id="",
+        name="adk.task", kind="TASK", start_s=None, end_s=None,
+        duration_ms=None, attrs=attrs, status={"code": "OK"},
+        adapter="google-adk")
+
+
+def _adapt_adk_session(events: list[dict[str, Any]], session_no: int,
+                       trace_id: str = "") -> list[dict[str, Any]]:
+    tid = trace_id or ("adk-session-%d" % session_no)
+    prefix = "adk%d" % session_no
+    out: list[dict[str, Any]] = []
+    llm_no = 0
+    task_done = False
+    final_candidate: dict[str, Any] | None = None
+    call_by_id: dict[str, dict[str, Any]] = {}
+    call_by_name: dict[str, list[dict[str, Any]]] = {}
+
+    for idx, event in enumerate(events):
+        parts = _adk_parts(event) if isinstance(event, dict) else []
+        if not parts:
+            continue
+        scan = _adk_scan_parts(parts)
+
+        # 工具返回事件：把信息回填到对应 TOOL span，不重复建 span。
+        if scan["responses"] and not scan["calls"] and not scan["visible_chars"]:
+            for _pi, fr in scan["responses"]:
+                _adk_attach_response(fr, call_by_id, call_by_name)
+            continue
+
+        if _adk_is_user_event(event, parts):
+            if not task_done and scan["visible_chars"] > 0:
+                author = str(event.get("author") or "") or "user"
+                out.append(_adk_task_span(tid, prefix, event, author, parts))
+                task_done = True
+            continue
+
+        llm_no += 1
+        sid = "%s-llm%d" % (prefix, llm_no)
+        attrs = _adk_llm_attrs(event, parts, scan)
+        err = _adk_error(event)
+        status = {"code": "ERROR", "message": err} if err else {"code": "OK"}
+        out.append(_build_span(
+            trace_id=tid, span_id=sid, parent_id="",
+            name="adk.llm.%d" % llm_no, kind="LLM", start_s=None, end_s=None,
+            duration_ms=None, attrs=attrs, status=status, adapter="google-adk"))
+        out.extend(_adk_tool_spans(tid, sid, scan["calls"], call_by_id, call_by_name))
+        for _pi, fr in scan["responses"]:
+            _adk_attach_response(fr, call_by_id, call_by_name)
+
+        # 只有「可见 text + 无工具调用/返回」的事件才能成为最终答案；
+        # 纯 thought 事件不会覆盖它，更不会被当成 response。
+        if scan["visible_chars"] > 0 and not scan["calls"] and not scan["responses"]:
+            final_text = _adk_visible_text(parts)
+            final_candidate = {"span_id": "%s-final" % prefix,
+                               "text_chars": len(final_text), "event_index": idx}
+
+    if final_candidate:
+        out.append(_build_span(
+            trace_id=tid, span_id=final_candidate["span_id"], parent_id="",
+            name="adk.final_answer", kind="FINAL_ANSWER", start_s=None, end_s=None,
+            duration_ms=None,
+            attrs={"final_answer_chars": final_candidate["text_chars"],
+                   "adk.final_event_index": final_candidate["event_index"]},
+            status={"code": "OK"}, adapter="google-adk"))
+    return out
+
+
+def adapt_google_adk(data: Any) -> list[dict[str, Any]]:
+    """适配 Google ADK Event / Session JSON（google/adk-python）。
+
+    接受事件数组、单 session `{"events":[...]}`、多 session
+    `{"sessions":[{"events":[...]}]}` 或 session 数组。每个 LLM 事件遍历全部
+    parts：thought 只计入 thought 字段，可见 text 才可能成为最终答案，每个
+    function_call 都建独立 TOOL span（并行调用不丢）。事件只带 timestamp、
+    不带起止耗时，因此不伪造 duration。
+    """
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except ValueError:
+            return []
+    spans: list[dict[str, Any]] = []
+    for j, (tid, events) in enumerate(_iter_adk_sessions(data), 1):
+        if any(_adk_is_event(e) for e in events):
+            spans.extend(_adapt_adk_session(events, j, tid))
+    return spans
+
+
+# ---------------------------------------------------------------------------
 # 自动检测 & 统一入口
 # ---------------------------------------------------------------------------
 def detect_format(data: Any) -> str:
@@ -749,6 +1162,8 @@ def detect_format(data: Any) -> str:
     if isinstance(data, dict):
         if _is_smolagents_payload(data):
             return "smolagents"
+        if _is_google_adk_payload(data):
+            return "google-adk"
         if "resourceSpans" in data or "resource_spans" in data:
             return "otlp"
         if "scopeSpans" in data or "scope_spans" in data:
@@ -767,6 +1182,8 @@ def detect_format(data: Any) -> str:
     if isinstance(data, (list, tuple)) and data:
         if _is_smolagents_payload(data):
             return "smolagents"
+        if _is_google_adk_payload(data):
+            return "google-adk"
         for item in data:
             if not isinstance(item, dict):
                 continue
@@ -794,4 +1211,6 @@ def adapt_trace(data: Any, fmt: str = "auto") -> list[dict[str, Any]]:
         return adapt_langgraph(data)
     if fmt == "smolagents":
         return adapt_smolagents(data)
+    if fmt == "google-adk":
+        return adapt_google_adk(data)
     raise ValueError("未知 trace 格式 %r；可选：%s" % (fmt, ", ".join(TRACE_FORMATS)))

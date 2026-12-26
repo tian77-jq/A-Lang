@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — Google ADK trace 适配（多 part / 并行工具调用 / thought 分离）
+
+- **`observe --trace-format auto` 新增 `google-adk`**：读取 Google ADK `Event` / `Session` JSON（事件数组、`{"events":[...]}`、`{"sessions":[...]}`、session 数组及 JSONL）；`TRACE_FORMATS`、CLI `--trace-format`、README 与 `docs/FRONTIER_AGENT_CN.md` 同步更新。
+- **吸收上游回复**：`google/adk-python#8923` 的 Eval 会话重播只读 `parts[0]`，丢失并行工具调用并把 thought 当 response；`#8924` 新增的「工具前思考」测试在 main 与分支均失败。A-Lang 适配器直接遍历全部 `parts`：每个 `function_call` 建独立 TOOL 子 span（并行调用全部保留），`function_response` 回填对应 TOOL，`adk.thought_chars` 与 `adk.visible_text_chars` 分开计量，纯 thought 事件不会覆盖 `FINAL_ANSWER`。
+- **可审计字段**：每个 LLM span 写入 `adk.part_count`、`adk.thought_parts`、`adk.thought_chars`、`adk.text_parts`、`adk.visible_text_chars`、`adk.function_call_count`、`adk.parallel_tool_calls`、`adk.pre_tool_thought`、`adk.thought_before_text`、`adk.unparsed_parts`；保留已有 token、缓存 token 与 model。
+- **测试与边界**：新增 `tests/fixtures/trace_adapters/google_adk_events.json`（按 Event JSON 形状构造的单元夹具，明确标注非实机抓取，覆盖并行调用、文本前思考、工具前思考、纯 thought 后续事件与单 part 对照）与 `tests/smoke_v58.py` 41 项；`smoke_v50/53/54/57` 回归通过。ADK 事件只带 timestamp、不带起止耗时，适配器不伪造 `duration_ms`。
+
+---
+
 ## Unreleased (main) — 2026-12-25 — smolagents 离线 trace 适配（`observe`）
 
 - **`observe --trace-format auto` 新增 `smolagents`**：读取 `agent.memory.get_full_steps()` 导出的 JSON（单 run steps 数组、多 run 列表、`{"runs":[...]}`、`{"trace_id":...,"steps":[...]}`）以及每行一个 steps 数组的 JSONL；`TRACE_FORMATS` 与 `observe` CLI choices 同步加入 `smolagents`。

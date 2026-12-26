@@ -1748,7 +1748,7 @@ def _cmd_observe(args: argparse.Namespace) -> int:
                       slo_error_rate=args.slo_error_rate or 0.0,
                       top=args.top, loop_threshold=args.loop_threshold)
     elif not args.trace:
-        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph / smolagents），"
+        print("请给出 trace 文件：--trace spans.jsonl（JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / LangGraph / smolagents / Google ADK），"
               "或加 --demo 直接看演示样例。")
         return 2
     else:
@@ -1783,7 +1783,7 @@ def _add_observe_cmd(sub: Any) -> None:
                         help="可观测性体检：trace → 慢在哪/错在哪/成本去向/成熟度评分")
     ob.add_argument("--trace", default=None,
                     help="trace 文件：JSONL / JSON 数组 / OTLP / OpenAI Agents SDK / "
-                         "LangGraph / smolagents")
+                         "LangGraph / smolagents / Google ADK")
     ob.add_argument("--trace-format", default="auto",
                     choices=list(_TRACE_FORMATS),
                     help="trace 格式（默认 auto 自动识别）")

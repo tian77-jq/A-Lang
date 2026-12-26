@@ -171,7 +171,7 @@ def _normalize_span(raw: Any, index: int) -> dict[str, Any] | None:
 
 
 def _foreign_adapt(data: Any, trace_format: str = "auto") -> Any:
-    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph / smolagents）先适配再体检。"""
+    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph / smolagents / Google ADK）先适配再体检。"""
     from .trace_adapters import adapt_trace, detect_format
     if trace_format == "alang":
         return data
@@ -955,8 +955,9 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
 
     source: JSONL/JSON 文件路径，或 list[dict]（也接受 Span 对象，经 to_dict）。
     也支持 OTLP JSON、OpenAI Agents SDK tracing export、LangGraph/LangSmith runs、
-    smolagents `AgentMemory.get_full_steps()` 快照，
-    通过 trace_format="auto" 自动识别（或显式指定 otlp/openai-agents/langgraph/smolagents）。
+    smolagents `AgentMemory.get_full_steps()` 快照、Google ADK Event/Session JSON，
+    通过 trace_format="auto" 自动识别（或显式指定
+    otlp/openai-agents/langgraph/smolagents/google-adk）。
     slo_p95_ms / slo_error_rate 传 0 表示不设该项 SLO。
     """
     raw_items, bad_lines, warnings = _load_source(source, trace_format)

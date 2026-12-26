@@ -1,0 +1,131 @@
+{
+  "framework": "google-adk",
+  "fixture_kind": "schema-shaped unit fixture, not captured from a live ADK run",
+  "modeled_after": [
+    "google/adk-python#8923",
+    "google/adk-python#8924 commit 29dd304"
+  ],
+  "note": "按 google/adk-python Event/Content/Part JSON 形状构造，覆盖并行工具调用、文本前思考、工具前思考与单 part 对照；未调用真实 ADK 运行时。",
+  "sessions": [
+    {
+      "session_id": "adk-8923-multipart",
+      "events": [
+        {
+          "id": "e1",
+          "invocation_id": "inv-1",
+          "author": "user",
+          "timestamp": 1766630000.0,
+          "content": {
+            "role": "user",
+            "parts": [
+              {"text": "Compare the two totals, then answer."}
+            ]
+          }
+        },
+        {
+          "id": "e2",
+          "invocation_id": "inv-1",
+          "author": "sales_agent",
+          "timestamp": 1766630001.2,
+          "content": {
+            "role": "model",
+            "parts": [
+              {"text": "I will read both ledgers in parallel.", "thought": true},
+              {"function_call": {"id": "call_1", "name": "read_sales", "args": {"quarter": "Q4"}}},
+              {"function_call": {"id": "call_2", "name": "read_costs", "args": {"quarter": "Q4"}}}
+            ]
+          },
+          "usage_metadata": {
+            "prompt_token_count": 120,
+            "candidates_token_count": 18,
+            "total_token_count": 138,
+            "cached_content_token_count": 20
+          },
+          "model_version": "stub-gemini-3"
+        },
+        {
+          "id": "e3",
+          "invocation_id": "inv-1",
+          "author": "sales_agent",
+          "content": {
+            "role": "user",
+            "parts": [
+              {"function_response": {"id": "call_1", "name": "read_sales", "response": {"total": 420}}}
+            ]
+          }
+        },
+        {
+          "id": "e4",
+          "invocation_id": "inv-1",
+          "author": "sales_agent",
+          "content": {
+            "role": "user",
+            "parts": [
+              {"function_response": {"id": "call_2", "name": "read_costs", "response": {"total": 300}}}
+            ]
+          }
+        },
+        {
+          "id": "e5",
+          "invocation_id": "inv-1",
+          "author": "sales_agent",
+          "timestamp": 1766630003.4,
+          "content": {
+            "role": "model",
+            "parts": [
+              {"text": "420 minus 300 is 120.", "thought": true},
+              {"text": "Revenue exceeded costs by 120."}
+            ]
+          },
+          "usage_metadata": {
+            "prompt_token_count": 90,
+            "candidates_token_count": 12,
+            "total_token_count": 102
+          },
+          "model_version": "stub-gemini-3"
+        },
+        {
+          "id": "e6",
+          "invocation_id": "inv-1",
+          "author": "sales_agent",
+          "content": {
+            "role": "model",
+            "parts": [
+              {"text": "Double-check the wording before finalizing.", "thought": true}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "adk-single-part-control",
+      "events": [
+        {
+          "id": "c1",
+          "author": "user",
+          "content": {
+            "role": "user",
+            "parts": [
+              {"text": "Say hello."}
+            ]
+          }
+        },
+        {
+          "id": "c2",
+          "author": "greeter",
+          "content": {
+            "role": "model",
+            "parts": [
+              {"text": "Hello."}
+            ]
+          },
+          "usage_metadata": {
+            "prompt_token_count": 8,
+            "candidates_token_count": 2,
+            "total_token_count": 10
+          }
+        }
+      ]
+    }
+  ]
+}
