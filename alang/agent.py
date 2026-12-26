@@ -443,8 +443,21 @@ def _op_contains(actual: Any, expected: Any) -> tuple[bool, str]:
     return False, "正文不含 %r（实际：%s）" % (expected, _brief(got) or "空")
 
 
+def _is_blank_actual(actual: Any) -> bool:
+    """负向断言不能把「没答」当「答了且不含禁词」：None/空白文本/空容器都算空。"""
+    if actual is None:
+        return True
+    if isinstance(actual, str):
+        return not actual.strip()
+    if isinstance(actual, (list, tuple, dict, set, frozenset, bytes, bytearray)):
+        return len(actual) == 0
+    return False
+
+
 def _op_not_contains(actual: Any, expected: Any) -> tuple[bool, str]:
-    got = "" if actual is None else str(actual)
+    if _is_blank_actual(actual):
+        return False, "实际为空/缺失，不能确认不含 %r（负向断言要求有非空正文）" % (expected,)
+    got = str(actual)
     if str(expected) not in got:
         return True, ""
     return False, "正文意外含 %r（实际：%s）" % (expected, _brief(got))

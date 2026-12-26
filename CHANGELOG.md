@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — 负向断言 fail-closed：空回答与后端执行失败不再拿满分
+
+- **负向断言 fail-closed（纯标准库、向后兼容）**：`Answer.verify` / `verify_answer` 的 `not_contains` 遇到 `None`、空串、纯空白、空容器时改判失败（此前 `None` 被转成 `""` 后 `expected not in ""` 为真，等于把「没答」当成「答了且不含禁词」）；suite 的 `_cmp_not_contains` 同样 fail-closed，正常非空文本、数字 0 等实际值不受影响。
+- **执行失败强制显式**：`run_suite` 在后端抛异常、返回 `decision="ERROR"` 或带非空 `error` 时，若用例没有显式声明错误契约（`no_error=False` / `decision="ERROR"` / `error="..."`），追加 `<execution_error>` 失败项，`failure.kind` 仍为 `backend_error`；显式错误契约用例保持原有通过语义（兼容 `smoke_v28`）。
+- **数据来源**：来自 `mastra-ai/mastra #34577`（dataset experiment 目标执行失败后仍用空输出跑 scorer，`checks.excludes("cannot")` 给空输出 1 分）以及本轮 `agno #12678`、`openai-agents-python #7028` 的离线复现复盘：负向断言必须要求「有实际回答」，执行失败不能靠弱断言混过。
+- **测试与回归**：新增 `tests/smoke_v65.py`（31 项，覆盖 None/空串/纯空白/空容器、干净文本控制组、suite 比较器、后端抛异常/ERROR/error 字段、显式错误契约兼容）；全量 smoke 65/65 通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — api_agent 解析 fenced JSON 回复，raw 断言不再漏判
 
 - **围栏 JSON 解析（纯标准库、向后兼容）**：`alang.agent` 新增 `_parse_json_object()`，`api_agent` 的 `raw` 解析从“仅正文以 `{` 开头”升级为：先试裸 JSON 对象，再扫描 ```` ```json ... ``` ```` / ```` ``` ... ``` ```` 围栏块并逐个解析，返回首个合法 JSON 对象；失败或非对象仍安全返回 `{}`。不贪婪抓取普通散文中的花括号，不改变 `Answer.text` 原文。

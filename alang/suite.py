@@ -583,7 +583,20 @@ def _cmp_contains(spec: CheckSpec, actual: Any) -> bool:
     return str(spec.expect) in str(actual)
 
 
+def _is_blank_actual(actual: Any) -> bool:
+    """负向断言 fail-closed：实际值为空/缺失时，不能因为『没找到禁词』就通过。"""
+    if actual is None:
+        return True
+    if isinstance(actual, str):
+        return not actual.strip()
+    if isinstance(actual, (list, tuple, dict, set, frozenset, bytes, bytearray)):
+        return len(actual) == 0
+    return False
+
+
 def _cmp_not_contains(spec: CheckSpec, actual: Any) -> bool:
+    if _is_blank_actual(actual):
+        return False
     return str(spec.expect) not in str(actual)
 
 
@@ -886,6 +899,22 @@ def _latency_drift(measured: float, reported: Any) -> tuple[bool, bool]:
             (-gap) >= LATENCY_DRIFT_MIN_MS and rep > measured * 1.5)
 
 
+def _expects_error(specs: Sequence[CheckSpec]) -> bool:
+    """用例是否明确要求看到错误（例如 no_error=False / decision=ERROR / error=...）。
+
+    只有显式测试错误契约的用例才允许 ERROR 响应通过；普通正向/负向套件遇后端
+    执行失败必须判失败，不能靠恰好只有 not_contains 就混过去。
+    """
+    for s in specs:
+        if s.name == "no_error" and s.expect is False:
+            return True
+        if s.name == "decision" and s.expect == "ERROR":
+            return True
+        if s.name == "error" and s.expect not in (None, ""):
+            return True
+    return False
+
+
 def _run_once(case: Case, specs: Sequence[CheckSpec], agent: Any, *,
               upto: int | None = None,
               expect: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -923,6 +952,15 @@ def _run_once(case: Case, specs: Sequence[CheckSpec], agent: Any, *,
     checks = [judge(s, ctx) for s in specs]
     if not specs:
         checks = [_no_check_row(case.id)]
+    elif (bool(view.get("error")) or view.get("decision") == "ERROR") and not _expects_error(specs):
+        checks.append({
+            "name": "<execution_error>", "passed": False,
+            "expected": "successful execution",
+            "actual": view.get("error") or view.get("decision"),
+            "skipped": False,
+            "detail": "后端执行失败，不能当作正常回答通过：%s"
+                      % (view.get("error") or "decision=ERROR"),
+        })
     decision = view.get("decision")
     if decision not in DECISIONS:
         checks.append({
