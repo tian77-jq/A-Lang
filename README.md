@@ -655,8 +655,9 @@ The evaluation layer is identical for all four, which is what makes cross-backen
   interval and a per-case table, `report.junit_xml()` feeds any CI that speaks JUnit.
 - **Regression gate (diff)** — `diff_runs(base, cand)` / `alang diff A B` compare two runs of the
   same suite: fingerprints decide comparability first (exit `4` if not), then per-case regressions
-  and interval overlap are both reported (exit `5` on regression). `alang eval --diff BASE` does it
-  right after a run.
+  and interval overlap are both reported (exit `5` on regression). Cases whose `input` or assertion
+  `expected` values changed between runs are marked `changed` and excluded from paired regression and
+  paired pass-rate deltas. `alang eval --diff BASE` does it right after a run.
 - **Leaderboard (multi-agent scoring)** — `Leaderboard` plugs in N ALP services (or Agent/callable),
   runs the identical question set under the identical rate limit, and ranks them with a published
   formula: `100 × (0.5×pass + 0.3×latency + 0.2) × (1−error)²` (no assertions →

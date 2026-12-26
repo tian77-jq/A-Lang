@@ -78,12 +78,20 @@ class DiffReport:
     still_failed: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    # 同一用例 id 的 input / 断言期望（或 weight）发生变化：两次运行测的不是同一件事，
+    # 不参与 fixed/broken/still_failed 判定，也不计入配对通过率变化。
+    changed: list[str] = field(default_factory=list)
     still_passed: int = 0
     base_pass_rate: float = 0.0
     cand_pass_rate: float = 0.0
     base_ci: dict[str, Any] = field(default_factory=dict)
     cand_ci: dict[str, Any] = field(default_factory=dict)
     ci_overlap: bool = True
+    # 仅当存在 changed 时给出：排除定义变化/新增/删除后的同题配对通过率，
+    # 避免旧题改了期望值后 headline 通过率差被误读成模型退步。
+    paired_base_pass_rate: float | None = None
+    paired_cand_pass_rate: float | None = None
+    paired_pass_rate_delta: float | None = None
     details: dict[str, str] = field(default_factory=dict)
     # 失败模式（失败断言名组合）跨运行变化：从用例的 failure.pattern 聚合，
     # 老结果没有 failure 字段时回退到失败 checks 的断言名。用于回答「这次补丁
@@ -115,8 +123,11 @@ class DiffReport:
             return "**有回归：%d 条基线通过、候选失败**" % len(self.broken)
         if not self.comparable:
             return "不可比，不产出回归结论"
+        extra = "；另有 %d 条用例定义变化未计入配对" % len(self.changed) if self.changed else ""
         if self.fixed:
-            return "无回归；修复 %d 条" % len(self.fixed)
+            return "无回归；修复 %d 条%s" % (len(self.fixed), extra)
+        if self.changed:
+            return "无回归、无修复；%d 条用例定义变化未计入配对" % len(self.changed)
         return "无回归、无修复（通过集合未变）"
 
     def _md_head(self) -> list[str]:
@@ -126,13 +137,19 @@ class DiffReport:
                  "- **可比性**：%s" % ("可比" if self.comparable else "不可比 —— " + self.reason),
                  "- **通过率**：%s" % self._rate_line(),
                  "- **结论**：%s" % self._verdict()]
+        if self.paired_pass_rate_delta is not None:
+            lines.append("- **配对通过率**：%.1f%% → %.1f%%（%+.1f%%，排除定义变化/新增/删除，仅可比同题）"
+                         % (self.paired_base_pass_rate * 100,
+                            self.paired_cand_pass_rate * 100,
+                            self.paired_pass_rate_delta * 100))
         if self.regressed and self.ci_overlap:
             # 两个信号不冲突：总体差异可能是抖动，但「同一道题上次过、这次挂」是确定的。
             lines.append("- **注意**：总体通过率差异落在采样噪声内，但逐用例回归是确定的"
                          "（同一道题基线通过、候选失败），不能当作抖动放过。")
-        lines += ["- **计数**：回归 %d / 修复 %d / 仍失败 %d / 仍通过 %d / 新增 %d / 删除 %d"
+        lines += ["- **计数**：回归 %d / 修复 %d / 仍失败 %d / 仍通过 %d / 新增 %d / 删除 %d / 定义变化 %d"
                   % (len(self.broken), len(self.fixed), len(self.still_failed),
-                     self.still_passed, len(self.added), len(self.removed)), ""]
+                     self.still_passed, len(self.added), len(self.removed),
+                     len(self.changed)), ""]
         return lines
 
     def _md_sections(self) -> list[str]:
@@ -154,6 +171,11 @@ class DiffReport:
                 out.append("- 新增：%s" % "、".join("`%s`" % x for x in self.added))
             if self.removed:
                 out.append("- 删除：%s" % "、".join("`%s`" % x for x in self.removed))
+            out.append("")
+        if self.changed:
+            out += ["## 用例定义变化（不参与回归判定）", ""]
+            out += ["- `%s`：input / 断言期望发生变化，两次运行测的不是同一件事"
+                    % cid for cid in self.changed]
             out.append("")
         if self.failure_pattern_delta or self.persisting_failure_patterns:
             out += ["## 失败模式变化", ""]
@@ -204,19 +226,63 @@ def _comparability(bm: dict[str, Any], cm: dict[str, Any],
         rep.reason = "套件 id 不同（%s vs %s）" % (bm.get("suite_id"), cm.get("suite_id"))
 
 
+def _canon(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _check_signature(case: dict[str, Any]) -> str | None:
+    """各断言的 (name, expected) 指纹；忽略实际输出与运行时合成项。"""
+    checks = []
+    for c in case.get("checks") or []:
+        if not isinstance(c, dict):
+            continue
+        name = str(c.get("name") or "?")
+        if name.startswith("<"):
+            continue  # <no_checks> / <decision_enum> 等运行时合成项
+        checks.append([name, c.get("expected")])
+    if not checks:
+        return None
+    checks.sort(key=lambda x: (x[0], _canon(x[1])))
+    return _canon(checks)
+
+
+def _case_changed(base: dict[str, Any], cand: dict[str, Any]) -> bool:
+    """只比较两边都提供的定义字段，兼容缺少 checks/weight 的老结果。"""
+    if "input" in base and "input" in cand and base.get("input") != cand.get("input"):
+        return True
+    sb, sc = _check_signature(base), _check_signature(cand)
+    if sb is not None and sc is not None and sb != sc:
+        return True
+    if "weight" in base and "weight" in cand and base.get("weight") != cand.get("weight"):
+        return True
+    return False
+
+
 def _case_sets(bcases: list[dict[str, Any]], ccases: list[dict[str, Any]],
                rep: DiffReport) -> None:
-    """按用例 id 求交集与差集：修复、回归、老问题、新增、删除。"""
-    bmap = {str(c.get("id")): bool(c.get("passed")) for c in bcases}
-    cmap = {str(c.get("id")): bool(c.get("passed")) for c in ccases}
+    """按用例 id 求交集与差集：修复、回归、定义变化、老问题、新增、删除。"""
+    bmap = {str(c.get("id")): c for c in bcases}
+    cmap = {str(c.get("id")): c for c in ccases}
     rep.details = {str(c.get("id")): _check_reason(c) for c in ccases if not c.get("passed")}
     common = [i for i in bmap if i in cmap]
-    rep.fixed = [i for i in common if not bmap[i] and cmap[i]]
-    rep.broken = [i for i in common if bmap[i] and not cmap[i]]
-    rep.still_failed = [i for i in common if not bmap[i] and not cmap[i]]
-    rep.still_passed = sum(1 for i in common if bmap[i] and cmap[i])
+    rep.changed = [i for i in common if _case_changed(bmap[i], cmap[i])]
+    changed = set(rep.changed)
+    paired = [i for i in common if i not in changed]
+    rep.fixed = [i for i in paired if not bmap[i].get("passed") and cmap[i].get("passed")]
+    rep.broken = [i for i in paired if bmap[i].get("passed") and not cmap[i].get("passed")]
+    rep.still_failed = [i for i in paired
+                        if not bmap[i].get("passed") and not cmap[i].get("passed")]
+    rep.still_passed = sum(1 for i in paired
+                           if bmap[i].get("passed") and cmap[i].get("passed"))
     rep.added = [i for i in cmap if i not in bmap]
     rep.removed = [i for i in bmap if i not in cmap]
+    if rep.changed and paired:
+        n = len(paired)
+        bp = sum(1 for i in paired if bmap[i].get("passed"))
+        cp = sum(1 for i in paired if cmap[i].get("passed"))
+        rep.paired_base_pass_rate = bp / n
+        rep.paired_cand_pass_rate = cp / n
+        rep.paired_pass_rate_delta = (cp - bp) / n
 
 
 def _case_failure_pattern(case: dict[str, Any]) -> str | None:

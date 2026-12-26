@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — diff 识别同名用例定义变化，不再误报假回归
+
+- **用例定义变化识别（纯标准库、向后兼容）**：`diff_runs` 对两端都存在的同名 case 额外比较 `input`、非合成断言的 `(name, expected)` 与两端都提供的 `weight`；定义不同的用例记入 `DiffReport.changed`，从 `fixed` / `broken` / `still_failed` / `still_passed` 与 `regressed` 判定中排除。兼容缺 `checks` / `weight` 的老结果，只比较两边共有的定义字段，不误判。
+- **配对通过率**：存在 `changed` 时输出 `paired_base_pass_rate` / `paired_cand_pass_rate` / `paired_pass_rate_delta`，只统计定义未变的同题；Markdown 首屏增加「配对通过率」行并在结论中写明定义变化条数，新增「用例定义变化（不参与回归判定）」段。
+- **数据来源**：来自 `agno-agi/agno #12676`（SearchEval 仅 expected 目标 [1]→[2] 变化却被报 `regressed`、`pass_rate_delta=-0.5`）；真实 `comparison.py` 7 例离线套件修复前 3/7、补丁后 7/7，归档至 `project-archive/upstream_cases/cases/agno_12676/`。
+- **测试与回归**：新增 `tests/smoke_v63.py`（9 项，覆盖 expected/input 变化、老结果缺 checks、真实回归不被吞、配对通过率与 Markdown/JSON）；`smoke_v61.py` 用例 B 补齐一致断言；全量 smoke 63/63 脚本通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — observe 报告固化 trace 来源元数据
 
 - **来源可审计（纯标准库、向后兼容）**：`observe` 的 `ObserveReport` 新增 `provenance`：`trace_format`（实际采用 `alang`/`otlp`/`openai-agents`/`langgraph`/`smolagents`/`google-adk`）、`source_kind`（`file`/`list`/`dict`/`none`）、`layout`（`json`/`jsonl`/`list`/`mapping`/`empty`）与 `adapted`（是否经过格式适配器）。

@@ -62,7 +62,9 @@ def main() -> int:
     ], 0.25)
     cand = mk_result("cand", [
         {"id": "A", "passed": True, "checks": [{"name": "status_ok", "passed": True}]},
-        {"id": "B", "passed": False, "checks": [{"name": "status_ok", "passed": False}],
+        {"id": "B", "passed": False,
+         "checks": [{"name": "status_ok", "passed": False},
+                    {"name": "value_ok", "passed": False}],
          "failure": failure("status_ok+value_ok", ["status_ok", "value_ok"])},
         {"id": "C", "passed": True, "checks": [{"name": "status_ok", "passed": True}]},
         {"id": "D", "passed": True, "checks": [{"name": "value_ok", "passed": True}]},
