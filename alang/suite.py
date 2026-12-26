@@ -95,7 +95,8 @@ LIST_ASSERTS = frozenset({"tool_chain", "citation_exists"})
 DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
-                "exists", "len_gte", "lte", "gte", "regex", "answer_assert"}
+                "exists", "len_gte", "lte", "gte", "regex", "sequence",
+                "answer_assert"}
 
 
 # --------------------------------------------------------------------------
@@ -637,6 +638,26 @@ def _cmp_regex(spec: CheckSpec, actual: Any) -> bool:
     return re.search(pat, str(actual)) is not None
 
 
+def _cmp_sequence(spec: CheckSpec, actual: Any) -> bool:
+    """有序子序列：期望项必须按给定顺序出现在实际列表中（允许夹杂其他项）。
+
+    只接受非空 list/tuple；缺失、空列表、空期望、字符串/标量一律 fail-closed，
+    避免把「没事件」或「解析失败」当成顺序符合。用于多步 agent 事件/消息顺序回归。
+    """
+    wanted = _threshold(spec)
+    if not isinstance(actual, (list, tuple)) or not isinstance(wanted, (list, tuple)):
+        return False
+    if not actual or not wanted:
+        return False
+    pos = 0
+    for item in actual:
+        if item == wanted[pos]:
+            pos += 1
+            if pos == len(wanted):
+                return True
+    return False
+
+
 # 断言类型 → 判定函数。加新类型只需注册一行，不用再改比较器的 if 链。
 _COMPARATORS = {
     "equals": _cmp_equals,
@@ -649,6 +670,7 @@ _COMPARATORS = {
     "lte": _cmp_lte,
     "gte": _cmp_gte,
     "regex": _cmp_regex,
+    "sequence": _cmp_sequence,
 }
 
 

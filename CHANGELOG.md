@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — suite 新增 `sequence` 有序子序列判分
+
+- **`CheckSpec(type="sequence")`**：断言实际 list/tuple 中按给定顺序出现期望项，允许夹杂其他事件（例如 `["u1","debug","a1","s1"]` 满足 `["u1","a1","s1"]`）；重复项按顺序消费，dict 元素按值相等匹配。
+- **fail-closed**：实际值缺失/None/空列表、期望为空或非 list/tuple、实际为字符串/标量时一律判失败；`skip_if_missing=True` 仍按既有语义跳过。避免把「没事件 / 解析失败」当成顺序符合。
+- **数据来源**：`mastra-ai/mastra #34574`（signal 到达后 Step 1 回复被排到 signal 之后）复盘——多步 agent 的事件/消息顺序回归需要「有序出现」断言，而不是整段 JSON 完全相等或只做集合成员判断。
+- **测试与回归**：新增 `tests/smoke_v66.py`（19 项，覆盖正/反顺序、夹杂噪声项、重复项、dict/tuple、空/缺失/非列表 fail-closed、路径缺失与 skip、`run_suite` 集成）；全量 smoke 66/66 通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — 负向断言 fail-closed：空回答与后端执行失败不再拿满分
 
 - **负向断言 fail-closed（纯标准库、向后兼容）**：`Answer.verify` / `verify_answer` 的 `not_contains` 遇到 `None`、空串、纯空白、空容器时改判失败（此前 `None` 被转成 `""` 后 `expected not in ""` 为真，等于把「没答」当成「答了且不含禁词」）；suite 的 `_cmp_not_contains` 同样 fail-closed，正常非空文本、数字 0 等实际值不受影响。
