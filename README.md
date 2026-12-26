@@ -196,7 +196,7 @@ not by a feature list.
 | **Cross-vendor check** | `tools/xvendor.py` | same ladder against 8 deployed models from 2 vendors: all drop (15.35–29.39 pts), τ(L1,L5)=0.643, p=0.031, 5/28 inversions; a live 6-model Qwen run (684 calls) drops 37.72–49.12 with ranks rewritten (flash 1→3, plus 4.5→1) |
 | **Confidence interval** | `metrics.pass_rate_ci` | Wilson 95% interval + standard error — 5/5 and 50/50 stop looking equally certain |
 | **Run fingerprint** | `RunMeta.suite_fingerprint / python / platform / alang_version` | two runs are only comparable when it is the same suite on the same stack |
-| **Regression gate** | `alang diff A B`, `alang eval --diff BASE` | exit `4` = not comparable, `5` = regression; the report states both "intervals overlap" and the per-case regressions |
+| **Regression gate** | `alang diff A B`, `alang eval --diff BASE` | exit `4` = not comparable, `5` = regression; the report states both "intervals overlap" and the per-case regressions, plus failure-pattern deltas (resolved / new / persisting) |
 | **JUnit for CI** | `alang eval --junit`, `leaderboard --junit`, `pipeline --junit` | one `testcase` per suite case / contestant / stage; `<error>` (crashed) stays apart from `<failure>` (asserted wrong) |
 | **HTML run report** | `report.eval_html()` | metric cards, pass-rate bar and a per-case table (including the input) in one self-contained file |
 | **Honest thresholds** | `meets_thresholds` | no thresholds + any failed case ⇒ exit 1 (it used to exit 0 and print "met"); `by_tag.<tag>.pass_rate` adds per-group floors so a critical group cannot hide behind the overall average |

@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — diff 展示失败模式变化
+
+- **失败模式回归对比（纯标准库、向后兼容）**：`diff_runs` 新增 `base_failure_patterns` / `cand_failure_patterns` / `failure_pattern_delta` / `resolved_failure_patterns` / `persisting_failure_patterns` / `new_failure_patterns`，从 `failure.pattern` 聚合失败断言组合；老结果没有 `failure` 字段时回退到失败 checks 的断言名（错误记 `<backend_error>`，无明细记 `<unlabeled>`）。
+- **Markdown 报告**：有变化或仍存在失败模式时新增「失败模式变化」表（基线/候选用例数、差分）与已消除/新增/仍存在模式摘要；无失败时不输出该段。
+- **真实案例回放**：用 `inspect_ai #7610` 归档前后结果（55.56% → 100%）回放，识别 `json_field` 模式 4 → 0、`resolved_failure_patterns=["json_field"]`。
+- **测试与回归**：新增 `tests/smoke_v61.py`（12 项，覆盖计数变化、三类模式、老结果回退、无失败不输出噪声、JSON 序列化）；全量 smoke 61/61 脚本通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — eval_suite 支持按标签分组设门槛
 
 - **分组门槛（纯标准库、向后兼容）**：`thresholds` 新增 `by_tag.<tag>.<metric>` 语法，`metric` 支持 `pass_rate` / `passed` / `n`。例如 `{"pass_rate": 1.0, "by_tag.default-config.pass_rate": 1.0}` 可以要求默认无认证分组必须全过，避免关键安全分组 0/3 的失败被其他分组的高通过率稀释。

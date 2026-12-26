@@ -85,6 +85,15 @@ class DiffReport:
     cand_ci: dict[str, Any] = field(default_factory=dict)
     ci_overlap: bool = True
     details: dict[str, str] = field(default_factory=dict)
+    # 失败模式（失败断言名组合）跨运行变化：从用例的 failure.pattern 聚合，
+    # 老结果没有 failure 字段时回退到失败 checks 的断言名。用于回答「这次补丁
+    # 是消灭了某类失败，还是只换了个用例暴露同一种失败」。
+    base_failure_patterns: dict[str, int] = field(default_factory=dict)
+    cand_failure_patterns: dict[str, int] = field(default_factory=dict)
+    failure_pattern_delta: list[dict[str, Any]] = field(default_factory=list)
+    resolved_failure_patterns: list[str] = field(default_factory=list)
+    persisting_failure_patterns: list[str] = field(default_factory=list)
+    new_failure_patterns: list[str] = field(default_factory=list)
 
     @property
     def regressed(self) -> bool:
@@ -146,6 +155,29 @@ class DiffReport:
             if self.removed:
                 out.append("- 删除：%s" % "、".join("`%s`" % x for x in self.removed))
             out.append("")
+        if self.failure_pattern_delta or self.persisting_failure_patterns:
+            out += ["## 失败模式变化", ""]
+            if self.failure_pattern_delta:
+                out += ["| 失败模式 | 基线用例数 | 候选用例数 | 变化 |",
+                        "|---|---:|---:|---:|"]
+                for row in self.failure_pattern_delta:
+                    delta = row["cand"] - row["base"]
+                    sign = "%+d" % delta if delta else "0"
+                    out.append("| %s | %d | %d | %s |" % (
+                        row["pattern"], row["base"], row["cand"], sign))
+            if self.resolved_failure_patterns:
+                out.append("")
+                out.append("- 已消除模式：%s" % "、".join(
+                    "`%s`" % x for x in self.resolved_failure_patterns))
+            if self.new_failure_patterns:
+                out.append("")
+                out.append("- 新增模式：%s" % "、".join(
+                    "`%s`" % x for x in self.new_failure_patterns))
+            if self.persisting_failure_patterns:
+                out.append("")
+                out.append("- 仍存在模式：%s" % "、".join(
+                    "`%s`" % x for x in self.persisting_failure_patterns))
+            out.append("")
         return out
 
     def _rate_line(self) -> str:
@@ -187,6 +219,53 @@ def _case_sets(bcases: list[dict[str, Any]], ccases: list[dict[str, Any]],
     rep.removed = [i for i in bmap if i not in cmap]
 
 
+def _case_failure_pattern(case: dict[str, Any]) -> str | None:
+    """取一条失败用例的失败模式；老结果无 failure 字段时按失败 checks 回退。"""
+    if case.get("passed"):
+        return None
+    f = case.get("failure")
+    if isinstance(f, dict) and f.get("pattern"):
+        return str(f["pattern"])
+    names = sorted({str(c.get("name") or "?")
+                    for c in case.get("checks") or [] if not c.get("passed")})
+    if names:
+        return "+".join(names)
+    if case.get("error"):
+        return "<backend_error>"
+    return "<unlabeled>"
+
+
+def _failure_pattern_counts(cases: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for case in cases:
+        pat = _case_failure_pattern(case)
+        if pat is not None:
+            counts[pat] = counts.get(pat, 0) + 1
+    return counts
+
+
+def _failure_pattern_sets(base_cases: list[dict[str, Any]],
+                          cand_cases: list[dict[str, Any]],
+                          rep: DiffReport) -> None:
+    base = _failure_pattern_counts(base_cases)
+    cand = _failure_pattern_counts(cand_cases)
+    rep.base_failure_patterns = dict(sorted(base.items()))
+    rep.cand_failure_patterns = dict(sorted(cand.items()))
+    delta = []
+    for pat in sorted(set(base) | set(cand)):
+        b, c = base.get(pat, 0), cand.get(pat, 0)
+        if b == c:
+            continue
+        delta.append({"pattern": pat, "base": b, "cand": c, "delta": c - b})
+    rep.failure_pattern_delta = delta
+    rep.resolved_failure_patterns = sorted(
+        p for p in base if base[p] > 0 and cand.get(p, 0) == 0)
+    rep.persisting_failure_patterns = sorted(
+        p for p in base if base.get(p, 0) > 0 and cand.get(p, 0) > 0)
+    rep.new_failure_patterns = sorted(
+        p for p in cand if base.get(p, 0) == 0 and cand.get(p, 0) > 0)
+
+
 def diff_runs(base: Any, cand: Any) -> DiffReport:
     """对比两次结果：谁修好了、谁被改坏了、哪些是老问题。"""
     bm, bmet, bcases = _fields(base)
@@ -201,4 +280,5 @@ def diff_runs(base: Any, cand: Any) -> DiffReport:
     _comparability(bm, cm, rep)
     rep.ci_overlap = _overlap(rep.base_ci, rep.cand_ci)
     _case_sets(bcases, ccases, rep)
+    _failure_pattern_sets(bcases, ccases, rep)
     return rep
