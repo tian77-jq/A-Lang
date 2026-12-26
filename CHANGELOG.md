@@ -21,6 +21,14 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — api_agent 解析 fenced JSON 回复，raw 断言不再漏判
+
+- **围栏 JSON 解析（纯标准库、向后兼容）**：`alang.agent` 新增 `_parse_json_object()`，`api_agent` 的 `raw` 解析从“仅正文以 `{` 开头”升级为：先试裸 JSON 对象，再扫描 ```` ```json ... ``` ```` / ```` ``` ... ``` ```` 围栏块并逐个解析，返回首个合法 JSON 对象；失败或非对象仍安全返回 `{}`。不贪婪抓取普通散文中的花括号，不改变 `Answer.text` 原文。
+- **测试与回归**：新增 `tests/smoke_v64.py`（13 项，覆盖裸 JSON、带/不带语言标记围栏、大小写语言标记、散文包裹、多围栏跳过坏块、坏 JSON/数组/空输入、`api_agent` 集成与 `json_field` 断言、普通文本不回归）。
+- **数据来源**：来自 `crewAIInc/crewAI #11527`（Memory analysis helpers 丢弃 fenced-JSON 与 JSON-string 响应后静默回退默认值）；用真实 `crewai==1.15.54` `memory/analyze.py` + Fake LLM 搭 A-Lang 21 例离线套件，修复前 9/21（42.9%）、补丁后 21/21（100%），复现记录保留在本地归档（不随公开仓库发布）。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — diff 识别同名用例定义变化，不再误报假回归
 
 - **用例定义变化识别（纯标准库、向后兼容）**：`diff_runs` 对两端都存在的同名 case 额外比较 `input`、非合成断言的 `(name, expected)` 与两端都提供的 `weight`；定义不同的用例记入 `DiffReport.changed`，从 `fixed` / `broken` / `still_failed` / `still_passed` 与 `regressed` 判定中排除。兼容缺 `checks` / `weight` 的老结果，只比较两边共有的定义字段，不误判。

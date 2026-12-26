@@ -244,7 +244,7 @@ alang fit --config examples/model_fit_multivendor.json \
   --min-pass-rate 0.90 --min-pass-all-rate 0.80 --gate --md fit.md --json fit.json
 ```
 
-真实 API 复现：`python scripts/run_model_fit_real.py --repeat 3`（需 `DASHSCOPE_API_KEY`，约 ¥0.6）。`api_agent` 现已自动记录真实延迟、估算 `usage.cost` 并解析 JSON 回答。
+真实 API 复现：`python scripts/run_model_fit_real.py --repeat 3`（需 `DASHSCOPE_API_KEY`，约 ¥0.6）。`api_agent` 现已自动记录真实延迟、估算 `usage.cost`，并从裸 JSON 或 Markdown 代码围栏（json）回复中解析 JSON 对象。
 
 完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)；理论推导：[`docs/MODEL_FIT_THEORY_CN.md`](docs/MODEL_FIT_THEORY_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
 

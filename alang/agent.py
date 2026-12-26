@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import math
 import re
 import threading
@@ -762,6 +763,28 @@ def wrap(fn: Callable[..., Any], *, name: str, version: str = "0.0.0",
                  describe=describe, health=health, thread_safe=thread_safe)
 
 
+_FENCED_JSON_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+
+
+def _parse_json_object(text: str) -> dict[str, Any]:
+    """从模型回复中提取 JSON 对象：支持裸 JSON 与 ```json 围栏，失败返回 {}。"""
+    stripped = (text or "").strip()
+    if not stripped:
+        return {}
+    candidates = [stripped]
+    candidates.extend(m.group(1).strip() for m in _FENCED_JSON_RE.finditer(stripped))
+    for cand in candidates:
+        if not cand.startswith("{"):
+            continue
+        try:
+            parsed = json.loads(cand)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return {}
+
+
 def api_agent(*, base_url: str, api_key: str, model: str,
               name: str | None = None, timeout: float = 30.0,
               system: str | None = None, temperature: float = 0.0,
@@ -775,7 +798,7 @@ def api_agent(*, base_url: str, api_key: str, model: str,
     - usage（input/output token）原样透传到 Answer.usage，供 token 成本对比。
     - 若模型命中内置 ``PRICING`` 或显式传入 ``price=(输入价, 输出价)``（元/百万 token），
       会自动把估算成本写入 ``usage["cost"]``，供 ``fit`` 的成功成本口径使用；未知价格不猜 0。
-    - ``latency_ms`` 记录真实往返耗时；``raw`` 在回答是 JSON 对象时自动解析，供 ``json_field`` 断言使用。
+    - ``latency_ms`` 记录真实往返耗时；``raw`` 在回答是 JSON 对象（含 ```json 围栏）时自动解析，供 ``json_field`` 断言使用。
     - ``max_tokens`` 可选限制输出长度（推理型模型请留足额度，以免 content 为空）。
     """
     import json as _json
@@ -825,16 +848,7 @@ def api_agent(*, base_url: str, api_key: str, model: str,
                             cached_input_tokens=cached_in)
         if est is not None:
             usage["cost"] = est
-        raw: dict[str, Any] = {}
-        stripped = msg.strip()
-        if stripped.startswith("{"):
-            try:
-                parsed = _json.loads(stripped)
-                if isinstance(parsed, dict):
-                    raw = parsed
-            except _json.JSONDecodeError:
-                # 正文不是 JSON（普通文本回答）不是错误：raw 保持空字典。
-                raw = {}
+        raw = _parse_json_object(msg)
         return Answer(text=msg, decision="ANSWER", latency_ms=latency_ms,
                       usage=usage, raw=raw)
 
