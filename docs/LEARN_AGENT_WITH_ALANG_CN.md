@@ -168,6 +168,8 @@ alang fit \
 
 - Inspect AI（UK AISI 的评测框架）`math()` 百分比误判：用 A-Lang 建离线回归套件，首版 9 例修复前后 5/9（55.6%）→9/9（100%）；后根据原报告人反馈扩到 14 例，新增精确有理数口径一致性与病态表达式鲁棒性，抓出首版补丁 4 个边界问题（1 例误判、3 例异常），本地加固后 14/14。另跑 999 个一位小数百分比扫描，正确数从 639/999 提升到 999/999。上游修复 PR：[UKGovernmentBEIS/inspect_ai#7614](https://github.com/UKGovernmentBEIS/inspect_ai/pull/7614) 已主动让给原报告人并关闭。
 - agno AgentOS A2A 默认无认证：用 A-Lang 建 8 条离线安全套件，默认无凭据 0/3、显式认证 5/5，整套 5/8 未过门禁；复现和方案见 [agno-agi/agno#10052](https://github.com/agno-agi/agno/issues/10052#issuecomment-8067258328)。
+- Microsoft Agent Framework 的 Foundry MCP `tools/list` 字段兼容：定位到 `mcp-types` 的 `2026-07-28` 严格模型要求 `cacheScope` / `resultType` / `ttlMs`，而 Foundry 响应只含 `tools`；用 8 条离线用例验证“只补缺失键、保留显式值、拒绝非法值”，修复前 4/8→8/8，见 [microsoft/agent-framework#10886](https://github.com/microsoft/agent-framework/issues/10886#issuecomment-8085841037)。
+- Google ADK 中止后迟到的登录响应仍会执行已取消工具：定位到 `_AuthLlmRequestProcessor` 未过滤被 `INVOCATION_ABORTED` 封存的 `adk_request_credential` id；7 条离线套件修复前 3/7→7/7，并覆盖插入其他用户 turn、重复登录、中止后全新 run 等边界，见 [google/adk-python#8970](https://github.com/google/adk-python/issues/8970#issuecomment-8088350900)。
 
 面试时可以说：“我用 A-Lang 给 Inspect AI 的百分比评分器做了离线回归套件，先定位百分比误判，又根据上游原报告人的反馈把套件扩到 14 条，抓出自己首版补丁的精确有理数不一致和两处异常崩溃，加固后 14/14；最后主动让出上游 PR。整个过程不调用模型 API。”
 ——前提是你自己复跑过，并能解释每一条断言为什么应该通过、为什么不能过度断言。
