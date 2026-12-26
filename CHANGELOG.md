@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — observe 报告固化 trace 来源元数据
+
+- **来源可审计（纯标准库、向后兼容）**：`observe` 的 `ObserveReport` 新增 `provenance`：`trace_format`（实际采用 `alang`/`otlp`/`openai-agents`/`langgraph`/`smolagents`/`google-adk`）、`source_kind`（`file`/`list`/`dict`/`none`）、`layout`（`json`/`jsonl`/`list`/`mapping`/`empty`）与 `adapted`（是否经过格式适配器）。
+- **报告可见**：`to_dict()` / JSON 输出包含 `provenance`；Markdown 首屏增加「数据来源」行（如 `file（json） · 格式 smolagents（已适配）`），避免导入快照被误认为实机原生 trace。
+- **兼容**：`_parse_text` 与 `_load_source` 旧的三元组返回保持不变，新增 `_parse_text_meta` / `_load_source_meta` 供 `observe` 内部携带来源；空输入标记 `empty`/`none`。
+- **测试与回归**：新增 `tests/smoke_v62.py`（11 项，覆盖原生 list、Google ADK 快照自动识别、JSONL、空输入、None、旧调用兼容与 Markdown 展示）；`smoke_v57`/`smoke_v58` 适配回归通过；全量 smoke 62/62 脚本通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — diff 展示失败模式变化
 
 - **失败模式回归对比（纯标准库、向后兼容）**：`diff_runs` 新增 `base_failure_patterns` / `cand_failure_patterns` / `failure_pattern_delta` / `resolved_failure_patterns` / `persisting_failure_patterns` / `new_failure_patterns`，从 `failure.pattern` 聚合失败断言组合；老结果没有 `failure` 字段时回退到失败 checks 的断言名（错误记 `<backend_error>`，无明细记 `<unlabeled>`）。

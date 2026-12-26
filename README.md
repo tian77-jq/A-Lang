@@ -448,7 +448,9 @@ alang observe --trace google_adk_events.json --trace-format google-adk
 smolagents users can append `json.dumps(agent.memory.get_full_steps(), ensure_ascii=False)` as one
 JSONL line per run; `observe` maps Action/Planning steps to timed LLM spans, keeps tool calls as
 untimed child spans (never invents per-tool latency), records errors once, and reports missing
-timing/token fields honestly. See [`docs/FRONTIER_AGENT_CN.md`](docs/FRONTIER_AGENT_CN.md) §2.
+timing/token fields honestly. See [`docs/FRONTIER_AGENT_CN.md`](docs/FRONTIER_AGENT_CN.md) §2. The report's
+`provenance` block records the detected format, input kind and whether an adapter was applied, so imported
+snapshots are not mistaken for native live traces.
 
 Google ADK `Event` / `Session` JSON is also accepted directly. The adapter walks **every** part
 (not just `parts[0]`), creates one TOOL child per `function_call` so parallel calls are not dropped,

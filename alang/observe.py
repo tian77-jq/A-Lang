@@ -170,30 +170,42 @@ def _normalize_span(raw: Any, index: int) -> dict[str, Any] | None:
             "attributes": attrs, "index": int(index)}
 
 
-def _foreign_adapt(data: Any, trace_format: str = "auto") -> Any:
-    """非 ALang 原生 trace（OTLP / OpenAI Agents SDK / LangGraph / smolagents / Google ADK）先适配再体检。"""
+def _foreign_adapt(data: Any, trace_format: str = "auto") -> tuple[Any, str]:
+    """非 ALang 原生 trace 先适配再体检；同时返回实际采用的格式。
+
+    返回 (data, fmt)：未发生适配时 fmt 固定为 "alang"；发生适配时 fmt 为
+    otlp / openai-agents / langgraph / smolagents / google-adk。
+    """
     from .trace_adapters import adapt_trace, detect_format
     if trace_format == "alang":
-        return data
+        return data, "alang"
     fmt = detect_format(data) if trace_format == "auto" else trace_format
     if fmt in ("alang", "auto"):
-        return data
-    return adapt_trace(data, fmt)
+        return data, "alang"
+    return adapt_trace(data, fmt), fmt
 
 
-def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, Any]], int, list[str]]:
+def _parse_text_meta(text: str, trace_format: str = "auto"
+                     ) -> tuple[list[dict[str, Any]], int, list[str], dict[str, Any]]:
+    """解析文本 trace，并返回来源元数据（实际格式 / 布局 / 是否适配）。"""
     if not text.strip():
-        return [], 0, ["trace 文件为空"]
+        return [], 0, ["trace 文件为空"], {
+            "trace_format": "none", "source_kind": "file",
+            "layout": "empty", "adapted": False}
     warnings: list[str] = []
+    layout = "json"
     try:
         data: Any = json.loads(text)
     except ValueError:
         data = None
+        layout = "jsonl"
     if data is not None:
-        adapted = _foreign_adapt(data, trace_format)
+        adapted, fmt = _foreign_adapt(data, trace_format)
         if adapted is not data:
             items = [x for x in adapted if isinstance(x, dict)]
-            return items, len(adapted) - len(items), warnings
+            return items, len(adapted) - len(items), warnings, {
+                "trace_format": fmt, "source_kind": "file",
+                "layout": layout, "adapted": True}
         if isinstance(data, dict) and isinstance(data.get("spans"), list):
             data = data["spans"]
         if isinstance(data, dict) and "name" in data:
@@ -203,7 +215,9 @@ def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, A
         skipped = len(data) - len(items)
         if skipped:
             warnings.append("JSON 数组里有 %d 个非对象元素，已跳过" % skipped)
-        return items, skipped, warnings
+        return items, skipped, warnings, {
+            "trace_format": "alang", "source_kind": "file",
+            "layout": layout, "adapted": False}
     parsed: list[Any] = []
     bad = 0
     skipped_lists = 0
@@ -229,11 +243,14 @@ def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, A
             bad += 1
             if len(warnings) < 3:
                 warnings.append("第 %d 行不是 JSON 对象，已跳过" % lineno)
+    fmt = "alang"
     if parsed:
-        adapted = _foreign_adapt(parsed, trace_format)
+        adapted, fmt = _foreign_adapt(parsed, trace_format)
         if adapted is not parsed:
             items = [x for x in adapted if isinstance(x, dict)]
-            return items, bad + len(adapted) - len(items), warnings
+            return items, bad + len(adapted) - len(items), warnings, {
+                "trace_format": fmt, "source_kind": "file",
+                "layout": layout, "adapted": True}
         if skipped_lists:
             parsed = [x for x in parsed if isinstance(x, dict)]
             bad += skipped_lists
@@ -241,31 +258,61 @@ def _parse_text(text: str, trace_format: str = "auto") -> tuple[list[dict[str, A
                 warnings.append("有 %d 行不是 JSON 对象，已跳过" % skipped_lists)
     if bad > 3:
         warnings.append("共跳过 %d 行无效数据" % bad)
-    return parsed, bad, warnings
+    return parsed, bad, warnings, {
+        "trace_format": fmt, "source_kind": "file",
+        "layout": layout, "adapted": False}
 
 
-def _load_source(source: Any, trace_format: str = "auto") -> tuple[list[Any], int, list[str]]:
+def _parse_text(text: str, trace_format: str = "auto"
+                ) -> tuple[list[dict[str, Any]], int, list[str]]:
+    """兼容旧调用：只返回 (items, bad, warnings)，元数据走 _parse_text_meta。"""
+    items, bad, warnings, _prov = _parse_text_meta(text, trace_format)
+    return items, bad, warnings
+
+
+def _load_source_meta(source: Any, trace_format: str = "auto"
+                      ) -> tuple[list[Any], int, list[str], dict[str, Any]]:
+    """读取 trace 源并附带来源元数据，避免把导入快照误当成实机原生 trace。"""
     if source is None:
-        return [], 0, ["没有提供 trace 数据"]
+        return [], 0, ["没有提供 trace 数据"], {
+            "trace_format": "none", "source_kind": "none",
+            "layout": "empty", "adapted": False}
     if isinstance(source, (str, Path)):
         text = Path(source).read_text(encoding="utf-8", errors="replace")
-        return _parse_text(text, trace_format)
+        return _parse_text_meta(text, trace_format)
     if isinstance(source, (list, tuple)):
         items = list(source)
         if items:
-            adapted = _foreign_adapt(items, trace_format)
+            adapted, fmt = _foreign_adapt(items, trace_format)
             if adapted is not items:
-                return list(adapted), 0, []
-        return items, 0, []
+                return list(adapted), 0, [], {
+                    "trace_format": fmt, "source_kind": "list",
+                    "layout": "list", "adapted": True}
+        return items, 0, [], {
+            "trace_format": "alang", "source_kind": "list",
+            "layout": "list", "adapted": False}
     if isinstance(source, dict):
-        adapted = _foreign_adapt(source, trace_format)
+        adapted, fmt = _foreign_adapt(source, trace_format)
         if adapted is not source:
-            return list(adapted), 0, []
+            return list(adapted), 0, [], {
+                "trace_format": fmt, "source_kind": "dict",
+                "layout": "mapping", "adapted": True}
         if isinstance(source.get("spans"), list):
-            return list(source["spans"]), 0, []
-        return [source], 0, []
+            return list(source["spans"]), 0, [], {
+                "trace_format": "alang", "source_kind": "dict",
+                "layout": "mapping", "adapted": False}
+        return [source], 0, [], {
+            "trace_format": "alang", "source_kind": "dict",
+            "layout": "mapping", "adapted": False}
     raise TypeError("observe 的 source 需为文件路径、list[dict] 或 list[Span]；收到 %s"
                     % type(source).__name__)
+
+
+def _load_source(source: Any, trace_format: str = "auto"
+                 ) -> tuple[list[Any], int, list[str]]:
+    """兼容旧调用：只返回 (items, bad_lines, warnings)。"""
+    items, bad, warnings, _prov = _load_source_meta(source, trace_format)
+    return items, bad, warnings
 
 
 def _percentile(sorted_vals: list[float], p: float) -> float:
@@ -754,6 +801,8 @@ class ObserveReport:
     status: str = "empty"
     status_text: str = ""
     slo: dict[str, Any] = field(default_factory=dict)
+    # 来源元数据：实际格式、输入类型、是否经过适配器；用于区分原生/导入快照。
+    provenance: dict[str, Any] = field(default_factory=dict)
     advice: list[ReviewItem] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -777,6 +826,7 @@ class ObserveReport:
                 "grade": self.grade, "grade_label": self.grade_label,
                 "status": self.status, "status_text": self.status_text,
                 "slo": dict(self.slo),
+                "provenance": dict(self.provenance),
                 "advice": [x.to_dict() for x in self.advice]}
 
     def to_markdown(self) -> str:
@@ -795,6 +845,13 @@ class ObserveReport:
         lines.append("- **一句话**：%s（%s）" % (self.status_text, _STATUS_LABEL.get(self.status, self.status)))
         lines.append("- **可观测性成熟度**：%.1f/100（%s %s）"
                      % (self.observability_score, self.grade, self.grade_label))
+        prov = self.provenance or {}
+        if prov:
+            fmt = prov.get("trace_format") or "alang"
+            state = "已适配" if prov.get("adapted") else "原生"
+            lines.append("- **数据来源**：%s（%s） · 格式 %s（%s）"
+                         % (prov.get("source_kind") or "-",
+                            prov.get("layout") or "-", fmt, state))
         lat = self.latency_ms
         lines.append("- **规模**：%d 条 trace / %d 个 span；错误 span %d 个，出错 trace %.1f%%；"
                      "span P50 %s ms，P95 %s ms，P99 %s ms"
@@ -960,7 +1017,7 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
     otlp/openai-agents/langgraph/smolagents/google-adk）。
     slo_p95_ms / slo_error_rate 传 0 表示不设该项 SLO。
     """
-    raw_items, bad_lines, warnings = _load_source(source, trace_format)
+    raw_items, bad_lines, warnings, provenance = _load_source_meta(source, trace_format)
     spans: list[dict[str, Any]] = []
     skipped = 0
     for i, raw in enumerate(raw_items):
@@ -1018,7 +1075,8 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
                    "bad_lines": bad_lines},
         warnings=warnings, tokens=usage, scorecard=scorecard,
         observability_score=overall, grade=grade, grade_label=_GRADE_LABEL[grade],
-        status=status, status_text=status_text, slo=slo)
+        status=status, status_text=status_text, slo=slo,
+        provenance=provenance)
     rep.advice = _advice(rep)
     return rep
 

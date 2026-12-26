@@ -67,6 +67,8 @@ alang observe --trace smolagents_steps.jsonl --trace-format auto
 alang observe --trace google_adk_events.json --trace-format google-adk
 ```
 
+来源可审计：`ObserveReport.provenance` 会记录实际采用的 `trace_format`、`source_kind`（file/list/dict）、`layout`（json/jsonl）与 `adapted` 标志；Markdown 报告首屏直接显示「数据来源」，方便区分实机原生 trace 与导入的上游快照，避免把适配后的 fixture 当成现场数据。
+
 smolagents 导出示例（每次运行把 `agent.memory.get_full_steps()` 存为一行 JSON 数组）：
 
 ```python
