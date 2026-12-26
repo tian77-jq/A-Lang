@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — eval_suite 支持按标签分组设门槛
+
+- **分组门槛（纯标准库、向后兼容）**：`thresholds` 新增 `by_tag.<tag>.<metric>` 语法，`metric` 支持 `pass_rate` / `passed` / `n`。例如 `{"pass_rate": 1.0, "by_tag.default-config.pass_rate": 1.0}` 可以要求默认无认证分组必须全过，避免关键安全分组 0/3 的失败被其他分组的高通过率稀释。
+- **缺失分组不静默**：门槛指向不存在的标签时直接判未达标并在 `thresholds_failed` 点名；带点号的标签名按最后一组指标段解析。
+- **真实案例回放**：用 `agno_10052` 归档运行结果（整体 62.5%，`default-config` 分组 0/3）回放，整体门槛 0.5 通过但分组门槛 1.0 失败，输出 `by_tag.default-config.pass_rate=0.0 低于门槛 1.0`。
+- **测试与回归**：新增 `tests/smoke_v60.py`（9 项，覆盖整体过/分组挂、`passed`/`n`、缺失分组、带点号标签、Markdown 报告展示）；全量 smoke 60/60 脚本通过。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — eval_suite 失败样本签名与失败模式聚类
 
 - **失败样本结构化（纯标准库、向后兼容）**：`run_suite` 的失败用例在 `result.json` 中新增 `failure` 对象，包含 `signature`（12 位失败指纹，由用例 id + 失败断言名 + 期望值生成，不随实际输出小波动漂移）、`kind`（`check_failed` / `no_checks` / `contract_violation` / `backend_error`）、`pattern`（失败断言名组合）与 `failed_checks` / `summary`。

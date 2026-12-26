@@ -226,14 +226,31 @@ class Suite:
         通过率 0%、CLI 退出码 0、报告写『达标』」——CI 里这就是绿着灯的全红。
         评测是探索期可以不给门槛，但「有失败用例」这件事必须能在退出码上体现，
         否则门禁形同虚设。显式 thresholds 仍以声明为准。
+
+        支持按标签分组设门槛：`by_tag.<tag>.<metric>`（metric 取 `pass_rate` /
+        `passed` / `n`）。例如安全套件可以同时要求整体 `pass_rate=1.0` 与
+        `by_tag.default_auth.pass_rate=1.0`，避免关键分组失败被其他分组的高分掩盖。
         """
         bad: list[str] = []
+        by_tag = metrics.get("by_tag") or {}
+        tag_metric = re.compile(r"^by_tag\.(.+)\.(pass_rate|passed|n)$")
         for key, floor in self.thresholds.items():
-            actual = metrics.get(key)
+            m = tag_metric.match(str(key))
+            if m:
+                tag, metric = m.group(1), m.group(2)
+                slot = by_tag.get(tag)
+                if not isinstance(slot, dict):
+                    bad.append("%s 无数据（分组 %r 不存在；要求 >= %s）" % (key, tag, floor))
+                    continue
+                actual = slot.get(metric)
+                label = "by_tag.%s.%s" % (tag, metric)
+            else:
+                actual = metrics.get(key)
+                label = key
             if actual is None:
                 bad.append("%s 无数据（要求 >= %s）" % (key, floor))
             elif float(actual) < float(floor):
-                bad.append("%s=%s 低于门槛 %s" % (key, actual, floor))
+                bad.append("%s=%s 低于门槛 %s" % (label, actual, floor))
         if not self.thresholds and metrics.get("failed"):
             bad.append("未设门槛，但 %d/%d 条用例失败（默认零容忍）"
                        % (metrics.get("failed"), metrics.get("n_cases", 0)))
