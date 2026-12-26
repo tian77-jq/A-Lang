@@ -755,6 +755,8 @@ def run_suite(suite: Suite, agent: Any, *,
     for case in selected:
         if case.expect_turns:
             merged = _run_turns(suite, case, agent, latencies)
+            if not merged["passed"]:
+                merged["failure"] = _failure_info(case.id, merged)
             rows.append(merged)
             if not quiet:
                 print("[%-4s] %-6s %s（逐轮判 %d 轮）" % (
@@ -771,6 +773,8 @@ def run_suite(suite: Suite, agent: Any, *,
         merged = _merge_attempts(case, attempts)
         merged["judged_turns"] = [len(case.turns)]
         merged["turns_judged"] = 1
+        if not merged["passed"]:
+            merged["failure"] = _failure_info(case.id, merged)
         rows.append(merged)
         if not quiet:
             print("[%-4s] %-6s %s" % ("PASS" if merged["passed"] else "FAIL",
@@ -936,6 +940,71 @@ def _required(specs: Sequence[CheckSpec], name: str) -> bool:
     return True
 
 
+def _json_safe(value: Any) -> Any:
+    """把断言里的期望/实际值转成可稳定序列化的形式（用于失败指纹）。"""
+    try:
+        json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
+        return value
+    except Exception:  # noqa: BLE001 — 自定义对象/NaN 等退回 repr，不能拖垮评测
+        return repr(value)
+
+
+def _failure_info(case_id: str, row: dict[str, Any]) -> dict[str, Any] | None:
+    """把一条失败用例压缩成可检索、可比较的失败记录。
+
+    为什么要结构化：
+    - 真实上游套件经常出现「修好一个边界，另一个边界仍以同样断言失败」；只留
+      pass/fail 无法看出补丁是否真的覆盖了目标失败，也无法把失败样本沉淀给下一轮。
+    - `signature` 由（用例 id + 失败断言名 + 期望值）生成，不包含实际输出；
+      同一失败模式即使实际输出略有变化也保持稳定，便于跨运行对比。
+    - `pattern` 只看失败断言名，便于同一套件/跨套件聚类（如多个用例都卡在
+      `answer_assert` 或 `T2.answer_assert`）。
+    """
+    if row.get("passed"):
+        return None
+    failed = []
+    for c in row.get("checks") or []:
+        if c.get("passed"):
+            continue
+        failed.append({
+            "name": str(c.get("name") or "?"),
+            "expected": _json_safe(c.get("expected")),
+            "actual": _json_safe(c.get("actual")),
+            "detail": c.get("detail") or "",
+            "skipped": bool(c.get("skipped")),
+        })
+    names = sorted({x["name"] for x in failed})
+    if not names and row.get("error"):
+        names = ["<backend_error>"]
+    kind = "check_failed"
+    if "<no_checks>" in names:
+        kind = "no_checks"
+    elif "<decision_enum>" in names:
+        kind = "contract_violation"
+    elif row.get("error"):
+        kind = "backend_error"
+    canonical = {
+        "case_id": case_id,
+        "kind": kind,
+        "has_error": bool(row.get("error")),
+        "checks": [{"name": x["name"], "expected": x["expected"]} for x in failed],
+    }
+    sig = hashlib.sha256(json.dumps(
+        canonical, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
+    brief = []
+    for x in failed[:4]:
+        brief.append("%s 期望=%r 实际=%r" % (x["name"], x["expected"], x["actual"]))
+    if not brief and row.get("error"):
+        brief.append("后端错误：%s" % row["error"])
+    return {
+        "signature": sig,
+        "kind": kind,
+        "pattern": "+".join(names) if names else kind,
+        "failed_checks": failed,
+        "summary": "；".join(brief)[:400],
+    }
+
+
 def _run_turns(suite: Suite, case: Case, agent: Any,
                latencies: list[float]) -> dict[str, Any]:
     """多轮用例：按轮逐一提问、逐轮判分；任一轮失败即整条失败。
@@ -1042,6 +1111,23 @@ def _aggregate(rows: Sequence[dict[str, Any]], latencies: Sequence[float],
         "by_tag": by_tag,
         "timeout_s": timeout_s,
     }
+    # 失败样本聚类：把「哪些用例因为同一种失败断言模式挂掉」放进 metrics，
+    # 让 report / 外部数据管线不用重读 cases 也能发现集中失败点。
+    pattern_slots: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        f = r.get("failure")
+        if not f:
+            continue
+        slot = pattern_slots.setdefault(f.get("pattern") or f.get("kind") or "unknown", {
+            "pattern": f.get("pattern") or f.get("kind") or "unknown",
+            "kind": f.get("kind") or "check_failed",
+            "failed_checks": sorted({c.get("name") for c in f.get("failed_checks") or []}),
+            "case_ids": [], "count": 0,
+        })
+        slot["case_ids"].append(r.get("id"))
+        slot["count"] += 1
+    out["failure_patterns"] = sorted(
+        pattern_slots.values(), key=lambda x: (-x["count"], x["pattern"]))
     if reported:
         out["latency_reported"] = {
             "n": len(reported), "mean_ms": round(sum(reported) / len(reported), 3),
@@ -1103,8 +1189,8 @@ def _measurement(rows: Sequence[dict[str, Any]], total: int, errors: int) -> dic
 def render_run_md(result: RunResult, suite: Suite) -> str:
     """把评测结果渲染成 markdown：结论 → 指标 → 完整性 → 失败用例 → 全部用例。"""
     out = (_head_lines(result, suite) + _integrity_lines(result.metrics)
-           + _tag_lines(result.metrics) + _failed_lines(result.cases)
-           + _all_lines(result.cases))
+           + _tag_lines(result.metrics) + _failure_pattern_lines(result.metrics)
+           + _failed_lines(result.cases) + _all_lines(result.cases))
     return "\n".join(out) + "\n"
 
 
@@ -1190,16 +1276,29 @@ def _tag_lines(m: dict[str, Any]) -> list[str]:
     return out
 
 
+def _failure_pattern_lines(m: dict[str, Any]) -> list[str]:
+    patterns = m.get("failure_patterns") or []
+    if not patterns:
+        return []
+    out = ["", "## 失败模式聚类", "", "| 模式 | 类型 | 涉及用例数 | 用例 |", "|---|---|---:|---|"]
+    for p in patterns:
+        cases = ", ".join(str(x) for x in p.get("case_ids") or []) or "-"
+        out.append("| %s | %s | %d | %s |" % (
+            p.get("pattern") or "-", p.get("kind") or "-", p.get("count") or 0, cases))
+    return out
+
+
 def _failed_lines(cases: list[dict[str, Any]]) -> list[str]:
     failed = [r for r in cases if not r["passed"]]
     if not failed:
         return []
-    out = ["", "## 失败用例", "", "| 用例 | 输入 | 失败断言 |", "|---|---|---|"]
+    out = ["", "## 失败用例", "", "| 用例 | 输入 | 失败签名 | 失败断言 |", "|---|---|---|---|"]
     for r in failed:
         bad = "; ".join("%s 期望=%r 实际=%r" % (
             c["name"], c["expected"], c["actual"])
             for c in r["checks"] if not c["passed"])
-        out.append("| %s | %s | %s |" % (r["id"], _short(r), bad or "-"))
+        sig = (r.get("failure") or {}).get("signature") or "-"
+        out.append("| %s | %s | `%s` | %s |" % (r["id"], _short(r), sig, bad or "-"))
     return out
 
 

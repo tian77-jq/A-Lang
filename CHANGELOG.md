@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-26 — eval_suite 失败样本签名与失败模式聚类
+
+- **失败样本结构化（纯标准库、向后兼容）**：`run_suite` 的失败用例在 `result.json` 中新增 `failure` 对象，包含 `signature`（12 位失败指纹，由用例 id + 失败断言名 + 期望值生成，不随实际输出小波动漂移）、`kind`（`check_failed` / `no_checks` / `contract_violation` / `backend_error`）、`pattern`（失败断言名组合）与 `failed_checks` / `summary`。
+- **指标与报告**：`metrics.failure_patterns` 按失败断言模式聚合涉及用例与数量；`report.md` 新增「失败模式聚类」并在失败用例表加入失败签名列，便于判断补丁是否真的修到同一失败模式。
+- **测试与回归**：新增 `tests/smoke_v59.py`（16 项，覆盖稳定签名、模式聚合、通过运行不写 failure、result.json 落盘、多轮 `T2.*` 失败模式）；涉及评测套件的 10 个 smoke 脚本 10/10 通过；全量 smoke 59/59 通过。
+- **数据驱动来源**：内部 `project-archive/upstream_cases/` 已归档 12 个真实 GitHub 上游问题（含 8 个 A-Lang 套件、64 条离线用例），本次能力直接来自这些案例对失败归因与跨运行对比的需要；内部档案不随公开仓库推送。
+
+---
+
 ## Unreleased (main) — 2026-12-26 — Google ADK trace 适配（多 part / 并行工具调用 / thought 分离）
 
 - **`observe --trace-format auto` 新增 `google-adk`**：读取 Google ADK `Event` / `Session` JSON（事件数组、`{"events":[...]}`、`{"sessions":[...]}`、session 数组及 JSONL）；`TRACE_FORMATS`、CLI `--trace-format`、README 与 `docs/FRONTIER_AGENT_CN.md` 同步更新。
