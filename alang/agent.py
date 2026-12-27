@@ -487,19 +487,40 @@ def _op_regex(actual: Any, expected: Any) -> tuple[bool, str]:
         return False, "非法正则 %r：%s" % (expected, e)
 
 
+def _resolve_json_path(cur: Any, path: str) -> tuple[Any, bool]:
+    """按点分路径取值：dict 按键，list/tuple 按非负整数下标；缺失 fail-closed。"""
+    for part in path.split("."):
+        if isinstance(cur, dict):
+            if part not in cur:
+                return None, False
+            cur = cur[part]
+        elif isinstance(cur, (list, tuple)):
+            if not part.isdigit():
+                return None, False
+            idx = int(part)
+            if idx >= len(cur):
+                return None, False
+            cur = cur[idx]
+        else:
+            return None, False
+    return cur, True
+
+
 def _op_json_field(cur: Any, expected: Any) -> tuple[bool, str]:
-    # expected = {"path": "a.b", "equals": value} 或 {"path": "a.b", "contains": item}
+    # expected = {"path": "a.b.0", "equals": value} 或 {"path": "a.b.0", "contains": item}
+    # path：dict 按键，list/tuple 按非负整数下标；缺失/路径不匹配 fail-closed。
     # contains：list/tuple 按值成员匹配（不把元素 str 化后做子串），str 做子串，
     # dict 按 key 匹配；缺失/None/标量 fail-closed。
     if not isinstance(expected, dict):
         return False, "json_field 期望为 {path, equals|contains}"
     path = str(expected.get("path", ""))
-    for part in path.split("."):
-        cur = cur.get(part) if isinstance(cur, dict) else None
     has_equals = "equals" in expected
     has_contains = "contains" in expected
     if has_equals == has_contains:
         return False, "json_field 需要且只能指定 equals 或 contains 之一"
+    cur, found = _resolve_json_path(cur, path)
+    if not found:
+        return False, "字段 %s 不存在" % path
     if has_equals:
         target = expected.get("equals")
         return cur == target, "字段 %s=%r，期望 %r" % (path, cur, target)
