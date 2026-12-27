@@ -8,6 +8,7 @@
   <a href="https://tian77-jq.github.io/A-Lang/paper/">预印本 / 技术报告</a> ·
   <a href="https://tian77-jq.github.io/A-Lang/bench/">Bench 评测页</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/QUICKSTART_CN.md">5 分钟上手</a> ·
+  <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/OPEN_DATA_CN.md">开放数据与 Agent Zoo</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/blob/main/docs/LEARN_AGENT_WITH_ALANG_CN.md">学习与就业教程</a> ·
   <a href="https://github.com/tian77-jq/A-Lang/issues">问题反馈</a>
 </p>
@@ -137,6 +138,8 @@ alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline
 > **[👉 打开 Bench 评测页](https://tian77-jq.github.io/A-Lang/bench/)** · 数据来自公开快照，可在线核对。
 >
 > 🔬 **36 只合成体 × 11 套口径 + 多轮反迎合**实测 → **[判别力报告](alang-agent-zoo/DISCRIMINATION-REPORT.md)** 与 **[最新发现](alang-agent-zoo/EVAL-FINDINGS.md)**：二手来源盲信/伪精确/过度纠偏/校验表演在 `qa_citation` 下 100%、`citation_support` 下 0%；校验表演在 `tool_args` 排第 1、`tool_quality` 下 0%；受挤压就改口单轮全对、第二轮被质疑即改口，必须逐轮断言。
+>
+> 📦 **不想先学协议？直接拿开放数据跑**：36 个说 ALP 协议的确定性智能体、11 套断言 / 108 条题、知识库、多轮套件与 17 条实测记录，已打包成一个 70KB 的 [`alang-open-data-v1.json`](alang-agent-zoo/open-data/alang-open-data-v1.json)；纯标准库即可查看协议对话。3 步开跑：`git clone https://github.com/tian77-jq/A-Lang.git` → `cd A-Lang/alang-agent-zoo` → `python run_eval.py --set qa_citation --mode inline`。👉 **[开放数据与 Agent Zoo 中文指南](docs/OPEN_DATA_CN.md)** · [Open Data 说明](alang-agent-zoo/open-data/README.md)
 
 ---
 

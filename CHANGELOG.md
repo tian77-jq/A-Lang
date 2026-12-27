@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-27 — Agent Zoo 开放数据包与零依赖 ALP 客户端
+
+- **单文件公开数据包**：`alang-agent-zoo/export_open_data.py` 从公开源 JSON 生成 `alang-agent-zoo/open-data/alang-open-data-v1.json`（36 个 ALP 智能体、11 套断言 / 108 条问题、11 条知识库、3 条多轮反迎合、10 条公开迎合套件、17 条实测记录与 Apache-2.0 来源说明），并输出 `open-data/manifest.json`（字节数 + sha256 + 源文件列表）；`--check` 校验数据包与源文件一致、不含本机路径/运行时台账。
+- **零依赖协议演示**：`alang-agent-zoo/open-data/quickstart_client.py` 只用 Python 标准库启动 1 个动物园智能体并真实调用 `GET /manifest` 与 `POST /eval`；不装 `alang`、不配 API Key、不访问外网。
+- **公开入口文档**：新增 `docs/OPEN_DATA_CN.md` 与 `alang-agent-zoo/open-data/README.md`，给出 3 步进程内跑表、零依赖客户端、两种智能体接入方式、36 服务 HTTP 链路与许可/能力边界；根 README 与 Zoo README 首屏增加入口。
+- **测试与回归**：新增 `tests/smoke_v68.py`（12 项，覆盖 bundle 与源 JSON 一致、sha/字节数、36/11/108 计数、id/端口唯一、无本机路径、alp/1 声明、Apache-2.0 来源与真实 `manifest`/`eval` 调用）；全量 smoke 68/68 通过。
+
+---
+
 ## Unreleased (main) — 2026-12-27 — suite 新增 `math_answer` 等式链最终答案判分
 
 - **`CheckSpec(type="math_answer")`**：数学最终答案比较支持推导/赋值等式链。对 `\boxed{\dim \mathcal{C}_2(\mathfrak{sp}_{2n})=2n^2+3n=n(2n+3).}` 这类答案，按顶层、非比较运算符的 `=` 切分并取最后一个值；支持 `\boxed{...}` 嵌套花括号、`$...$`/`\(...\)` 包裹、LaTeX 空白与尾句号规范化、简单数值/分式/乘方算术等价。

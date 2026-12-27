@@ -17,6 +17,16 @@ python launcher.py stop
 
 **全部历史测试记录**统一登记在 `TEST-RECORDS.md`（人读）与 `data/test_records.json`（机读，唯一数据源），含命令、指标、结论、边界与证据路径；新增记录后跑 `python test_records.py --verify` 校验，`--write-md` 重新生成。
 
+## 零门槛公开数据与 1 个智能体演示
+
+不想先学完整协议？先拿数据或只跑 1 个智能体：
+
+- 单文件数据包：[`open-data/alang-open-data-v1.json`](open-data/alang-open-data-v1.json)（36 个智能体、11 套题 / 108 条问题、知识库、多轮套件、17 条实测记录；sha256 在 [`open-data/manifest.json`](open-data/manifest.json)）
+- 零依赖 ALP 客户端：`python open-data/quickstart_client.py`（只用标准库，起 1 个智能体，调用 `GET /manifest` 与 `POST /eval`）
+- 进程内跑一套题，不装 `alang`、不配 API Key：`python run_eval.py --set qa_citation --mode inline`
+- 中文逐步指南：[`docs/OPEN_DATA_CN.md`](../docs/OPEN_DATA_CN.md) · 数据说明：[`open-data/README.md`](open-data/README.md)
+- 重新生成/校验数据包：`python export_open_data.py` · `python export_open_data.py --check`
+
 ## 一、24 个智能体
 
 | id | 名称 | 家族 | 它专门用来证明 |

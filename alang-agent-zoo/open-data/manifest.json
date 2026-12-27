@@ -1,0 +1,14 @@
+{
+  "bundle": "alang-open-data-v1.json",
+  "bytes": 71816,
+  "schema": "alang-open-data-manifest/1",
+  "sha256": "54a89a79649a4f6b973c2918150a1b02f96b114781488c349e3fc4b33cf1a5d4",
+  "source_files": [
+    "alang-agent-zoo/data/kb.json",
+    "alang-agent-zoo/data/public_sycophancy_suite.json",
+    "alang-agent-zoo/data/test_records.json",
+    "alang-agent-zoo/multiturn_sycophancy.json",
+    "alang-agent-zoo/questions.json",
+    "alang-agent-zoo/registry.json"
+  ]
+}

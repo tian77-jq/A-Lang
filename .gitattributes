@@ -23,3 +23,6 @@
 *.png       binary
 *.pdf       binary
 *.safetensors binary
+
+# Open Data bundle 按原始字节保存（manifest sha256 对字节计算）
+alang-agent-zoo/open-data/*.json -text
