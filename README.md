@@ -45,7 +45,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 >
 > **如果这个项目对你有帮助**：欢迎 **Star** 收藏，**Fork** 成你自己的实验作品；也欢迎把真实失败案例或想接入的 Agent 发到 [Issues](https://github.com/tian77-jq/A-Lang/issues)，共同把“能写进简历的 Agent 评测”做得更扎实。
 
-> **安装说明**：当前 **0.20.0 从 GitHub Release 的 wheel 安装**（`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`）；PyPI 上的 `alang-dsl` 仍是 **0.19.9**（可信发布配置待修，修好后同步）。
+> **安装说明**：**0.20.0 已发布到 PyPI**：`pip install alang-dsl==0.20.0`；也可从 GitHub Release 的 wheel 安装（`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`）。
 
 **为什么是 A-Lang**
 
@@ -66,7 +66,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 ### 30 秒跑通（离线、无需 API Key）
 
 ```bash
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
+pip install alang-dsl==0.20.0                           # PyPI（import alang）
 alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
@@ -739,11 +739,11 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ## 📦 Quick start
 
 ```bash
-# 方式一：从 GitHub Release 安装当前版 0.20.0（暂未上传 PyPI）
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
+# 方式一：从 PyPI 安装当前版 0.20.0
+pip install alang-dsl==0.20.0    # distribution name on PyPI; import it as `alang`
 
-# 方式一·备用：PyPI（目前是 0.19.9；0.20.0 同步后再改以版本号安装）
-pip install alang-dsl    # distribution name on PyPI; import it as `alang`
+# 方式一·备用：从 GitHub Release 的 wheel 安装（离线 / 内网可用）
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
 
 # 方式二：取 0.20.0 源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
 # 从 GitHub Release 下载 alang_dsl-0.20.0.tar.gz 后：

@@ -2,7 +2,7 @@
 
 发布时间：2026-12-27 · GitHub Release：`v0.20.0`（附 `alang_dsl-0.20.0-py3-none-any.whl` 与 sdist） · 接口自 0.19.9 冻结，本版只做增量，不删既有导出。
 
-> 安装：`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`
+> 安装：`pip install alang-dsl==0.20.0`（PyPI）；离线可从 GitHub Release 装 wheel：`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`
 
 0.19.10 把评测的交付物从分数变成了可执行的 P0/P1/P2 建议；0.20.0 再往前推一层：
 不只问「这个智能体多少分」，还问「该选哪套配置、要不要排一支接力队、长程跑得稳不稳、
@@ -56,7 +56,7 @@
 ## 升级方式
 
 ```bash
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
+pip install alang-dsl==0.20.0
 alang verify                      # L0–L5 断言阶梯审计（论文 Table 4 逐位一致）
 alang fit --demo                  # 够用线选型演示
 alang pulse --demo                # 六维放行单演示

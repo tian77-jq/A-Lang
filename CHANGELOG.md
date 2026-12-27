@@ -3,8 +3,8 @@
 本文件按版本倒序记录 `alang-dsl` 的对外变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
-> **状态说明（2026-12-27）**：**0.20.0 已创建 GitHub Release `v0.20.0`**（附 wheel + sdist）。
-> PyPI 上传仍待修复可信发布（当前 PyPI 仍为 0.19.9）；请先从 GitHub Release 安装 0.20.0：
+> **状态说明（2026-12-27）**：**0.20.0 已发布到 PyPI 与 GitHub Release `v0.20.0`**（附 wheel + sdist）。
+> 安装：`pip install alang-dsl==0.20.0`；也可从 GitHub Release 下载 wheel：
 > `pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`
 > 0.19.0 ~ 0.19.8 只在本仓库内部迭代，未单独发包；接口自 0.19.9 起冻结（见 `docs/API_FREEZE_v1.md`），
 > 0.20.0 只做增量能力与修复，不删既有导出。本版汇总下方 24 条变更（2026-12-20 ~ 2026-12-27），
