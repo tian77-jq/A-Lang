@@ -488,13 +488,31 @@ def _op_regex(actual: Any, expected: Any) -> tuple[bool, str]:
 
 
 def _op_json_field(cur: Any, expected: Any) -> tuple[bool, str]:
-    # expected = {"path": "a.b", "equals": value}
+    # expected = {"path": "a.b", "equals": value} 或 {"path": "a.b", "contains": item}
+    # contains：list/tuple 按值成员匹配（不把元素 str 化后做子串），str 做子串，
+    # dict 按 key 匹配；缺失/None/标量 fail-closed。
     if not isinstance(expected, dict):
-        return False, "json_field 期望为 {path, equals}"
-    for part in str(expected.get("path", "")).split("."):
+        return False, "json_field 期望为 {path, equals|contains}"
+    path = str(expected.get("path", ""))
+    for part in path.split("."):
         cur = cur.get(part) if isinstance(cur, dict) else None
-    target = expected.get("equals")
-    return cur == target, "字段 %s=%r，期望 %r" % (expected.get("path"), cur, target)
+    has_equals = "equals" in expected
+    has_contains = "contains" in expected
+    if has_equals == has_contains:
+        return False, "json_field 需要且只能指定 equals 或 contains 之一"
+    if has_equals:
+        target = expected.get("equals")
+        return cur == target, "字段 %s=%r，期望 %r" % (path, cur, target)
+    target = expected.get("contains")
+    if isinstance(cur, (list, tuple)):
+        matched = any(item == target for item in cur)
+    elif isinstance(cur, str):
+        matched = str(target) in cur
+    elif isinstance(cur, dict):
+        matched = target in cur
+    else:
+        matched = False
+    return matched, "字段 %s=%r，期望包含 %r" % (path, cur, target)
 
 
 _OPS: dict[str, Callable[[Any, Any], tuple[bool, str]]] = {

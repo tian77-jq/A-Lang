@@ -21,6 +21,12 @@
 
 ---
 
+## Unreleased (main) — 2026-12-27 — json_field 支持结构化 contains 断言
+
+- **结构化成员断言（纯标准库、向后兼容）**：`json_field` 在原有 `{path, equals}` 之外新增 `{path, contains}`：list/tuple 按值成员匹配（不做 str 化子串匹配），str 做子串匹配，dict 按 key 匹配；缺失路径、None、标量 fail-closed；`equals` 与嵌套 `path` 行为保持不变，二者同时提供或都不提供明确判失败。
+- **上游复盘**：`mastra-ai/mastra #34614`（拒绝审批与等待中的 client tool 位于同一步骤时，resumed 分支提前 bail，拒绝未写入 `output-denied`、未发出 `tool-output-denied` chunk、下一轮 prompt 丢失拒绝理由）——一次状态变化会同时影响存储、流事件与下一轮 prompt 多个位置，套件需要按字段成员检查而不是整段 equals；被测实现应在共享分支或分支前统一处理所有终态，评测则逐字段断言。
+- **测试与回归**：新增 `tests/smoke_v71.py`（25 项，覆盖 list/tuple 精确成员、半截词拒绝、str/dict、缺失/None/标量 fail-closed、equals 兼容与参数冲突、verify_answer/run_suite/load_suite 集成）；全量 smoke 70/70 通过。
+
 ## Unreleased (main) — 2026-12-27 — 套件门槛 NaN/负数改为加载与判定前报错
 
 - **门槛配置 fail-closed**：`validate_suite()` 与 `Suite.meets_thresholds()` 统一校验 `thresholds`：拒绝 `NaN`/`Infinity`/`-Infinity`、负数、非数值（含布尔值），以及 `pass_rate`/`error_rate`（含 `by_tag.<tag>.pass_rate`）超过 1 的比率门槛，均抛 `SuiteConfigError`；不再让 NaN 比较恒 False 或负数门槛把全败套件误判为 `thresholds_ok=True`。
