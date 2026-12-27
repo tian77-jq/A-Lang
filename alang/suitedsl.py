@@ -167,6 +167,14 @@ class SuiteBuilder:
         self.thresholds: dict[str, float] = {}
 
     # ---- 声明用例 ----
+    def _next_auto_id(self) -> str:
+        """返回下一个未被占用的自动用例 id（跳过显式占用的 Cxxx）。"""
+        used = {c.id for c in self._cases}
+        n = len(self._cases) + 1
+        while ("C%03d" % n) in used:
+            n += 1
+        return "C%03d" % n
+
     def case(self, question: str, *, id: str | None = None,
              turns: list[str] | None = None,
              expect: dict[str, Any] | None = None,
@@ -178,7 +186,16 @@ class SuiteBuilder:
         """声明一条用例。`**expects` 直接并入断言，如 decision="ANSWER"、contains="酒店"。"""
         merged = dict(expect or {})
         merged.update(expects)
-        cid = id or ("C%03d" % (len(self._cases) + 1))
+        if id:
+            cid = id
+            if any(c.id == cid for c in self._cases):
+                raise SuiteConfigError(
+                    "用例 id 重复：%r 已存在于套件 %r；每条用例 id 必须唯一，"
+                    "否则报告、回归 diff 与按 id 合并结果会错位。"
+                    % (cid, self.id)
+                )
+        else:
+            cid = self._next_auto_id()
         c = InlineCase(id=cid, input=question, expect=merged,
                        turns=list(turns) if turns else [question],
                        tags=list(tags), weight=float(weight), meta=dict(meta or {}),

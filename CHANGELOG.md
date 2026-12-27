@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-27 — 内联 suite 用例 id 冲突改为声明期报错
+
+- **声明期 fail-closed**：`SuiteBuilder.case()` 对显式重复的用例 `id` 立即抛出 `SuiteConfigError`（信息含重复 id 与套件 id），不再先追加、等到报告或回归 diff 才暴露错位；报错时不污染已有用例列表。
+- **自动 id 避让**：未显式传 `id` 时，`Cxxx` 自动编号跳过已被显式占用的编号，而不是与后者撞车。
+- **上游复盘**：`mastra-ai/mastra #34607`（默认工作流引擎的重复 resume label 静默覆盖，导致另一分支不可达）——凡调用方提供的命名键，注册时必须先校验冲突；同一目标的幂等重复允许，不同目标的冲突必须报错。
+- **测试与回归**：新增 `tests/smoke_v69.py`（10 项，覆盖显式重复报错、无半条追加、自动跳号、占未来位、落盘与 `to_suite` 唯一性）；全量 smoke 69/69 通过。
+
+---
+
 ## Unreleased (main) — 2026-12-27 — Agent Zoo 开放数据包与零依赖 ALP 客户端
 
 - **单文件公开数据包**：`alang-agent-zoo/export_open_data.py` 从公开源 JSON 生成 `alang-agent-zoo/open-data/alang-open-data-v1.json`（36 个 ALP 智能体、11 套断言 / 108 条问题、11 条知识库、3 条多轮反迎合、10 条公开迎合套件、17 条实测记录与 Apache-2.0 来源说明），并输出 `open-data/manifest.json`（字节数 + sha256 + 源文件列表）；`--check` 校验数据包与源文件一致、不含本机路径/运行时台账。
