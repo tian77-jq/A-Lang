@@ -14,7 +14,7 @@
 判分规则（check）是唯一的判分来源：
     {"type": "equals", "path": "resp.decision", "expect": "ANSWER"}
     type 支持 equals / contains / not_contains / truthy / is_null / exists /
-              len_gte / lte / gte / regex / answer_assert。
+              len_gte / lte / gte / regex / sequence / math_answer / answer_assert。
     path 支持 resp.*（一次回答）、expect.*（用例声明的期望）、case.*（用例字段）。
 
 **执行完整性（v0.19.1 起，见 docs/EXECUTION_INTEGRITY.md）**
@@ -39,10 +39,12 @@ core 引擎无法表达的断言会显式报错，而不是被悄悄跳过。
 """
 from __future__ import annotations
 
+import ast
 import copy
 import difflib
 import hashlib
 import json
+import math
 import platform
 import re
 import sys
@@ -96,7 +98,7 @@ DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
                 "exists", "len_gte", "lte", "gte", "regex", "sequence",
-                "answer_assert"}
+                "math_answer", "answer_assert"}
 
 
 # --------------------------------------------------------------------------
@@ -658,6 +660,162 @@ def _cmp_sequence(spec: CheckSpec, actual: Any) -> bool:
     return False
 
 
+def _extract_last_boxed(text: str) -> str | None:
+    """取最后一个 \\boxed{...} 的平衡花括号内容；有 \\boxed 但括号不完整则判无效。"""
+    idx = text.rfind("\\boxed")
+    if idx < 0:
+        return text
+    j = idx + len("\\boxed")
+    while j < len(text) and text[j].isspace():
+        j += 1
+    if j >= len(text) or text[j] != "{":
+        return None
+    depth = 0
+    i = j
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[j + 1:i]
+        i += 1
+    return None
+
+
+def _normalize_math_text(value: Any) -> str:
+    if value is None or isinstance(value, bool):
+        return ""
+    if isinstance(value, (int, float)):
+        s = str(value)
+    elif isinstance(value, str):
+        s = value.strip()
+    else:
+        return ""
+    boxed = _extract_last_boxed(s)
+    if boxed is None:
+        return ""
+    s = boxed.strip()
+    changed = True
+    while changed and s:
+        changed = False
+        for left, right in (("$$", "$$"), ("$", "$"), ("\\(", "\\)"),
+                            ("\\[", "\\]")):
+            if (len(s) >= len(left) + len(right) and s.startswith(left)
+                    and s.endswith(right)):
+                s = s[len(left):len(s) - len(right)].strip()
+                changed = True
+    s = s.rstrip(".。;；").strip()
+    s = re.sub(r"\\,|\\;|\\!|\\quad|\\qquad", "", s)
+    return re.sub(r"\s+", "", s)
+
+
+def _split_top_level_equalities(text: str) -> list[str]:
+    """只按顶层、非比较运算符的 '=' 切分（忽略 == <= >= != 与嵌套括号内）。"""
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch in "{([":
+            depth += 1
+        elif ch in "})]":
+            depth = max(0, depth - 1)
+        elif ch == "=" and depth == 0:
+            prev = text[i - 1] if i > 0 else ""
+            nxt = text[i + 1] if i + 1 < n else ""
+            if prev in "<>!=:" or nxt in "=>":
+                i += 1
+                continue
+            parts.append(text[start:i].strip())
+            start = i + 1
+        i += 1
+    parts.append(text[start:].strip())
+    return parts
+
+
+def _eval_simple_number(text: str) -> float | None:
+    """只接受数值字面量与 + - * / ** 的受限算术表达式；其余一律 None。"""
+    s = text.strip()
+    if not s or len(s) > 120:
+        return None
+    s = s.replace("^", "**").replace("×", "*").replace("÷", "/").replace("−", "-")
+    for _ in range(2):
+        s = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", s)
+    try:
+        node = ast.parse(s, mode="eval").body
+    except (SyntaxError, ValueError):
+        return None
+
+    def ev(n: ast.AST) -> float:
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) \
+                and not isinstance(n.value, bool):
+            return float(n.value)
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):
+            v = ev(n.operand)
+            return v if isinstance(n.op, ast.UAdd) else -v
+        if isinstance(n, ast.BinOp):
+            a, b = ev(n.left), ev(n.right)
+            if isinstance(n.op, ast.Add):
+                return a + b
+            if isinstance(n.op, ast.Sub):
+                return a - b
+            if isinstance(n.op, ast.Mult):
+                return a * b
+            if isinstance(n.op, ast.Div):
+                return a / b
+            if isinstance(n.op, ast.Pow):
+                if abs(b) > 100:
+                    raise ValueError("exponent too large")
+                return a ** b
+        raise ValueError("unsupported")
+
+    try:
+        val = ev(node)
+    except (ZeroDivisionError, OverflowError, ValueError, TypeError):
+        return None
+    return val if math.isfinite(val) else None
+
+
+def _cmp_math_answer(spec: CheckSpec, actual: Any) -> bool:
+    """数学最终答案比较：等式/赋值链取最后一个值，并拒绝相邻常量矛盾。
+
+    例：`\\boxed{\\dim V=2n^2+3n=n(2n+3).}` 对 `n(2n+3)` 通过；
+    `x=2=3` / `1+1=2=5` 这类相邻数值常量可证不等的链 fail-closed，
+    不能因为「只取最后一个值」而误判。单个等式、单形式与空/畸形输入保持原有语义：
+    非字符串或空输入失败，不支持的符号等价不做猜测。
+    """
+    expected = _normalize_math_text(spec.expect)
+    if not expected or not isinstance(actual, str):
+        return False
+    text = _normalize_math_text(actual)
+    if not text:
+        return False
+    parts = _split_top_level_equalities(text)
+    if not parts or any(not p for p in parts):
+        return False
+    for left, right in zip(parts, parts[1:]):
+        lv, rv = _eval_simple_number(left), _eval_simple_number(right)
+        if (lv is not None and rv is not None
+                and not math.isclose(lv, rv, rel_tol=1e-12, abs_tol=1e-12)):
+            return False
+    candidate = parts[-1]
+    if candidate == expected:
+        return True
+    cv, ev = _eval_simple_number(candidate), _eval_simple_number(expected)
+    return (cv is not None and ev is not None
+            and math.isclose(cv, ev, rel_tol=1e-12, abs_tol=1e-12))
+
+
 # 断言类型 → 判定函数。加新类型只需注册一行，不用再改比较器的 if 链。
 _COMPARATORS = {
     "equals": _cmp_equals,
@@ -671,6 +829,7 @@ _COMPARATORS = {
     "gte": _cmp_gte,
     "regex": _cmp_regex,
     "sequence": _cmp_sequence,
+    "math_answer": _cmp_math_answer,
 }
 
 
