@@ -67,8 +67,12 @@ check("build_sha", lambda: (alang.__build__ == EXPECT_BUILD,
 # 修复① register/load 后端解析（0.19.1 旧包：未知后端 'mybot'）
 def probe_register():
     from alang.agent import load, mock_agent
-    mock_agent(ok_handler, name="mybot")
-    got = load("mybot")
+    from alang.nl import register, unregister
+    register("mybot", mock_agent(ok_handler, name="mybot"))
+    try:
+        got = load("mybot")
+    finally:
+        unregister("mybot")
     return (got.name == "mybot", "load('mybot').name=%s" % got.name)
 check("register_load", probe_register)
 
