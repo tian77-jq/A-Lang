@@ -21,6 +21,15 @@
 
 ---
 
+## Unreleased (main) — 2026-12-27 — 套件门槛 NaN/负数改为加载与判定前报错
+
+- **门槛配置 fail-closed**：`validate_suite()` 与 `Suite.meets_thresholds()` 统一校验 `thresholds`：拒绝 `NaN`/`Infinity`/`-Infinity`、负数、非数值（含布尔值），以及 `pass_rate`/`error_rate`（含 `by_tag.<tag>.pass_rate`）超过 1 的比率门槛，均抛 `SuiteConfigError`；不再让 NaN 比较恒 False 或负数门槛把全败套件误判为 `thresholds_ok=True`。
+- **合法门槛兼容**：`pass_rate=0.5/1.0`、`error_rate=0.0`、分组计数门槛 `by_tag.<tag>.passed`/`n`（可大于 1）与不设门槛默认零容忍均保持原行为。
+- **上游复盘**：`crewAIInc/crewAI #11578`（`optimize_image` 在 `min_quality > initial_quality` 时跳过压缩循环，却仍返回 PNG 字节改名的 `.jpg`）——数值边界必须在早退/输出变换之前校验；比较型配置里的 NaN/越界值会让分支永远跳过或永远通过。
+- **测试与回归**：新增 `tests/smoke_v70.py`（20 项，覆盖非法门槛在加载/校验/直接判定/执行前被拒、内联 suite 转对象校验，以及合法门槛控制组）；全量 smoke 70/70 通过。
+
+---
+
 ## Unreleased (main) — 2026-12-27 — 内联 suite 用例 id 冲突改为声明期报错
 
 - **声明期 fail-closed**：`SuiteBuilder.case()` 对显式重复的用例 `id` 立即抛出 `SuiteConfigError`（信息含重复 id 与套件 id），不再先追加、等到报告或回归 diff 才暴露错位；报错时不污染已有用例列表。

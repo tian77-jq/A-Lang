@@ -31,7 +31,9 @@
 5. 延迟以**框架实测墙钟**为准，后端自报值另存 `latency_reported_ms`，
    自报显著低于实测会被记为 `latency_underreported`；
 6. 多轮用例支持 `expect_turns` 逐轮判定；没写 expect_turns 的，报告必须
-   显式声明「只判末轮」，不再假装测过继承。
+   显式声明「只判末轮」，不再假装测过继承；
+7. 门槛值必须是有限非负数值，比率门槛不超过 1；NaN/负数/Infinity 在加载
+   与门禁判定前直接报错（NaN 比较永远为 False，会让全败套件误判达标）。
 
 与评测中心的关系：优先用 ALANG_EVALCENTER 指向的 core 包（能力更全）；
 不可用时由 alang.eval / alang.suitedsl 自动回退到本模块，行为等价、指标同名。
@@ -235,6 +237,7 @@ class Suite:
         `by_tag.default_auth.pass_rate=1.0`，避免关键分组失败被其他分组的高分掩盖。
         """
         bad: list[str] = []
+        _validate_thresholds(self)
         by_tag = metrics.get("by_tag") or {}
         tag_metric = re.compile(r"^by_tag\.(.+)\.(pass_rate|passed|n)$")
         for key, floor in self.thresholds.items():
@@ -354,6 +357,39 @@ def _validate_expect(suite: Suite, expect: dict[str, Any], label: str,
             extra(label, key, value, warns)
 
 
+_RATE_THRESHOLD_KEY = re.compile(r"(?:^|\.)(?:pass_rate|error_rate)$")
+
+
+def _validate_thresholds(suite: Suite) -> None:
+    """门槛配置必须在运行前通过有限性/范围校验。
+
+    NaN 参与 `<` 比较永远为 False，负数门槛对任何非负指标也永远达标——
+    两者都会把「全败套件」静默判成 `thresholds_ok=True`。坏配置必须抛
+    SuiteConfigError，而不是让门禁看起来绿灯。
+    """
+    for key, raw in suite.thresholds.items():
+        name = str(key)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise SuiteConfigError(
+                "套件 %s 的门槛 %s 需要数值，实际是 %r（类型 %s）"
+                % (suite.id, name, raw, type(raw).__name__))
+        floor = float(raw)
+        if not math.isfinite(floor):
+            raise SuiteConfigError(
+                "套件 %s 的门槛 %s 必须是有限数值，实际是 %r；"
+                "NaN/Infinity 会让大小比较失真，不能作为门禁"
+                % (suite.id, name, raw))
+        if floor < 0:
+            raise SuiteConfigError(
+                "套件 %s 的门槛 %s 不能为负数，实际是 %r"
+                % (suite.id, name, raw))
+        if _RATE_THRESHOLD_KEY.search(name) and floor > 1:
+            raise SuiteConfigError(
+                "套件 %s 的比率门槛 %s 必须在 0 到 1 之间，实际是 %r；"
+                "例如 95%% 应写成 0.95"
+                % (suite.id, name, raw))
+
+
 def validate_suite(suite: Suite) -> list[str]:
     """执行前的套件自检。返回告警列表；硬错误直接抛 SuiteConfigError。
 
@@ -361,6 +397,7 @@ def validate_suite(suite: Suite) -> list[str]:
     都在跑之前被挡住，而不是跑完给一个 100%。
     """
     warns: list[str] = []
+    _validate_thresholds(suite)
     seen: set[str] = set()
     if suite.checks and any(c.expect for c in suite.cases):
         warns.append("套件声明了 scoring.checks：expect 不再参与判分，只作用例数据留存"
