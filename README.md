@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.19.10-blue" alt="version">
+  <img src="https://img.shields.io/badge/version-0.20.0-blue" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-zero_(stdlib)-brightgreen" alt="dependencies">
-  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.19.10-success" alt="release"></a>
+  <a href="https://github.com/tian77-jq/A-Lang/releases/latest"><img src="https://img.shields.io/badge/release-v0.20.0-success" alt="release"></a>
   <a href="https://pypi.org/project/alang-dsl/"><img src="https://img.shields.io/badge/pypi-alang--dsl-blue?logo=pypi" alt="pypi"></a>
   <a href="https://tian77-jq.github.io/A-Lang/paper/"><img src="https://img.shields.io/badge/preprint-A--Lang--TR--2026--01-blueviolet" alt="preprint"></a>
   <a href="https://doi.org/10.5281/zenodo.25436066"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25436066.svg" alt="DOI"></a>
@@ -45,7 +45,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 >
 > **如果这个项目对你有帮助**：欢迎 **Star** 收藏，**Fork** 成你自己的实验作品；也欢迎把真实失败案例或想接入的 Agent 发到 [Issues](https://github.com/tian77-jq/A-Lang/issues)，共同把“能写进简历的 Agent 评测”做得更扎实。
 
-> **安装说明**：当前 **0.19.10 从 GitHub Release 的 wheel 安装**；PyPI 上的 `alang-dsl` 最新为 **0.19.9**（发布流水线待修复，修复后同步）。
+> **安装说明**：当前 **0.20.0 从 GitHub Release 的 wheel 安装**（`pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`）；PyPI 上的 `alang-dsl` 仍是 **0.19.9**（可信发布配置待修，修好后同步）。
 
 **为什么是 A-Lang**
 
@@ -66,7 +66,7 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 ### 30 秒跑通（离线、无需 API Key）
 
 ```bash
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
 alang observe --demo                                     # trace 体检：慢/错/成本 → P0/P1/P2 建议
 alang review --preset fin_multiagent --md review.md      # 架构与产品评审：过度设计还是偏轻？
 alang tune --k 3 --md tune.md --json tune.json           # 切片 × 向量维度：召回/成本/延迟调参
@@ -222,7 +222,7 @@ alang diff runs/<base>/result.json runs/<cand>/result.json      # exit 5 on regr
 alang leaderboard --target http://a --target http://b --preset qa_cited --junit board.xml
 ```
 
-### New on main (unreleased, after v0.19.10) — 够用线 Model Fit
+### New in v0.20.0 — 够用线 Model Fit
 
 不选最贵的，选「过线且每次成功最便宜」的。`alang fit` 用你自己的题集，把「模型 + 提示词 + 工具 + 技能包 + 校验器」当成完整配置来实测：
 
@@ -251,7 +251,7 @@ alang fit --config examples/model_fit_multivendor.json \
 
 完整说明：[`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)；理论推导：[`docs/MODEL_FIT_THEORY_CN.md`](docs/MODEL_FIT_THEORY_CN.md)。`fit` 只支持单轮 `expect` 用例；多轮套件先用 `run_suite`。
 
-### New on main — 级联组合 Cascade：从「选一个模型」到「排一支接力队」
+### New in v0.20.0 — 级联组合 Cascade：从「选一个模型」到「排一支接力队」
 
 单模型选型之后，真正的省钱做法常常是**便宜模型先答，确定性校验失败再升级到强模型**。`alang cascade` 读取 fit 的逐题逐次证据，枚举长度 1–3 的有序接力链，在原门禁下选**单次成功成本最低**的组合，并披露理想校验器/题目内独立等假设：
 
@@ -272,7 +272,7 @@ alang cascade --fit fit.json --max-stages 3 --gate --md cascade.md --json cascad
 
 **真实多厂商结果（2026-12-20，6 配置 × 12 题 × 3 次 = 216 次真实调用，约 ¥0.96）：** 单模型推荐 `qwen-plus（裸跑）`（100%，单次成功成本 ¥0.000197，月 ¥1.97）；`alang cascade` 离线编译推荐 **`qwen-flash（裸跑） → qwen-plus（裸跑）`**，升级率 16.7%，估算单次成功成本 **¥0.000121**，较单 qwen-plus 再省 **38.5%**，较旗舰 qwen3.8-max 省 **98.1%**。多阶段数字是依赖「理想校验器」假设的估算，不是上线实测；完整候选表、失败题定位与复现命令见 [`reports/cascade_real_2026-12-20/README.md`](reports/cascade_real_2026-12-20/README.md)。
 
-### New on main — 全链路体检 Pulse：一张能签字的六维放行单
+### New in v0.20.0 — 全链路体检 Pulse：一张能签字的六维放行单
 
 选对模型、排好接力队之后，上线前还差一张总账：**可观测性、成本价格、质量效果、用户满意度、可复用性、安全性**。`alang pulse` 把已有证据拼成六维体检：
 
@@ -739,20 +739,20 @@ The evaluation layer is identical for all four, which is what makes cross-backen
 ## 📦 Quick start
 
 ```bash
-# 方式一：从 GitHub Release 安装当前版 0.19.10（暂未上传 PyPI）
-pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl
+# 方式一：从 GitHub Release 安装当前版 0.20.0（暂未上传 PyPI）
+pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl
 
-# 方式一·备用：PyPI（目前是 0.19.9；0.19.10 同步后再改以版本号安装）
+# 方式一·备用：PyPI（目前是 0.19.9；0.20.0 同步后再改以版本号安装）
 pip install alang-dsl    # distribution name on PyPI; import it as `alang`
 
-# 方式二：取 0.19.10 源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
-# 从 GitHub Release 下载 alang_dsl-0.19.10.tar.gz 后：
-pip install alang_dsl-0.19.10.tar.gz
+# 方式二：取 0.20.0 源码包，离线 / 内网自己装（sdist 内含 docs/ 与 tests/，装完可自检）
+# 从 GitHub Release 下载 alang_dsl-0.20.0.tar.gz 后：
+pip install alang_dsl-0.20.0.tar.gz
 
-# 方式三：从本仓库自己构建当前版本（0.19.10 就是这样产出的）
-python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.19.10-py3-none-any.whl
+# 方式三：从本仓库自己构建当前版本（0.20.0 就是这样产出的）
+python -m build --wheel --outdir dist . && pip install dist/alang_dsl-0.20.0-py3-none-any.whl
 
-# 注：v0.19.10 的 GitHub Release 附 wheel + sdist；v0.19.9 只发布到 PyPI，release 不挂附件
+# 注：v0.20.0 的 GitHub Release 附 wheel + sdist
 
 # 一条命令跑完全流程（离线可跑，出 Markdown + JSON 报告）
 alang pipeline --agent mock --qps 20 --duration 2 --out reports/pipeline

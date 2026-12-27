@@ -3,11 +3,12 @@
 本文件按版本倒序记录 `alang-dsl` 的对外变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
-> **状态说明（2026-12-19）**：**0.19.10 已创建 GitHub Release `v0.19.10`**（附 wheel + sdist）。
-> PyPI 上传已暂缓（当前 PyPI 仍为 0.19.9）；请先从 GitHub Release 安装 0.19.10：
-> `pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.19.10/alang_dsl-0.19.10-py3-none-any.whl`
+> **状态说明（2026-12-27）**：**0.20.0 已创建 GitHub Release `v0.20.0`**（附 wheel + sdist）。
+> PyPI 上传仍待修复可信发布（当前 PyPI 仍为 0.19.9）；请先从 GitHub Release 安装 0.20.0：
+> `pip install https://github.com/tian77-jq/A-Lang/releases/download/v0.20.0/alang_dsl-0.20.0-py3-none-any.whl`
 > 0.19.0 ~ 0.19.8 只在本仓库内部迭代，未单独发包；接口自 0.19.9 起冻结（见 `docs/API_FREEZE_v1.md`），
-> 0.19.10 只做增量能力与修复，不删既有导出。每版完整发布说明见 `docs/RELEASE_NOTES_v0.19.0.md` ~ `v0.19.10.md`。
+> 0.20.0 只做增量能力与修复，不删既有导出。本版汇总下方 24 条变更（2026-12-20 ~ 2026-12-27），
+> 完整发布说明见 `docs/RELEASE_NOTES_v0.20.0.md`；更早的每版说明见 `docs/RELEASE_NOTES_v0.19.0.md` ~ `v0.19.10.md`。
 
 退出码约定（0.19.7 起固定，CI 依赖它们区分"谁的问题"）：
 
@@ -21,13 +22,13 @@
 
 ---
 
-## Unreleased (main) — 2026-12-27 — json_field 支持结构化 contains 断言
+## 0.20.0 — 2026-12-27 — json_field 支持结构化 contains 断言
 
 - **结构化成员断言（纯标准库、向后兼容）**：`json_field` 在原有 `{path, equals}` 之外新增 `{path, contains}`：list/tuple 按值成员匹配（不做 str 化子串匹配），str 做子串匹配，dict 按 key 匹配；缺失路径、None、标量 fail-closed；`equals` 与嵌套 `path` 行为保持不变，二者同时提供或都不提供明确判失败。
 - **上游复盘**：`mastra-ai/mastra #34614`（拒绝审批与等待中的 client tool 位于同一步骤时，resumed 分支提前 bail，拒绝未写入 `output-denied`、未发出 `tool-output-denied` chunk、下一轮 prompt 丢失拒绝理由）——一次状态变化会同时影响存储、流事件与下一轮 prompt 多个位置，套件需要按字段成员检查而不是整段 equals；被测实现应在共享分支或分支前统一处理所有终态，评测则逐字段断言。
-- **测试与回归**：新增 `tests/smoke_v71.py`（25 项，覆盖 list/tuple 精确成员、半截词拒绝、str/dict、缺失/None/标量 fail-closed、equals 兼容与参数冲突、verify_answer/run_suite/load_suite 集成）；全量 smoke 70/70 通过。
+- **测试与回归**：新增 `tests/smoke_v71.py`（25 项，覆盖 list/tuple 精确成员、半截词拒绝、str/dict、缺失/None/标量 fail-closed、equals 兼容与参数冲突、verify_answer/run_suite/load_suite 集成）；全量 smoke 71/71 通过。
 
-## Unreleased (main) — 2026-12-27 — 套件门槛 NaN/负数改为加载与判定前报错
+## 0.20.0 — 2026-12-27 — 套件门槛 NaN/负数改为加载与判定前报错
 
 - **门槛配置 fail-closed**：`validate_suite()` 与 `Suite.meets_thresholds()` 统一校验 `thresholds`：拒绝 `NaN`/`Infinity`/`-Infinity`、负数、非数值（含布尔值），以及 `pass_rate`/`error_rate`（含 `by_tag.<tag>.pass_rate`）超过 1 的比率门槛，均抛 `SuiteConfigError`；不再让 NaN 比较恒 False 或负数门槛把全败套件误判为 `thresholds_ok=True`。
 - **合法门槛兼容**：`pass_rate=0.5/1.0`、`error_rate=0.0`、分组计数门槛 `by_tag.<tag>.passed`/`n`（可大于 1）与不设门槛默认零容忍均保持原行为。
@@ -36,7 +37,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-27 — 内联 suite 用例 id 冲突改为声明期报错
+## 0.20.0 — 2026-12-27 — 内联 suite 用例 id 冲突改为声明期报错
 
 - **声明期 fail-closed**：`SuiteBuilder.case()` 对显式重复的用例 `id` 立即抛出 `SuiteConfigError`（信息含重复 id 与套件 id），不再先追加、等到报告或回归 diff 才暴露错位；报错时不污染已有用例列表。
 - **自动 id 避让**：未显式传 `id` 时，`Cxxx` 自动编号跳过已被显式占用的编号，而不是与后者撞车。
@@ -45,7 +46,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-27 — Agent Zoo 开放数据包与零依赖 ALP 客户端
+## 0.20.0 — 2026-12-27 — Agent Zoo 开放数据包与零依赖 ALP 客户端
 
 - **单文件公开数据包**：`alang-agent-zoo/export_open_data.py` 从公开源 JSON 生成 `alang-agent-zoo/open-data/alang-open-data-v1.json`（36 个 ALP 智能体、11 套断言 / 108 条问题、11 条知识库、3 条多轮反迎合、10 条公开迎合套件、17 条实测记录与 Apache-2.0 来源说明），并输出 `open-data/manifest.json`（字节数 + sha256 + 源文件列表）；`--check` 校验数据包与源文件一致、不含本机路径/运行时台账。
 - **零依赖协议演示**：`alang-agent-zoo/open-data/quickstart_client.py` 只用 Python 标准库启动 1 个动物园智能体并真实调用 `GET /manifest` 与 `POST /eval`；不装 `alang`、不配 API Key、不访问外网。
@@ -54,7 +55,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-27 — suite 新增 `math_answer` 等式链最终答案判分
+## 0.20.0 — 2026-12-27 — suite 新增 `math_answer` 等式链最终答案判分
 
 - **`CheckSpec(type="math_answer")`**：数学最终答案比较支持推导/赋值等式链。对 `\boxed{\dim \mathcal{C}_2(\mathfrak{sp}_{2n})=2n^2+3n=n(2n+3).}` 这类答案，按顶层、非比较运算符的 `=` 切分并取最后一个值；支持 `\boxed{...}` 嵌套花括号、`$...$`/`\(...\)` 包裹、LaTeX 空白与尾句号规范化、简单数值/分式/乘方算术等价。
 - **矛盾链 fail-closed**：相邻两段若都能算成数值常量且不相等（`x=2=3`、`1+1=2=5`、`\dim V=2=3` 等），直接判失败，避免「只取最后值」把错误推导放过；单赋值 `x=2`、单等式、无等号和比较运算符 `x<=2`/`x==2` 不误切，空/畸形/未闭合 `\boxed` 均判失败，不做符号代数猜测。
@@ -63,7 +64,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — suite 新增 `sequence` 有序子序列判分
+## 0.20.0 — 2026-12-26 — suite 新增 `sequence` 有序子序列判分
 
 - **`CheckSpec(type="sequence")`**：断言实际 list/tuple 中按给定顺序出现期望项，允许夹杂其他事件（例如 `["u1","debug","a1","s1"]` 满足 `["u1","a1","s1"]`）；重复项按顺序消费，dict 元素按值相等匹配。
 - **fail-closed**：实际值缺失/None/空列表、期望为空或非 list/tuple、实际为字符串/标量时一律判失败；`skip_if_missing=True` 仍按既有语义跳过。避免把「没事件 / 解析失败」当成顺序符合。
@@ -72,7 +73,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — 负向断言 fail-closed：空回答与后端执行失败不再拿满分
+## 0.20.0 — 2026-12-26 — 负向断言 fail-closed：空回答与后端执行失败不再拿满分
 
 - **负向断言 fail-closed（纯标准库、向后兼容）**：`Answer.verify` / `verify_answer` 的 `not_contains` 遇到 `None`、空串、纯空白、空容器时改判失败（此前 `None` 被转成 `""` 后 `expected not in ""` 为真，等于把「没答」当成「答了且不含禁词」）；suite 的 `_cmp_not_contains` 同样 fail-closed，正常非空文本、数字 0 等实际值不受影响。
 - **执行失败强制显式**：`run_suite` 在后端抛异常、返回 `decision="ERROR"` 或带非空 `error` 时，若用例没有显式声明错误契约（`no_error=False` / `decision="ERROR"` / `error="..."`），追加 `<execution_error>` 失败项，`failure.kind` 仍为 `backend_error`；显式错误契约用例保持原有通过语义（兼容 `smoke_v28`）。
@@ -81,7 +82,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — api_agent 解析 fenced JSON 回复，raw 断言不再漏判
+## 0.20.0 — 2026-12-26 — api_agent 解析 fenced JSON 回复，raw 断言不再漏判
 
 - **围栏 JSON 解析（纯标准库、向后兼容）**：`alang.agent` 新增 `_parse_json_object()`，`api_agent` 的 `raw` 解析从“仅正文以 `{` 开头”升级为：先试裸 JSON 对象，再扫描 ```` ```json ... ``` ```` / ```` ``` ... ``` ```` 围栏块并逐个解析，返回首个合法 JSON 对象；失败或非对象仍安全返回 `{}`。不贪婪抓取普通散文中的花括号，不改变 `Answer.text` 原文。
 - **测试与回归**：新增 `tests/smoke_v64.py`（13 项，覆盖裸 JSON、带/不带语言标记围栏、大小写语言标记、散文包裹、多围栏跳过坏块、坏 JSON/数组/空输入、`api_agent` 集成与 `json_field` 断言、普通文本不回归）。
@@ -89,7 +90,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — diff 识别同名用例定义变化，不再误报假回归
+## 0.20.0 — 2026-12-26 — diff 识别同名用例定义变化，不再误报假回归
 
 - **用例定义变化识别（纯标准库、向后兼容）**：`diff_runs` 对两端都存在的同名 case 额外比较 `input`、非合成断言的 `(name, expected)` 与两端都提供的 `weight`；定义不同的用例记入 `DiffReport.changed`，从 `fixed` / `broken` / `still_failed` / `still_passed` 与 `regressed` 判定中排除。兼容缺 `checks` / `weight` 的老结果，只比较两边共有的定义字段，不误判。
 - **配对通过率**：存在 `changed` 时输出 `paired_base_pass_rate` / `paired_cand_pass_rate` / `paired_pass_rate_delta`，只统计定义未变的同题；Markdown 首屏增加「配对通过率」行并在结论中写明定义变化条数，新增「用例定义变化（不参与回归判定）」段。
@@ -98,7 +99,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — observe 报告固化 trace 来源元数据
+## 0.20.0 — 2026-12-26 — observe 报告固化 trace 来源元数据
 
 - **来源可审计（纯标准库、向后兼容）**：`observe` 的 `ObserveReport` 新增 `provenance`：`trace_format`（实际采用 `alang`/`otlp`/`openai-agents`/`langgraph`/`smolagents`/`google-adk`）、`source_kind`（`file`/`list`/`dict`/`none`）、`layout`（`json`/`jsonl`/`list`/`mapping`/`empty`）与 `adapted`（是否经过格式适配器）。
 - **报告可见**：`to_dict()` / JSON 输出包含 `provenance`；Markdown 首屏增加「数据来源」行（如 `file（json） · 格式 smolagents（已适配）`），避免导入快照被误认为实机原生 trace。
@@ -107,7 +108,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — diff 展示失败模式变化
+## 0.20.0 — 2026-12-26 — diff 展示失败模式变化
 
 - **失败模式回归对比（纯标准库、向后兼容）**：`diff_runs` 新增 `base_failure_patterns` / `cand_failure_patterns` / `failure_pattern_delta` / `resolved_failure_patterns` / `persisting_failure_patterns` / `new_failure_patterns`，从 `failure.pattern` 聚合失败断言组合；老结果没有 `failure` 字段时回退到失败 checks 的断言名（错误记 `<backend_error>`，无明细记 `<unlabeled>`）。
 - **Markdown 报告**：有变化或仍存在失败模式时新增「失败模式变化」表（基线/候选用例数、差分）与已消除/新增/仍存在模式摘要；无失败时不输出该段。
@@ -116,7 +117,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — eval_suite 支持按标签分组设门槛
+## 0.20.0 — 2026-12-26 — eval_suite 支持按标签分组设门槛
 
 - **分组门槛（纯标准库、向后兼容）**：`thresholds` 新增 `by_tag.<tag>.<metric>` 语法，`metric` 支持 `pass_rate` / `passed` / `n`。例如 `{"pass_rate": 1.0, "by_tag.default-config.pass_rate": 1.0}` 可以要求默认无认证分组必须全过，避免关键安全分组 0/3 的失败被其他分组的高通过率稀释。
 - **缺失分组不静默**：门槛指向不存在的标签时直接判未达标并在 `thresholds_failed` 点名；带点号的标签名按最后一组指标段解析。
@@ -125,7 +126,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — eval_suite 失败样本签名与失败模式聚类
+## 0.20.0 — 2026-12-26 — eval_suite 失败样本签名与失败模式聚类
 
 - **失败样本结构化（纯标准库、向后兼容）**：`run_suite` 的失败用例在 `result.json` 中新增 `failure` 对象，包含 `signature`（12 位失败指纹，由用例 id + 失败断言名 + 期望值生成，不随实际输出小波动漂移）、`kind`（`check_failed` / `no_checks` / `contract_violation` / `backend_error`）、`pattern`（失败断言名组合）与 `failed_checks` / `summary`。
 - **指标与报告**：`metrics.failure_patterns` 按失败断言模式聚合涉及用例与数量；`report.md` 新增「失败模式聚类」并在失败用例表加入失败签名列，便于判断补丁是否真的修到同一失败模式。
@@ -134,7 +135,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-26 — Google ADK trace 适配（多 part / 并行工具调用 / thought 分离）
+## 0.20.0 — 2026-12-26 — Google ADK trace 适配（多 part / 并行工具调用 / thought 分离）
 
 - **`observe --trace-format auto` 新增 `google-adk`**：读取 Google ADK `Event` / `Session` JSON（事件数组、`{"events":[...]}`、`{"sessions":[...]}`、session 数组及 JSONL）；`TRACE_FORMATS`、CLI `--trace-format`、README 与 `docs/FRONTIER_AGENT_CN.md` 同步更新。
 - **吸收上游回复**：`google/adk-python#8923` 的 Eval 会话重播只读 `parts[0]`，丢失并行工具调用并把 thought 当 response；`#8924` 新增的「工具前思考」测试在 main 与分支均失败。A-Lang 适配器直接遍历全部 `parts`：每个 `function_call` 建独立 TOOL 子 span（并行调用全部保留），`function_response` 回填对应 TOOL，`adk.thought_chars` 与 `adk.visible_text_chars` 分开计量，纯 thought 事件不会覆盖 `FINAL_ANSWER`。
@@ -143,7 +144,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-25 — smolagents 离线 trace 适配（`observe`）
+## 0.20.0 — 2026-12-25 — smolagents 离线 trace 适配（`observe`）
 
 - **`observe --trace-format auto` 新增 `smolagents`**：读取 `agent.memory.get_full_steps()` 导出的 JSON（单 run steps 数组、多 run 列表、`{"runs":[...]}`、`{"trace_id":...,"steps":[...]}`）以及每行一个 steps 数组的 JSONL；`TRACE_FORMATS` 与 `observe` CLI choices 同步加入 `smolagents`。
 - **适配口径**：TaskStep → `TASK`、FinalAnswerStep → `FINAL_ANSWER`（均只保留预览/长度，不计时）；ActionStep → 以 `step_number` 命名的 `LLM` span（保留 `timing` 秒→毫秒、token_usage、model、`error` 状态）；PlanningStep → `LLM` span；ActionStep 的 `tool_calls` → 子 `TOOL` span（源数据无逐工具计时，不伪造延迟，也不把工具参数带入 span）。
@@ -153,7 +154,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-22 — 价格在线抓取与真实 trace 接入验证
+## 0.20.0 — 2026-12-22 — 价格在线抓取与真实 trace 接入验证
 
 - **测试总台账（单一数据源）**：新增 `alang-agent-zoo/data/test_records.json`、人读版 `alang-agent-zoo/TEST-RECORDS.md` 与校验/生成脚本 `alang-agent-zoo/test_records.py`，统一登记 2026-12-20 至 2026-12-22 的 17 条真实测试（model_fit、cascade、lineage、pulse、smoke 56/56、Zoo 36×11、多轮反迎合、ALP 协议修复、公开数据入库、跨框架 Agent、真实 trace、judge-audit、真产品拒答、质量体检、Bench 快照），每条保留复跑命令、指标、结论、边界与仓库内证据路径；`--verify` 已校验 17 条记录的证据全部存在。
 - **Agent Zoo 扩充 30 → 36 + 真实失败模式探针**：新增 `alang-agent-zoo/zoo/failure_modes.py`，依据 `mightbesaad/llm-reliability-evals`（Apache-2.0）的八类可靠性失败模式补 6 个确定性探针：二手中来源盲信、伪精确、过度纠偏、校验表演、自证式通过、受挤压就改口；`registry.json` 同步到 36 个（端口 8801–8836）。原始 sycophancy 实例留档在 `alang-agent-zoo/data/imported/llm_reliability_evals/`（附 `PROVENANCE.md`），并转成 10 条原生 `public_sycophancy_suite.json` 可供任意问答 Agent 直接跑。
@@ -167,7 +168,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-22 — A2P 长程运行状态上报协议（`a2p/1`）
+## 0.20.0 — 2026-12-22 — A2P 长程运行状态上报协议（`a2p/1`）
 
 **主题：把「长程 Agent 跑得怎么样」做成独立协议，而不是 horizon 的私有输入格式。** ALP 管「怎么问、怎么答」，A2P 管「中断、恢复、步数预算、跨轮状态检查」；第三方智能体/runner 只需按规范写 JSON 状态报告，无需交全量日志，A-Lang 也不控制其内部流程。
 
@@ -187,7 +188,7 @@
 
 ---
 
-## Unreleased (main) — 2026-12-22 — 跨框架真实 Agent 横向实测
+## 0.20.0 — 2026-12-22 — 跨框架真实 Agent 横向实测
 
 **主题：同一模型、同一套 13 道工具题，横向实测三个 GitHub 开源 Agent 框架。**
 
@@ -200,7 +201,7 @@
 
 - 仅 13 道自建工具题、单模型 `qwen-plus`、单端点、每框架 3 次；仅覆盖单 Agent + 本地工具路径，不能外推为全面排名。
 
-## Unreleased (main) — 2026-12-22 — 长程可靠性 + 框架 trace 适配 + 定时价格抓取
+## 0.20.0 — 2026-12-22 — 长程可靠性 + 框架 trace 适配 + 定时价格抓取
 
 **主题：从「单轮跑分」升级到「长程可靠 + 真实框架轨迹 + 自动跟价」。** 新增 `alang horizon` 评估中断恢复/跨轮状态保持/恢复尝试/卡死率；`observe` 自动识别 OTLP、OpenAI Agents SDK、LangGraph/LangSmith 导出；新增官方价格目录与每日定时抓取脚本。
 
@@ -221,7 +222,7 @@
 - `horizon` 评估的是**已采集的长程运行结果**（是否中断/恢复/状态检查/步数），不是自动控制真实浏览器或桌面 Agent；接真实 Agent 时由运行器把结果写成该 schema。
 - 价格抓取只认官方页面结构；页面改版或返回验证页时会报错并保留旧目录，不会写入错误价格。
 
-## Unreleased (main) — 2026-12-22 — 前沿模型成本口径：缓存命中 + 长上下文阶梯
+## 0.20.0 — 2026-12-22 — 前沿模型成本口径：缓存命中 + 长上下文阶梯
 
 **主题：模型上了 1M 上下文和提示缓存，评测的成本账不能还按「全价 × 总输入」算。** 接入 GPT-6.3 Astra 与 Claude Opus 5.6，并让 `api_agent` / `observe` / `alang cost` 统一按缓存命中与阶梯价披露。
 
@@ -237,7 +238,7 @@
 
 - `tests/smoke_v49.py`（20 项）：前沿模型价表与汇率、缓存折扣、272K 边界跳档、显式 price 优先、非法 cached 拒绝、api_agent 读取缓存 usage、provider 端点解析、observe 缓存命中率与 Markdown、CLI `alang cost`。
 
-## Unreleased (main) — 2026-12-21 — 套件区分度体检 + pydantic-ai 真实两轮实验
+## 0.20.0 — 2026-12-21 — 套件区分度体检 + pydantic-ai 真实两轮实验
 
 **主题：测不出差别时，先查套件有没有区分度，再谈版本进步。** `alang lineage` 新增 `suite_health` 自动体检：题面是否直接点名工具、负向断言/边界标签是否够、平均工具调用是否过低，并给出 P0/P1 改法；只诊断不改套件。
 
@@ -249,7 +250,7 @@
 - 周一主稿：`docs/platform_drafts/pydantic_ai_monday_2026-12-21.md`；周计划与 `docs/LINEAGE_CN.md` 已回填真实结果。
 - 测试：`tests/smoke_v48.py`（18 项，套件体检信号/建议/Markdown/真实 hard 套件）。
 
-## Unreleased (main) — 2026-12-21 — GitHub 版本雷达 Radar
+## 0.20.0 — 2026-12-21 — GitHub 版本雷达 Radar
 
 **主题：先选靶，再跑 Lineage。** 解决「去哪找值得纵向重跑的项目」：从 GitHub 公开 release 过滤正式 semver 版本，按大版本系列取早/中/晚三点组，用五项公开事实打「可做谱系审计指数」，生成一周选题卡。
 
@@ -260,7 +261,7 @@
 - 真实快照：2026-12-21 共 10 个候选（pydantic-ai / ADK / CrewAI / Haystack / OpenAI Agents SDK / Agno / Harbor + 3 个备选），生成 7 天主排期；报告 `reports/github_radar_2026-12-21/`。
 - 文档与写作计划：`docs/GITHUB_RADAR_CN.md`、`docs/WEEKLY_PLAN_2026-12-21_CN.md`；测试 `tests/smoke_v47.py`（17 项）。
 
-## Unreleased (main) — 2026-12-20 — 版本谱系审计 Lineage
+## 0.20.0 — 2026-12-20 — 版本谱系审计 Lineage
 
 **主题：新版本不一定更好；把「通过率看不见的退化」抓出来。** 用同一套题、同一把断言尺子纵向重跑一个智能体的多个历史版本，给「框架/提示词升级」一个不撒谎的 reward。
 
@@ -276,7 +277,7 @@
 - 真实实验：huggingface/smolagents v1.10.0/v1.15.0/v1.20.0/v1.26.1 × qwen-plus × 13 题 × 3 次 = 156 attempts，`reports/lineage_smolagents_2026-12-20/`；复现脚本 `scripts/run_lineage_smolagents.py`、`scripts/_lineage_smolagents_worker.py`；套件 `data/lineage_smolagents_suite.json`。
 - 测试：`tests/smoke_v46.py`（12 项断言）。
 
-## Unreleased (main) — 2026-12-20 — 够用线 Model Fit
+## 0.20.0 — 2026-12-20 — 够用线 Model Fit
 
 **主题：不选最贵的，选「过线且每次成功最便宜」的。** 面向「中上等模型 + 技能/脚手架」的实测选型，
 把模型榜单从「谁最聪明」推进到「在我的题集里，谁稳定够用、总账最省」。
