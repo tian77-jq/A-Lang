@@ -203,6 +203,7 @@ not by a feature list.
 | **JUnit for CI** | `alang eval --junit`, `leaderboard --junit`, `pipeline --junit` | one `testcase` per suite case / contestant / stage; `<error>` (crashed) stays apart from `<failure>` (asserted wrong) |
 | **HTML run report** | `report.eval_html()` | metric cards, pass-rate bar and a per-case table (including the input) in one self-contained file |
 | **Honest thresholds** | `meets_thresholds` | no thresholds + any failed case ⇒ exit 1 (it used to exit 0 and print "met"); `by_tag.<tag>.pass_rate` adds per-group floors so a critical group cannot hide behind the overall average |
+| **Offline probe backend** | `probe_agent`, `build_probe_env` | wraps a pinned-commit probe subprocess as an Agent: inherits only a minimal env whitelist (never API keys, `PYTHONPATH`, or framework switches like `*_DISABLE_TRACING`), passes the case input through `input_env`, parses `ALANG_RESULT=<json>`, and fails closed (`decision=ERROR`) on non-zero exit, timeout, missing result line or invalid JSON |
 | **Crash-safe checkpoint** | `Checkpoint.update()`, `_FileLock` | cross-process concurrent updates: 90/90, no lost writes, no `PermissionError` |
 | **ALP status codes** | `_STATUS_BY_KIND`, `max_body_bytes` | 400 / 413 / 502 finally match the semantics, and clients read back the structured error body |
 | **CLI error discipline** | — | a wrong `--questions` path prints one line and exits 2 — no traceback, and it can no longer masquerade as "the agent failed" |

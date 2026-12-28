@@ -62,6 +62,7 @@ from .pipeline import (INTENT_GOLD, KB_DOCS, KB_QUERIES, PipelineReport, StageRe
                        stage_brain, stage_hands, stage_harness, stage_healing,
                        stage_knowledge)
 from .diff import DiffReport, diff_runs, load_result
+from .probe import DEFAULT_INHERIT_ENV, DEFAULT_RESULT_PREFIX, build_probe_env, probe_agent
 from .protocol import (ALP_VERSION, AlpServer, alp_serve, answer_to_dict,
                        build_manifest, conformance, conformance_markdown,
                        load_agent)
