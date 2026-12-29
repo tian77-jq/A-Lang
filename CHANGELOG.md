@@ -22,6 +22,23 @@
 
 ---
 
+## 0.20.0 — 2026-12-29 — suite 新增 `numeric_answer` 数值/金额答案判分（符号不丢）
+
+- **`CheckSpec(type="numeric_answer")`**：数值/金额答案按数值相等判定，支持货币符号（`$ £ € ¥`）、千分位逗号、负号在货币符号前后（`-$35` / `$-35` / `-£100` / `£-100` / `-$1,000`）、会计括号 `($35)`、Unicode 负号 `−`（U+2212）以及 `\boxed{}` / `$...$` 包裹；负金额绝不与正金额判等（`-$35` ≠ `$35` / `35`，`-$35` = `-35`）。
+- **fail-closed**：空串、纯空白、`None`、布尔、单位/百分号/多段文本、畸形括号（`(35`、`35)`、`((35))`）以及非法期望值一律判失败；会计括号只在没有显式负号时取负，`(-$35)` 不累乘两次负号。
+- **上游复盘**：`UKGovernmentBEIS/inspect_ai #7680`（`exact()`/`f1()` 丢掉 `-$35`、`$-35`、`-£100`、`-€20` 的负号，把负金额判成正金额、又把 `-$35` 与 `-35` 判成不等）——标点清理/归一化不能吞掉数值符号；A-Lang 把它沉淀为通用、纯标准库的 `numeric_answer` 判分类型（离线复现 22/40 → 40/40，上游评论见 `https://github.com/UKGovernmentBEIS/inspect_ai/issues/7680#issuecomment-8180278132`）。
+- **测试与回归**：新增 `tests/smoke_v75.py`（100 项，覆盖负金额符号保留、其他货币/会计括号/Unicode 负号/包裹、正负对照、正金额控制组、非法输入 fail-closed 与 `run_suite` 集成）；全量 smoke 75/75 通过。
+
+---
+
+## 0.20.0 — 2026-12-28 — runtime 自评卡审计 + observe 流式 JSONL 解析
+
+- **运行时自评卡进入 A-Lang 一等能力**：新增 `alang/runtime.py` 与 `alang runtime` 子命令，审计 `alang_runtime_v1`（schema、task_id、completed、scores.health 校验；坏行/缺字段/重复 task_id/缺卡/孤儿卡显式报出；聚合完成度、tokens、调用/步数、耗时、findings、next_hints、按题型健康分；支持 `--trace-dir` 一一对应与 `--strict` CI 退出码）。新增顶层导出 `runtime_audit`、`runtime_markdown`、`RuntimeAuditReport`。边界明确：内部自诊断，不是官方评分公式。
+- **observe 大 trace 性能优化**：`.jsonl/.ndjson` 文件改为逐行流式解析（pretty JSON 假 `.jsonl` 自动回退全文解析，保持兼容）；tree/failure/loops 三个 block 复用同一份父子索引（每组 trace 只建一次 `_index_tree`）。30,000 span 合成基准从 2.755s 降到 2.039s（约 -26%），行为与告警保持兼容。
+- **测试与回归**：新增 `tests/smoke_v74.py`（17 项，覆盖坏记录/重复/缺卡/孤儿卡/inline/pretty JSON/CLI 退出码 0·1·2/流式坏行/pretty 回退/顶层导出）；`smoke_v74` 17/17、`smoke_v32` 接口冻结通过、既有 `smoke_v*` 72/72 通过。真实样本：`alang runtime --input D:\Agent攻防挑战赛\eval\traces\round16_final_real --trace-dir ... --strict` 通过（13/13、400,134 tokens、缺卡 0、孤儿卡 0）。
+
+---
+
 ## 0.20.0 — 2026-12-27 — json_field 支持结构化 contains 断言
 
 - **结构化成员断言（纯标准库、向后兼容）**：`json_field` 在原有 `{path, equals}` 之外新增 `{path, contains}`：list/tuple 按值成员匹配（不做 str 化子串匹配），str 做子串匹配，dict 按 key 匹配；缺失路径、None、标量 fail-closed；`equals` 与嵌套 `path` 行为保持不变，二者同时提供或都不提供明确判失败。

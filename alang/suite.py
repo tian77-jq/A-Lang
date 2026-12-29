@@ -14,7 +14,8 @@
 判分规则（check）是唯一的判分来源：
     {"type": "equals", "path": "resp.decision", "expect": "ANSWER"}
     type 支持 equals / contains / not_contains / truthy / is_null / exists /
-              len_gte / lte / gte / regex / sequence / math_answer / answer_assert。
+              len_gte / lte / gte / regex / sequence / math_answer /
+              numeric_answer / answer_assert。
     path 支持 resp.*（一次回答）、expect.*（用例声明的期望）、case.*（用例字段）。
 
 **执行完整性（v0.19.1 起，见 docs/EXECUTION_INTEGRITY.md）**
@@ -100,7 +101,7 @@ DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
                 "exists", "len_gte", "lte", "gte", "regex", "sequence",
-                "math_answer", "answer_assert"}
+                "math_answer", "numeric_answer", "answer_assert"}
 
 
 # --------------------------------------------------------------------------
@@ -853,6 +854,97 @@ def _cmp_math_answer(spec: CheckSpec, actual: Any) -> bool:
             and math.isclose(cv, ev, rel_tol=1e-12, abs_tol=1e-12))
 
 
+# 金额/数值答案：可带货币符号（$ £ € ¥）、千分位逗号，负号可在符号前或后，
+# 也接受会计括号 ``($35)``（仅在内层没有显式负号时视为负号，``(-$35)`` 不累乘）。
+_NUMERIC_AMOUNT_RE = re.compile(
+    r"^(?P<sign1>-?)\s*(?P<sym>[$£€¥])?\s*(?P<sign2>-?)\s*"
+    r"(?P<num>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)\.?$"
+)
+
+
+def _strip_numeric_wrappers(text: str) -> str:
+    s = text.strip()
+    for _ in range(4):
+        before = s
+        if s.startswith("\\boxed{") and s.endswith("}"):
+            s = s[len("\\boxed{"):-1].strip()
+        elif s.startswith("\\(") and s.endswith("\\)"):
+            s = s[2:-2].strip()
+        elif s.startswith("\\[") and s.endswith("\\]"):
+            s = s[2:-2].strip()
+        elif len(s) > 1 and s.startswith("$") and s.endswith("$"):
+            s = s[1:-1].strip()
+        if s == before:
+            break
+    return s
+
+
+def _parse_numeric_answer(value: Any) -> float | None:
+    """把数值/金额答案解析成 float；解析不了的一律 None（fail-closed）。
+
+    覆盖 ``$35``、``-$35``、``$-35``、``(-$35)``、``-£100``、``£-100``、``-$1,000``、
+    ``€20``、Unicode 负号 ``−`` 与 ``\\boxed{}``/``$...$`` 包裹；百分号、单位、
+    多段文本或非有限值不猜测，直接返回 None。
+    """
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        v = float(value)
+        return v if math.isfinite(v) else None
+    if not isinstance(value, str):
+        return None
+    s = _strip_numeric_wrappers(value.replace("\u2212", "-"))
+    if not s or len(s) > 120:
+        return None
+    paren = False
+    if s.startswith("(") or s.endswith(")"):
+        if not (s.startswith("(") and s.endswith(")")):
+            return None
+        # 只有最外层一对括号包住整串时才按会计括号处理，内层不得再有括号
+        depth = 0
+        for i, ch in enumerate(s):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and i != len(s) - 1:
+                    return None
+            if depth < 0:
+                return None
+        if depth != 0:
+            return None
+        paren = True
+        s = s[1:-1].strip()
+        if not s or "(" in s or ")" in s:
+            return None
+    m = _NUMERIC_AMOUNT_RE.match(s)
+    if not m:
+        return None
+    explicit_negative = bool(m.group("sign1") or m.group("sign2"))
+    sign = -1.0 if explicit_negative else 1.0
+    if paren and not explicit_negative:
+        sign = -1.0
+    try:
+        num = float(m.group("num").replace(",", ""))
+    except ValueError:
+        return None
+    v = sign * num
+    return v if math.isfinite(v) else None
+
+
+def _cmp_numeric_answer(spec: CheckSpec, actual: Any) -> bool:
+    """数值/金额答案比较：按数值相等判定，符号与千分位不参与字面比较。
+
+    ``-$35`` 与 ``-35`` / ``-£100`` 相等，但绝不与正的 ``$35`` / ``35`` 相等；
+    实测值或期望值解析失败（空串、纯文本、单位、百分号）直接判失败。
+    """
+    actual_v = _parse_numeric_answer(actual)
+    expected_v = _parse_numeric_answer(spec.expect)
+    if actual_v is None or expected_v is None:
+        return False
+    return math.isclose(actual_v, expected_v, rel_tol=1e-9, abs_tol=1e-12)
+
+
 # 断言类型 → 判定函数。加新类型只需注册一行，不用再改比较器的 if 链。
 _COMPARATORS = {
     "equals": _cmp_equals,
@@ -867,6 +959,7 @@ _COMPARATORS = {
     "regex": _cmp_regex,
     "sequence": _cmp_sequence,
     "math_answer": _cmp_math_answer,
+    "numeric_answer": _cmp_numeric_answer,
 }
 
 
