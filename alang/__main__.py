@@ -1530,6 +1530,8 @@ def _add_eval_cmds(sub: Any) -> None:
     _add_tune_cmd(sub)
     _add_review_cmd(sub)
     _add_observe_cmd(sub)
+    _add_runtime_cmd(sub)
+    _add_gamedev_cmd(sub)
     _add_horizon_cmd(sub)
     _add_judge_audit_cmd(sub)
 
@@ -1798,6 +1800,98 @@ def _add_observe_cmd(sub: Any) -> None:
     ob.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
     ob.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
     ob.set_defaults(func=_cmd_observe)
+
+
+def _cmd_runtime(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+    from .runtime import runtime_audit
+
+    if not args.input:
+        print("请给出运行时自评卡：--input <scorecard.jsonl 或目录>（支持 alang_runtime_v1）。")
+        return 2
+    try:
+        rep = runtime_audit(args.input, trace_dir=args.trace_dir, pattern=args.pattern,
+                            name=args.name or Path(args.input).name)
+    except (OSError, ValueError, TypeError) as exc:
+        print("读取自评卡失败：%s" % exc)
+        return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md + "\n", encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    return 1 if args.strict and not rep.strict_ok else 0
+
+
+def _add_runtime_cmd(sub: Any) -> None:
+    """运行时自评卡审计子命令：把赛内零模型 scorecard 接回 A-Lang 场外证据链。"""
+    rt = sub.add_parser("runtime",
+                        help="运行时自评卡审计：alang_runtime_v1 完成度/成本/findings 与 trace 一一对应")
+    rt.add_argument("--input", default=None,
+                    help="scorecard JSONL 文件或目录（目录默认读 *.alang_runtime.jsonl / alang_runtime.jsonl）")
+    rt.add_argument("--trace-dir", default=None,
+                    help="可选：trace 目录，检查每条 trace 是否有对应 scorecard（缺卡/孤儿卡）")
+    rt.add_argument("--pattern", default="*.alang_runtime.jsonl",
+                    help="目录扫描模式（默认 *.alang_runtime.jsonl）")
+    rt.add_argument("--name", default=None, help="报告标题 / 批次名")
+    rt.add_argument("--strict", action="store_true",
+                    help="坏记录/重复 task_id/缺卡/孤儿卡时退出码 1（CI 门禁）")
+    rt.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    rt.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    rt.set_defaults(func=_cmd_runtime)
+
+
+def _cmd_gamedev(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+    from .gamedev import gamedev_audit
+
+    if not args.input:
+        print("请给出游戏开发迭代记录：--input <gamedev.jsonl 或目录>（支持 alang_gamedev_v1）。")
+        return 2
+    try:
+        rep = gamedev_audit(args.input, pattern=args.pattern,
+                            name=args.name or Path(args.input).name)
+    except (OSError, ValueError, TypeError) as exc:
+        print("读取游戏迭代记录失败：%s" % exc)
+        return 2
+    md = rep.to_markdown()
+    print(md)
+    try:
+        if args.md:
+            Path(args.md).write_text(md, encoding="utf-8", newline="\n")
+        if args.json:
+            Path(args.json).write_text(
+                json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("写入报告失败：%s" % exc)
+        return 2
+    return 1 if args.strict and not rep.strict_ok else 0
+
+
+def _add_gamedev_cmd(sub: Any) -> None:
+    """游戏开发循环体检子命令：门禁完成度、flaky/回归、成本与下一轮 hint。"""
+    gd = sub.add_parser("gamedev",
+                        help="游戏开发循环体检：alang_gamedev_v1 门禁完成度/flaky/回归/成本")
+    gd.add_argument("--input", default=None,
+                    help="记录文件或目录（目录默认读 *.alang_gamedev.jsonl / alang_gamedev.jsonl）")
+    gd.add_argument("--pattern", default="*.alang_gamedev.jsonl",
+                    help="目录扫描模式（默认 *.alang_gamedev.jsonl）")
+    gd.add_argument("--name", default=None, help="报告标题 / 批次名")
+    gd.add_argument("--strict", action="store_true",
+                    help="坏记录/重复轮次/任一 fail 或 pass_with_caveat 时退出码 1（CI 门禁）")
+    gd.add_argument("--md", default=None, help="把 Markdown 报告写入该文件")
+    gd.add_argument("--json", default=None, help="把结构化结果写入该 JSON 文件")
+    gd.set_defaults(func=_cmd_gamedev)
 
 
 def _add_horizon_cmd(sub: Any) -> None:

@@ -31,6 +31,15 @@
 
 ---
 
+## 0.20.0 — 2026-12-29 — gamedev 游戏开发循环体检（门禁 / flaky / 成本）
+
+- **游戏开发智能体内嵌自检模块**：新增 `alang/gamedev.py` 与 `alang gamedev` 子命令，审计 `alang_gamedev_v1` 迭代记录：每轮声明构建、端到端通关、规则/策略校验、视觉评审等门禁（含权重、`passed`、`flaky`、`detail`），输出加权完成度、逐项失败门禁、回归项、冻结产物 `sha256` 校验（`freeze` 轮缺少合法 sha256 判 `fail`）、tokens/耗时/调用成本与「每通过 1 权重门禁的 tokens」；未记录的成本保持 `None`，不编造。
+- **确定性判定与下一轮提示**：全过且无 flaky 为 `pass`；门禁全过但存在标记 `flaky` 的通过门禁为 `pass_with_caveat`；任一硬门禁失败、存在回归或冻结缺产物为 `fail`。每条非全绿记录生成零模型下一轮提示（先修哪个失败门禁、flaky 必须重跑、回归对照、预算超支、补齐 `cost.tokens`）。`--strict` 在坏记录、重复轮次、任一 `fail` 或 `pass_with_caveat` 时退出码 1，可直接当 CI 门禁。
+- **真实证据回放**：内置 `tests/fixtures/gamedev/wallwright_v63_v64.alang_gamedev.jsonl`，来自 Wallwright 第零章 v6.3/v6.4 本地冻结 Devlog（四套验收 PASS；v6.4 `verify-codex` 首跑无头时序 flaky、复跑 PASS，已登记 P2；v6.4 ZIP 2,153,434 B / SHA256 `07723B…1B868`），体检结果为 1 pass + 1 pass_with_caveat，严格门禁准确拦下 flaky 冻结。
+- **测试与回归**：新增 `tests/smoke_v76.py`（77 项，覆盖真实记录、失败门禁/回归/缺产物/预算/每权重成本、15 类坏记录、BOM/pretty/数组/坏行混合/目录与重复轮次、CLI 0/1/2 与 `--md`/`--json`、顶层导出）；`smoke_v76` 77/77、`smoke_v32` 接口冻结通过（允许新增导出 `GAMEDEV_SCHEMA`、`gamedev_audit`、`gamedev_markdown`、`evaluate_game_iteration`、`game_iteration_hints`、`GameDevAuditReport`、`GameIterationReport` 与子命令 `gamedev`）。
+
+---
+
 ## 0.20.0 — 2026-12-28 — runtime 自评卡审计 + observe 流式 JSONL 解析
 
 - **运行时自评卡进入 A-Lang 一等能力**：新增 `alang/runtime.py` 与 `alang runtime` 子命令，审计 `alang_runtime_v1`（schema、task_id、completed、scores.health 校验；坏行/缺字段/重复 task_id/缺卡/孤儿卡显式报出；聚合完成度、tokens、调用/步数、耗时、findings、next_hints、按题型健康分；支持 `--trace-dir` 一一对应与 `--strict` CI 退出码）。新增顶层导出 `runtime_audit`、`runtime_markdown`、`RuntimeAuditReport`。边界明确：内部自诊断，不是官方评分公式。

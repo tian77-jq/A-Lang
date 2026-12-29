@@ -20,6 +20,10 @@ from .architect import (AgentReview, DOMAINS, EVAL_AXES, PATTERNS, PRESETS,
                         list_domains, list_eval_axes, list_patterns,
                         migration_steps, rank_patterns, review_agent, task_traits)
 from .observe import ObserveReport, demo_trace, observe
+from .runtime import RuntimeAuditReport, runtime_audit, runtime_markdown
+from .gamedev import (GAMEDEV_SCHEMA, GameDevAuditReport, GameIterationReport,
+                      evaluate_game_iteration, game_iteration_hints,
+                      gamedev_audit, gamedev_markdown)
 from .lessons import (LESSONS, RULE_MODEL_LAYERS, Lesson, RuleLayer, get_lesson,
                       list_lessons, list_rule_layers, match_lessons)
 from .bench import (Dataset, ExecReport, IntentEvalReport, evaluate_intent,
@@ -107,6 +111,11 @@ __all__ = [
     "compare", "CompareReport",
     # 够用线（Model Fit）：中上等模型的过线、成功成本与 pass^k
     "fit_models", "fit_demo", "FitRequirement", "FitRow", "FitReport",
+    # 运行时自评卡审计（alang_runtime_v1）：赛内 scorecard → 场外证据链
+    "runtime_audit", "runtime_markdown", "RuntimeAuditReport",
+    # 游戏开发/迭代智能体门禁体检（alang_gamedev_v1）：完成度/flaky/回归/成本
+    "GAMEDEV_SCHEMA", "gamedev_audit", "gamedev_markdown", "evaluate_game_iteration",
+    "game_iteration_hints", "GameDevAuditReport", "GameIterationReport",
     # 长程可靠性：中断恢复、跨轮状态保持、恢复尝试次数、卡死率
     "evaluate_horizon", "horizon_demo", "HorizonRequirement", "HorizonReport",
     # trace 适配：OTLP / OpenAI Agents SDK / LangGraph → observe

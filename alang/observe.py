@@ -185,6 +185,69 @@ def _foreign_adapt(data: Any, trace_format: str = "auto") -> tuple[Any, str]:
     return adapt_trace(data, fmt), fmt
 
 
+def _parse_jsonl_file_meta(path: Path, trace_format: str = "auto"
+                           ) -> tuple[list[dict[str, Any]], int, list[str], dict[str, Any]]:
+    """流式读取 JSONL 文件，避免把整份大 trace 先读成字符串再试探 json.loads。
+
+    对 .jsonl/.ndjson 文件逐行解析；若整份文件其实是 pretty-printed JSON
+    （没有任何一行能独立解析成对象/数组），回退到全文解析保持兼容。
+    """
+    warnings: list[str] = []
+    parsed: list[Any] = []
+    bad = 0
+    skipped_lists = 0
+    any_nonempty = False
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            for lineno, raw_line in enumerate(fh, 1):
+                line = raw_line.strip()
+                if not line:
+                    continue
+                any_nonempty = True
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    bad += 1
+                    if len(warnings) < 3:
+                        warnings.append("第 %d 行不是合法 JSON，已跳过" % lineno)
+                    continue
+                if isinstance(obj, dict):
+                    parsed.append(obj)
+                elif isinstance(obj, list):
+                    parsed.append(obj)
+                    skipped_lists += 1
+                else:
+                    bad += 1
+                    if len(warnings) < 3:
+                        warnings.append("第 %d 行不是 JSON 对象，已跳过" % lineno)
+    except OSError:
+        raise
+    if not any_nonempty:
+        return [], 0, ["trace 文件为空"], {
+            "trace_format": "none", "source_kind": "file",
+            "layout": "empty", "adapted": False}
+    if not parsed:
+        # 可能不是 JSONL，而是缩进/多行的单个 JSON 文件：回退全文解析。
+        return _parse_text_meta(path.read_text(encoding="utf-8", errors="replace"), trace_format)
+    fmt = "alang"
+    adapted, fmt = _foreign_adapt(parsed, trace_format)
+    if adapted is not parsed:
+        items = [x for x in adapted if isinstance(x, dict)]
+        return items, bad + len(adapted) - len(items), warnings, {
+            "trace_format": fmt, "source_kind": "file",
+            "layout": "jsonl", "adapted": True}
+    if skipped_lists:
+        parsed = [x for x in parsed if isinstance(x, dict)]
+        bad += skipped_lists
+        if len(warnings) < 3:
+            warnings.append("有 %d 行不是 JSON 对象，已跳过" % skipped_lists)
+    if bad > 3:
+        warnings.append("共跳过 %d 行无效数据" % bad)
+    return parsed, bad, warnings, {
+        "trace_format": fmt, "source_kind": "file",
+        "layout": "jsonl", "adapted": False}
+
+
 def _parse_text_meta(text: str, trace_format: str = "auto"
                      ) -> tuple[list[dict[str, Any]], int, list[str], dict[str, Any]]:
     """解析文本 trace，并返回来源元数据（实际格式 / 布局 / 是否适配）。"""
@@ -278,7 +341,10 @@ def _load_source_meta(source: Any, trace_format: str = "auto"
             "trace_format": "none", "source_kind": "none",
             "layout": "empty", "adapted": False}
     if isinstance(source, (str, Path)):
-        text = Path(source).read_text(encoding="utf-8", errors="replace")
+        p = Path(source)
+        if p.suffix.lower() in (".jsonl", ".ndjson"):
+            return _parse_jsonl_file_meta(p, trace_format)
+        text = p.read_text(encoding="utf-8", errors="replace")
         return _parse_text_meta(text, trace_format)
     if isinstance(source, (list, tuple)):
         items = list(source)
@@ -407,12 +473,19 @@ def _critical_path(root: dict[str, Any], children: dict[str, list]) -> list[dict
     return path
 
 
-def _tree_block(groups: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+def _index_groups(groups: dict[str, list[dict[str, Any]]]) -> dict[str, tuple]:
+    """每组 trace 只建一次父子索引，供 tree/failure/loops 三个 block 复用。"""
+    return {tid: _index_tree(trace_spans) for tid, trace_spans in groups.items()}
+
+
+def _tree_block(groups: dict[str, list[dict[str, Any]]],
+                indexes: dict[str, tuple] | None = None) -> dict[str, Any]:
     self_ms: dict[str, float] = defaultdict(float)
     critical: list[dict[str, Any]] = []
     dup = orphans = 0
     for tid, trace_spans in groups.items():
-        _by_id, children, roots, d, o = _index_tree(trace_spans)
+        _by_id, children, roots, d, o = (indexes[tid] if indexes is not None
+                                         else _index_tree(trace_spans))
         dup += d
         orphans += o
         for s in trace_spans:
@@ -433,12 +506,14 @@ def _tree_block(groups: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     return {"self_time": self_rows, "critical_paths": critical, "dup": dup, "orphans": orphans}
 
 
-def _failure_block(groups: dict[str, list[dict[str, Any]]], top: int) -> dict[str, list]:
+def _failure_block(groups: dict[str, list[dict[str, Any]]], top: int,
+                   indexes: dict[str, tuple] | None = None) -> dict[str, list]:
     clusters: dict[tuple[str, str], dict[str, Any]] = {}
     root_causes: Counter = Counter()
     traces_by_cluster: dict[tuple[str, str], set] = defaultdict(set)
     for tid, trace_spans in groups.items():
-        _by_id, children, _roots, _d, _o = _index_tree(trace_spans)
+        _by_id, children, _roots, _d, _o = (indexes[tid] if indexes is not None
+                                             else _index_tree(trace_spans))
         errs = [s for s in trace_spans if s["error"]]
         if not errs:
             continue
@@ -467,7 +542,8 @@ def _failure_block(groups: dict[str, list[dict[str, Any]]], top: int) -> dict[st
             "root_causes": causes[:max(0, top)]}
 
 
-def _loops_block(groups: dict[str, list[dict[str, Any]]], threshold: int) -> list[dict[str, Any]]:
+def _loops_block(groups: dict[str, list[dict[str, Any]]], threshold: int,
+                 indexes: dict[str, tuple] | None = None) -> list[dict[str, Any]]:
     """同一父节点下同名子 span 重复 ≥ 阈值，或一条父子链上同名重复 ≥ 阈值。
 
     只看父子关系，不把同一 trace 里并列的多个根 span 当循环——压测批次
@@ -478,7 +554,8 @@ def _loops_block(groups: dict[str, list[dict[str, Any]]], threshold: int) -> lis
         return []
     rows: list[dict[str, Any]] = []
     for tid, trace_spans in groups.items():
-        by_id, children, _roots, _dup, _orphans = _index_tree(trace_spans)
+        by_id, children, _roots, _dup, _orphans = (indexes[tid] if indexes is not None
+                                                   else _index_tree(trace_spans))
         seen: set[tuple[str, str]] = set()
         for pid, kids in children.items():
             parent = by_id.get(pid)
@@ -1004,6 +1081,173 @@ class ObserveReport:
                 "- 架构与规则体检：`alang review --symptoms ...` 可对照真实项目踩坑案例", ""]
 
 
+# ── 新增：15 槽位压缩视图 + 单遍流式聚合（插在 _normalize_span 之后、observe() 之前）──
+_SPAN_SLOTS = ("trace_id", "span_id", "parent_id", "name", "kind", "start", "end",
+               "duration_ms", "timed", "negative", "error", "error_msg",
+               "has_status", "index", "attributes")
+
+_SLOT_POS = {k: i for i, k in enumerate(_SPAN_SLOTS)}
+
+
+class _SpanView(dict):
+    """仍是 dict 子类（isinstance(s, dict) 为真、s["attributes"]/s.get 照旧可用），
+    但值存在一个定长 tuple 里，attributes 原位保留（不再弹出），供原 _usage_block 使用。"""
+    __slots__ = ("_v",)
+
+    def __new__(cls, values):
+        self = dict.__new__(cls)
+        self._v = tuple(values)
+        return self
+
+    def __init__(self, values):          # 不写 dict，避免 dict 膨胀
+        pass
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            pos = _SLOT_POS.get(key)
+            if pos is None:
+                raise KeyError(key)
+            return self._v[pos]
+        return tuple.__getitem__(self._v, key)
+
+    def get(self, key, default=None):
+        pos = _SLOT_POS.get(key) if isinstance(key, str) else None
+        return self._v[pos] if pos is not None else default
+
+    def __contains__(self, key):
+        return key in _SLOT_POS
+
+    def __iter__(self):
+        return iter(_SPAN_SLOTS)
+
+    def __len__(self):
+        return len(_SPAN_SLOTS)
+
+    def keys(self):
+        return _SPAN_SLOTS
+
+    def items(self):
+        return zip(_SPAN_SLOTS, self._v)
+
+    def values(self):
+        return iter(self._v)
+
+    def __setitem__(self, key, val):     # 原 block 可能往 span 上挂临时键（如 _kids）
+        raise TypeError("_SpanView is immutable; use a local dict instead")
+
+    def __repr__(self):
+        return "_SpanView(%r)" % (dict(self.items()),)
+
+
+def _compact_span(span: dict) -> _SpanView:
+    """把 _normalize_span 的 dict 压成 15 槽位；attributes 保留在第 15 槽不从内存丢。"""
+    return _SpanView(tuple(span.get(k) for k in _SPAN_SLOTS))
+
+
+def _observe_streaming(path: Path, trace_format: str, *, name: str,
+                       slo_p95_ms: float, slo_error_rate: float, top: int,
+                       loop_threshold: int):
+    """单遍逐行解析整份 .jsonl/.ndjson：json.loads → _normalize_span → 压 15 槽（attrs 留存）
+    → 用原 _usage_block / _groups_of / _tree_block / ... 组装 ObserveReport。
+    非 JSONL 形态（空文件 / 无 span / pretty / 单行数组 / foreign / BOM 异常）一律返回
+    None，由旧 `_load_source_meta` 路径处理，保证 warnings/bad_lines/provenance 逐字节一致。"""
+    if trace_format not in ("auto", "alang"):                # 非 ALang 格式 → 旧路径
+        return None
+    warnings: list[str] = []
+    spans: list[_SpanView] = []
+    bad = skipped = 0
+    parsed_any = False
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            for lineno, raw_line in enumerate(fh, 1):
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    bad += 1
+                    if len(warnings) < 3:
+                        warnings.append("第 %d 行不是合法 JSON，已跳过" % lineno)
+                    continue
+                if isinstance(obj, list):                   # 单行数组 → 旧路径
+                    return None
+                if not isinstance(obj, dict):
+                    bad += 1
+                    if len(warnings) < 3:
+                        warnings.append("第 %d 行不是 JSON 对象，已跳过" % lineno)
+                    continue
+                if trace_format == "auto":
+                    from .trace_adapters import detect_format
+                    if detect_format(obj) != "alang":       # OTLP/LangGraph/smolagents → 旧路径
+                        return None
+                parsed_any = True
+                raw = obj.to_dict() if hasattr(obj, "to_dict") else obj
+                norm = _normalize_span(raw, len(spans) + skipped)
+                if norm is None:                            # 记录层跳过（如 isinstance 校验）
+                    skipped += 1
+                    continue
+                spans.append(_compact_span(norm))
+    except OSError:
+        raise
+    if not parsed_any or not spans:                          # 空文件 / 无有效 span → 旧路径
+        return None
+    if skipped:                                              # 与旧路径一致：记录层跳过计入 bad
+        bad += skipped
+    if bad > 3:
+        warnings.append("共跳过 %d 行无效数据" % bad)
+    groups, missing_trace, missing_span = _groups_of(spans)
+    indexes = _index_groups(groups)
+    tree = _tree_block(groups, indexes)
+    fail = _failure_block(groups, top, indexes)
+    loops = _loops_block(groups, loop_threshold, indexes)
+    usage, _covered = _usage_block(spans)                    # attrs 仍在 → 原函数可直接用
+    usage["coverage"] = round(_ratio(_covered, len(spans)), 3)
+    base = _basic_stats(spans)
+    lat = _latency_block(spans, groups)
+    error_traces = sum(1 for s in groups.values() if any(x["error"] for x in s))
+    stats = dict(base)
+    stats.update({"orphans": tree["orphans"], "dup": tree["dup"],
+                  "usage_cov": usage["coverage"], "bad_lines": bad,
+                  "warn_kinds": len(warnings),
+                  "root_cause_kinds": len(fail["root_causes"]),
+                  "latency_ms": lat["latency_ms"],
+                  "trace_error_rate": _ratio(error_traces, len(groups))})
+    scorecard, overall, grade = _scorecard(stats)
+    slo: dict = {}
+    if slo_p95_ms and slo_p95_ms > 0:
+        slo["p95_ms"] = float(slo_p95_ms)
+        slo["p95_ok"] = lat["latency_ms"]["p95"] <= slo_p95_ms
+    if slo_error_rate and slo_error_rate > 0:
+        slo["error_rate"] = float(slo_error_rate)
+        slo["error_rate_ok"] = stats["trace_error_rate"] <= slo_error_rate
+    status, status_text = _verdict(stats, slo)
+    rep = ObserveReport(
+        name=name, span_count=len(spans), trace_count=len(groups),
+        error_spans=base["error_spans"], error_traces=error_traces,
+        span_error_rate=round(_ratio(base["error_spans"], len(spans)), 4),
+        trace_error_rate=round(stats["trace_error_rate"], 4),
+        latency_ms=lat["latency_ms"], trace_latency_ms=lat["trace_latency_ms"],
+        window_seconds=lat["window_seconds"],
+        throughput_traces_per_sec=lat["throughput_traces_per_sec"],
+        slowest_spans=lat["slowest_spans"], self_time=tree["self_time"],
+        critical_paths=tree["critical_paths"],
+        failure_clusters=fail["failure_clusters"], root_causes=fail["root_causes"],
+        loops=loops,
+        anomalies={"missing_trace_id": missing_trace, "missing_span_id": missing_span,
+                   "unfinished": base["unfinished"], "negative_duration": base["neg"],
+                   "orphans": tree["orphans"], "duplicates": tree["dup"],
+                   "no_error_message": base["error_spans"] - base["err_msg_cov"],
+                   "bad_lines": bad},
+        warnings=warnings, tokens=usage, scorecard=scorecard,
+        observability_score=overall, grade=grade, grade_label=_GRADE_LABEL[grade],
+        status=status, status_text=status_text, slo=slo,
+        provenance={"trace_format": "alang", "source_kind": "file",
+                    "layout": "jsonl", "adapted": False})     # 仅 ALang 原生 JSONL 会到这里
+    rep.advice = _advice(rep)
+    return rep
+
+
 def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
             slo_error_rate: float = 0.0, top: int = 5,
             loop_threshold: int = 4,
@@ -1017,6 +1261,12 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
     otlp/openai-agents/langgraph/smolagents/google-adk）。
     slo_p95_ms / slo_error_rate 传 0 表示不设该项 SLO。
     """
+    if isinstance(source, (str, Path)) and Path(source).suffix.lower() in (".jsonl", ".ndjson"):
+        _r = _observe_streaming(Path(source), trace_format, name=name, slo_p95_ms=slo_p95_ms,
+                                slo_error_rate=slo_error_rate, top=top, loop_threshold=loop_threshold)
+        if _r is not None:
+            return _r
+
     raw_items, bad_lines, warnings, provenance = _load_source_meta(source, trace_format)
     spans: list[dict[str, Any]] = []
     skipped = 0
@@ -1032,9 +1282,10 @@ def observe(source: Any, *, name: str = "", slo_p95_ms: float = 0.0,
         warnings.append("共 %d 条记录但没有一条能解析成 span" % len(raw_items))
     bad_lines += skipped
     groups, missing_trace, missing_span = _groups_of(spans)
-    tree = _tree_block(groups)
-    fail = _failure_block(groups, top)
-    loops = _loops_block(groups, loop_threshold)
+    indexes = _index_groups(groups)
+    tree = _tree_block(groups, indexes)
+    fail = _failure_block(groups, top, indexes)
+    loops = _loops_block(groups, loop_threshold, indexes)
     usage, _covered = _usage_block(spans)
     usage["coverage"] = round(_ratio(_covered, len(spans)), 3)
     base = _basic_stats(spans)

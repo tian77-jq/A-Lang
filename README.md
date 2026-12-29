@@ -55,6 +55,8 @@ observability checkup, architecture review and retrieval tuning — scores plus 
 - **四把手术刀**：`observe` 看慢 / 错 / 钱，`tune` 扫切片与向量维度，`review` 评架构与产品就绪度，`verify` 守证据等级。
 - **够用线 Model Fit**：`alang fit` 把「模型 + 提示词 + 工具 + 技能包」当完整配置实测；先过质量/全次通过率/延迟/错误率门槛，再选**单次成功成本**最低的——不选最贵的，选稳定够用且总账最省的。👉 [`docs/MODEL_FIT_CN.md`](docs/MODEL_FIT_CN.md)
 - **级联组合 Cascade**：`alang cascade` 把 fit 的逐题证据编译成「便宜模型先答 → 校验失败再升级」的多模型接力方案，在门禁下找更低成功成本组合，并把理想校验器/独立性假设摊开披露。👉 [`docs/CASCADE_CN.md`](docs/CASCADE_CN.md)
+- **运行时自评卡审计 Runtime**：`alang runtime --input <trace目录> --trace-dir <同目录> --strict` 审计任意 Agent 输出的 `alang_runtime_v1` scorecard（完成度、tokens/调用/步数、findings、next_hints、按题型健康分），并检查与 trace 一一对应（缺卡/孤儿卡/坏记录/重复 task_id）；纯标准库、只读、不进官方评分公式。
+- **游戏开发循环体检 GameDev**：`alang gamedev --input <gamedev.jsonl 或目录> --strict` 审计游戏开发智能体每轮的 `alang_gamedev_v1` 门禁记录（构建 / 端到端通关 / 规则与策略校验 / 视觉评审 / 冻结产物 `sha256`），输出加权完成度、失败门禁点名、flaky 与回归、tokens/耗时/每权重成本，并把「先修哪个门禁、flaky 必须重跑、预算超支」变成下一轮确定性 hint；缺成本不编造，`--strict` 下 flaky 冻结也会被拦下。附 Wallwright v6.3/v6.4 真实冻结记录回放。
 - **全链路体检 Pulse**：`alang pulse` 把 trace、fit/cascade、用户反馈、智能体清单与安全评测拼成六维放行单（可观测性 × 成本价格 × 质量 × 满意度 × 可复用 × 安全）；没测的维度不猜分，P0 硬伤一票否决，`--gate` 直接进 CI。👉 [`docs/PULSE_CN.md`](docs/PULSE_CN.md)
 - **版本谱系审计 Lineage**：`alang lineage` 用同一套题、同一把断言尺子纵向重跑智能体的多个历史版本，输出通过率曲线（Wilson 区间）、相邻版本配对 McNemar 检验、题级回退门禁，以及通过率看不见的「工具打转 / token / 单次成功成本」退化；天花板时直接说测不出差别，并自动做**套件区分度体检（suite_health）**——查题面是否点名工具、负向断言/边界题是否够，给出 P0/P1 改法。附 smolagents 四版本实测，以及 pydantic-ai 三版本 × 两套难度（先天花板、加难后出现失败与抖动）的真实实验。👉 [`docs/LINEAGE_CN.md`](docs/LINEAGE_CN.md)
 - **GitHub 版本雷达 Radar**：`alang radar` 先选靶再跑 Lineage——从 GitHub 公开 release 里找有多个可比版本的项目，自动挑早/中/晚三点版本，用五项公开事实打「可做谱系审计指数」并生成一周选题卡；只负责选靶，不冒充质量排名。附 2026-12-21 真实快照：10 个候选、7 天主排期、3 个备选。👉 [`docs/GITHUB_RADAR_CN.md`](docs/GITHUB_RADAR_CN.md)
