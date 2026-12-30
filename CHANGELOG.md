@@ -22,6 +22,15 @@
 
 ---
 
+## 0.20.0 — 2026-12-30 — suite 新增 `fail_closed_consistency` 判分类型：选择器与权威来源冲突必须 fail-closed
+
+- **`CheckSpec(type="fail_closed_consistency")`**：新增三个可选路径字段 `path`（权威来源，如由消息内容解析出的目标）、`other_path`（显式选择器，调用方传入的标识）、`error_path`（失败信号，如 error/status 字段）。两者冲突（或权威来源缺失）时，失败信号必须为 truthy 才通过；一致、无显式选择器（`other_path` 缺失）为通过；三路径缺一 / 配置不全 fail-closed 判失败；`skip_if_missing=True` 时权威来源缺失记 skipped。`CheckSpec.to_dict()` / `load_suite()`（`scoring.checks`）同步读写 `other_path`、`error_path`，既有类型的序列化不变。
+- **fail-closed 语义**：与「warning 后静默选一个」相反——冲突时被测对象只打日志、静默成功、悄悄恢复另一个目标，一律判 `passed=False`。
+- **上游复盘**：`google/adk-python #9067`（`Runner.run_async` 显式 `invocation_id` 与 `FunctionResponse.id` 解析出的 invocation 冲突时只 `logger.warning`，随后静默恢复了另一个 invocation；应抛 `ValueError`）。离线套件 `adk_runner_resume_selector_conflict` 8 例：google-adk 2.17.1 原版 6/8，补丁（两处 warning→raise ValueError，含 `run_async` 内联的 non-resumable 分支）后 8/8；评论见 https://github.com/google/adk-python/issues/9067#issuecomment-8221096410 。
+- **测试与回归**：新增 `tests/smoke_v77.py`（43 项，覆盖一致 / 冲突有·无错误信号 / 权威来源缺失有·无错误 / `skip_if_missing` / 配置缺路径 / `to_dict` 与 `load_suite` 读写 / `run_suite` 端到端 4 例 / 既有判分类型回归）；`smoke_v77` 43/43、`smoke_v32` 接口冻结通过；全量 smoke 76/77（唯一失败 `tests/smoke_v16.py` 是 torch/transformers 环境依赖的真实本地推理用例，本机 transformers 与 huggingface-hub 版本不匹配导致 ImportError，与本次改动无关）。
+
+---
+
 ## 0.20.0 — 2026-12-29 — suite 新增 `numeric_answer` 数值/金额答案判分（符号不丢）
 
 - **`CheckSpec(type="numeric_answer")`**：数值/金额答案按数值相等判定，支持货币符号（`$ £ € ¥`）、千分位逗号、负号在货币符号前后（`-$35` / `$-35` / `-£100` / `£-100` / `-$1,000`）、会计括号 `($35)`、Unicode 负号 `−`（U+2212）以及 `\boxed{}` / `$...$` 包裹；负金额绝不与正金额判等（`-$35` ≠ `$35` / `35`，`-$35` = `-35`）。

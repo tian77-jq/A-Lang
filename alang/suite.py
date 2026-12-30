@@ -15,7 +15,7 @@
     {"type": "equals", "path": "resp.decision", "expect": "ANSWER"}
     type 支持 equals / contains / not_contains / truthy / is_null / exists /
               len_gte / lte / gte / regex / sequence / math_answer /
-              numeric_answer / answer_assert。
+              numeric_answer / answer_assert / fail_closed_consistency。
     path 支持 resp.*（一次回答）、expect.*（用例声明的期望）、case.*（用例字段）。
 
 **执行完整性（v0.19.1 起，见 docs/EXECUTION_INTEGRITY.md）**
@@ -101,7 +101,8 @@ DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
                 "exists", "len_gte", "lte", "gte", "regex", "sequence",
-                "math_answer", "numeric_answer", "answer_assert"}
+                "math_answer", "numeric_answer", "answer_assert",
+                "fail_closed_consistency"}
 
 
 # --------------------------------------------------------------------------
@@ -140,7 +141,11 @@ class Case:
 
 @dataclass
 class CheckSpec:
-    """一条判分规则。required=False 时只统计不参与通过与失败判定。"""
+    """一条判分规则。required=False 时只统计不参与通过与失败判定。
+
+    fail_closed_consistency 用 ``path``（权威来源）、``other_path``（显式选择器）
+    与 ``error_path``（失败信号）三个路径声明「冲突必须 fail-closed」不变量。
+    """
     name: str
     type: str
     path: str | None = None
@@ -150,6 +155,8 @@ class CheckSpec:
     detail: str = ""
     required: bool = True
     skip_if_missing: bool = False
+    other_path: str | None = None
+    error_path: str | None = None
 
     def __post_init__(self) -> None:
         if self.type not in _CHECK_TYPES:
@@ -157,10 +164,15 @@ class CheckSpec:
                              % (self.type, "、".join(sorted(_CHECK_TYPES))))
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "type": self.type, "path": self.path,
-                "expect": self.expect, "value": self.value,
-                "pattern": self.pattern, "detail": self.detail,
-                "required": self.required, "skip_if_missing": self.skip_if_missing}
+        out = {"name": self.name, "type": self.type, "path": self.path,
+               "expect": self.expect, "value": self.value,
+               "pattern": self.pattern, "detail": self.detail,
+               "required": self.required, "skip_if_missing": self.skip_if_missing}
+        if self.other_path is not None:
+            out["other_path"] = self.other_path
+        if self.error_path is not None:
+            out["error_path"] = self.error_path
+        return out
 
 
 @dataclass
@@ -483,7 +495,8 @@ def _check_from_dict(c: dict[str, Any]) -> CheckSpec:
         path=c.get("path"), expect=c.get("expect"), value=c.get("value"),
         pattern=c.get("pattern"), detail=str(c.get("detail") or ""),
         required=bool(c.get("required", True)),
-        skip_if_missing=bool(c.get("skip_if_missing", False)))
+        skip_if_missing=bool(c.get("skip_if_missing", False)),
+        other_path=c.get("other_path"), error_path=c.get("error_path"))
 
 
 def _load_dataset(base: Path, spec: dict[str, Any] | str) -> list[dict[str, Any]]:
@@ -577,6 +590,8 @@ def judge(spec: CheckSpec, ctx: dict[str, Any]) -> dict[str, Any]:
     """执行一条判分规则，返回 {name, passed, expected, actual, skipped, detail}。"""
     if spec.type == "answer_assert":
         return _judge_answer_assert(spec, ctx)
+    if spec.type == "fail_closed_consistency":
+        return _judge_fail_closed_consistency(spec, ctx)
     actual = resolve_path(spec.path, ctx) if spec.path else _MISSING
     if actual is _MISSING:
         if spec.skip_if_missing:
@@ -609,6 +624,72 @@ def _judge_answer_assert(spec: CheckSpec, ctx: dict[str, Any]) -> dict[str, Any]
     c = res["checks"][0]
     return {"name": spec.name, "passed": bool(c["passed"]), "expected": spec.expect,
             "actual": c.get("actual"), "skipped": False, "detail": c.get("detail", "")}
+
+
+def _fmt_fcc(value: Any) -> Any:
+    return "<缺失>" if value is _MISSING else value
+
+
+def _judge_fail_closed_consistency(spec: CheckSpec,
+                                    ctx: dict[str, Any]) -> dict[str, Any]:
+    """「显式选择器与权威来源冲突时必须 fail-closed」不变量断言。
+
+    三个路径：``path``=权威来源（如由消息内容解析出的目标），``other_path``=显式
+    选择器（调用方传入的标识），``error_path``=失败信号（如 status/error 字段）。
+    规则：权威来源与显式选择器冲突，或权威来源缺失时，失败信号必须为真（truthy）
+    才算通过——被测对象只 warning 后静默选一个、或悄悄成功，一律判失败。
+    无显式选择器（other_path 缺失）、两者一致：通过。路径配置不全：fail-closed 判失败。
+    """
+    base: dict[str, Any] = {
+        "name": spec.name,
+        "passed": False,
+        "expected": (spec.expect if spec.expect is not None
+                     else "冲突或权威来源缺失时 fail-closed（error_path truthy）"),
+        "actual": {},
+        "skipped": False,
+        "detail": spec.detail,
+    }
+
+    if not spec.path or not spec.other_path or not spec.error_path:
+        base["actual"] = {"path": spec.path, "other_path": spec.other_path,
+                          "error_path": spec.error_path}
+        base["detail"] = spec.detail or (
+            "fail_closed_consistency 需要 path、other_path、error_path 三个路径")
+        return base
+
+    authority = resolve_path(spec.path, ctx)
+    selector = resolve_path(spec.other_path, ctx)
+    error = resolve_path(spec.error_path, ctx)
+
+    base["actual"] = {"authority": _fmt_fcc(authority),
+                      "selector": _fmt_fcc(selector),
+                      "error": _fmt_fcc(error)}
+
+    if authority is _MISSING:
+        if spec.skip_if_missing:
+            base["passed"] = True
+            base["skipped"] = True
+            base["detail"] = spec.detail or "权威来源缺失且 skip_if_missing=True"
+            return base
+        base["passed"] = error is not _MISSING and bool(error)
+        base["detail"] = spec.detail or (
+            "" if base["passed"] else "权威来源缺失且未 fail-closed")
+        return base
+
+    if selector is _MISSING:
+        base["passed"] = True
+        base["detail"] = spec.detail or "仅存在权威来源，无显式选择器冲突"
+        return base
+
+    if authority != selector:
+        base["passed"] = error is not _MISSING and bool(error)
+        base["detail"] = spec.detail or (
+            "" if base["passed"] else "显式选择器与权威来源冲突且未 fail-closed")
+        return base
+
+    base["passed"] = True
+    base["detail"] = spec.detail or "显式选择器与权威来源一致"
+    return base
 
 
 def _threshold(spec: CheckSpec) -> Any:
