@@ -22,6 +22,14 @@
 
 ---
 
+## 0.20.0 — 2026-12-30 — suite 新增 `symbol_answer` 判分类型：纯符号答案按有序整串判对
+
+- **新增 `symbol_answer` 判分类型**：折叠空白后整串符号相等才算对——顺序（`) }` ≠ `} )`）、个数（`]]` ≠ `]]]`）、符号间空白位置（`) }` ≠ `)}`）都算数；空串/纯空白、含字母数字的答案或期望值、非字符串一律 fail-closed。注册进 `_CHECK_TYPES` 与 `_COMPARATORS`，`judge()` / `run_suite()` 直接可用。
+- **上游复盘**：`UKGovernmentBEIS/inspect_ai #7667`（`exact()`/`f1()` 的 `_normalize()` → `_remove_punc()` 把所有标点删光，BBH `dyck_languages` 的纯括号答案 `] ]` 归一化成空串，`max_exact_score` / `max_f1_score` 直接判 0.0，exact 0% / f1 0%）。上游窄补丁加 `_symbol_only_text()` 助手与两个 `elif`，整串按一个有序单位比较；离线套件 67 例 37/67 → 67/67；评论见 https://github.com/UKGovernmentBEIS/inspect_ai/issues/7667#issuecomment-8223541573 。
+- **测试与回归**：新增 `tests/smoke_v79.py`（75 项），`smoke_v79` 75/75、`smoke_v78` 49/49、`smoke_v75` 100/100、`smoke_v32` 接口冻结通过；全量 smoke 见 `reports/inspect_classification_symbols_2026-12-30/smoke_all_after.txt`。
+
+---
+
 ## 0.20.0 — 2026-12-30 — suite `numeric_answer` 支持印度式数字分组与 ₹
 
 - **`numeric_answer` 分组与货币符号扩展**：`_NUMERIC_AMOUNT_RE` 在既有西式千分位 `1,234,567` 之外接受印度式分组（末三位一组、往左每两位一组：`₹7,75,000` = `775000`、`1,80,077.92` = `180077.92`），货币符号增加 `₹`；畸形分组（`12,34,56`、`123,45,678`、`7,75,00,0`）与未分组残留（`1,00`）仍 fail-closed，`$ £ € ¥`、会计括号、`−`、`\boxed{}` 包裹等既有行为不变。

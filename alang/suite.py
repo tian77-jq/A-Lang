@@ -15,7 +15,7 @@
     {"type": "equals", "path": "resp.decision", "expect": "ANSWER"}
     type 支持 equals / contains / not_contains / truthy / is_null / exists /
               len_gte / lte / gte / regex / sequence / math_answer /
-              numeric_answer / answer_assert / fail_closed_consistency。
+              numeric_answer / symbol_answer / answer_assert / fail_closed_consistency。
     path 支持 resp.*（一次回答）、expect.*（用例声明的期望）、case.*（用例字段）。
 
 **执行完整性（v0.19.1 起，见 docs/EXECUTION_INTEGRITY.md）**
@@ -101,7 +101,7 @@ DICT_ASSERTS = frozenset({"tool_arg", "json_field", "citation_supports"})
 
 _CHECK_TYPES = {"equals", "contains", "not_contains", "truthy", "is_null",
                 "exists", "len_gte", "lte", "gte", "regex", "sequence",
-                "math_answer", "numeric_answer", "answer_assert",
+                "math_answer", "numeric_answer", "symbol_answer", "answer_assert",
                 "fail_closed_consistency"}
 
 
@@ -1029,6 +1029,34 @@ def _cmp_numeric_answer(spec: CheckSpec, actual: Any) -> bool:
     return math.isclose(actual_v, expected_v, rel_tol=1e-9, abs_tol=1e-12)
 
 
+def _normalize_symbol_answer(value: Any) -> str | None:
+    """纯符号答案的规范形式：折叠空白后保留符号原序列；为空或含字母数字时返回 None。
+
+    对应 inspect_ai#7667：``] ]``、``) }``、``<=`` 这类答案全是标点，若先剥标点
+    再比较就只剩空串，永远判错。这里把整串符号当成一个有序单位——顺序、个数、
+    符号之间的空白位置都算数（``) }`` != ``} )``，``] ]`` != ``]]``）。
+    """
+    if not isinstance(value, str):
+        return None
+    stripped = " ".join(value.split())
+    if not stripped or any(ch.isalnum() for ch in stripped):
+        return None
+    return stripped
+
+
+def _cmp_symbol_answer(spec: CheckSpec, actual: Any) -> bool:
+    """纯符号答案比较：空白规范化后整串相等才算对，顺序敏感、多重数（]] vs ]]]）敏感。
+
+    空串/纯空白、含字母数字的答案或期望值、非字符串直接判失败，绝不把 ``] ]``
+    与 ``blue`` 互判为对，也不做词袋式部分给分。
+    """
+    actual_s = _normalize_symbol_answer(actual)
+    expected_s = _normalize_symbol_answer(spec.expect)
+    if actual_s is None or expected_s is None:
+        return False
+    return actual_s == expected_s
+
+
 # 断言类型 → 判定函数。加新类型只需注册一行，不用再改比较器的 if 链。
 _COMPARATORS = {
     "equals": _cmp_equals,
@@ -1044,6 +1072,7 @@ _COMPARATORS = {
     "sequence": _cmp_sequence,
     "math_answer": _cmp_math_answer,
     "numeric_answer": _cmp_numeric_answer,
+    "symbol_answer": _cmp_symbol_answer,
 }
 
 
