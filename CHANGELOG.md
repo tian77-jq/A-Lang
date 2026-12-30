@@ -22,6 +22,14 @@
 
 ---
 
+## 0.20.0 — 2026-12-30 — suite `numeric_answer` 支持印度式数字分组与 ₹
+
+- **`numeric_answer` 分组与货币符号扩展**：`_NUMERIC_AMOUNT_RE` 在既有西式千分位 `1,234,567` 之外接受印度式分组（末三位一组、往左每两位一组：`₹7,75,000` = `775000`、`1,80,077.92` = `180077.92`），货币符号增加 `₹`；畸形分组（`12,34,56`、`123,45,678`、`7,75,00,0`）与未分组残留（`1,00`）仍 fail-closed，`$ £ € ¥`、会计括号、`−`、`\boxed{}` 包裹等既有行为不变。
+- **上游复盘**：`UKGovernmentBEIS/inspect_ai #7686`（`math()` 的 `_LATEX_COMMA_NUMBER`/`_NUMBER` 只认西式分组：`7,75,000` 被 Python 读成元组 `(7,75,0)` 判错，而 `₹7,75,000` 的「最后一个数字」被抽成 `75,000` 反而对 `75000` 判对）。窄补丁共享一个 `_GROUPED_DIGITS` 正则，离线套件 33 例 19/33 → 33/33；评论见 https://github.com/UKGovernmentBEIS/inspect_ai/issues/7686#issuecomment-8222757468 。
+- **测试与回归**：新增 `tests/smoke_v78.py`（49 项），`smoke_v78` 49/49、`smoke_v75` 100/100、`smoke_v32` 接口冻结通过；全量 smoke 77/78（唯一失败仍是 `tests/smoke_v16.py` 的 torch/transformers vs huggingface-hub 1.4.1 环境问题，与本次改动无关）。
+
+---
+
 ## 0.20.0 — 2026-12-30 — suite 新增 `fail_closed_consistency` 判分类型：选择器与权威来源冲突必须 fail-closed
 
 - **`CheckSpec(type="fail_closed_consistency")`**：新增三个可选路径字段 `path`（权威来源，如由消息内容解析出的目标）、`other_path`（显式选择器，调用方传入的标识）、`error_path`（失败信号，如 error/status 字段）。两者冲突（或权威来源缺失）时，失败信号必须为 truthy 才通过；一致、无显式选择器（`other_path` 缺失）为通过；三路径缺一 / 配置不全 fail-closed 判失败；`skip_if_missing=True` 时权威来源缺失记 skipped。`CheckSpec.to_dict()` / `load_suite()`（`scoring.checks`）同步读写 `other_path`、`error_path`，既有类型的序列化不变。
